@@ -163,8 +163,8 @@ class _MainShellPageState extends State<MainShellPage> {
               label: '2027 Takvim',
             ),
             NavigationDestination(
-              icon: Icon(Icons.fact_check_outlined),
-              selectedIcon: Icon(Icons.fact_check_rounded),
+              icon: Icon(Icons.bar_chart_outlined),
+              selectedIcon: Icon(Icons.bar_chart_rounded),
               label: 'Bordro & Vergi',
             ),
             NavigationDestination(

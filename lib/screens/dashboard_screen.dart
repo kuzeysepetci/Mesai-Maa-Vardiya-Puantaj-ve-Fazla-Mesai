@@ -218,7 +218,7 @@ class DashboardScreen extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.add_business_rounded,
+                  Icon(Icons.add_circle_outline_rounded,
                       size: 14, color: theme.secondary),
                   const SizedBox(width: 5),
                   Text(
@@ -1023,7 +1023,7 @@ class DashboardScreen extends StatelessWidget {
             children: [
               CircleAvatar(
                 backgroundColor: theme.primary.withValues(alpha: 0.16),
-                child: Icon(Icons.fact_check_rounded,
+                child: Icon(Icons.verified_rounded,
                     color: theme.primary, size: 21),
               ),
               const SizedBox(width: 12),

@@ -177,11 +177,11 @@ extension WorkModeExt on WorkMode {
   IconData get icon {
     switch (this) {
       case WorkMode.monthlySalary:
-        return Icons.business_center_rounded;
+        return Icons.work_outline_rounded;
       case WorkMode.shiftWorker:
-        return Icons.precision_manufacturing_rounded;
+        return Icons.access_time_filled_rounded;
       case WorkMode.dailyWage:
-        return Icons.construction_rounded;
+        return Icons.bolt_rounded;
     }
   }
 }

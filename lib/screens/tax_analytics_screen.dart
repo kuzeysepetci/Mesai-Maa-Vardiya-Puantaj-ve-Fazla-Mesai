@@ -303,7 +303,7 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
                   color: theme.primary.withValues(alpha: 0.16),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(Icons.fact_check_rounded,
+                child: Icon(Icons.verified_rounded,
                     color: theme.primary, size: 20),
               ),
               const SizedBox(width: 10),
@@ -380,7 +380,7 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
                     );
                   });
                 },
-                icon: const Icon(Icons.troubleshoot_rounded, size: 18),
+                icon: const Icon(Icons.search_rounded, size: 18),
                 label: const Text(
                   'Denetle',
                   style: TextStyle(fontWeight: FontWeight.w800),

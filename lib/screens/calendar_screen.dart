@@ -138,7 +138,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
         children: [
           Row(
             children: [
-              Icon(Icons.history_edu_rounded, color: theme.primary, size: 19),
+              Icon(Icons.schedule_rounded, color: theme.primary, size: 19),
               const SizedBox(width: 7),
               Expanded(
                 child: Text(
@@ -322,7 +322,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
         children: [
           Row(
             children: [
-              Icon(Icons.flight_takeoff_rounded,
+              Icon(Icons.beach_access_rounded,
                   color: theme.secondary, size: 20),
               const SizedBox(width: 8),
               Expanded(
