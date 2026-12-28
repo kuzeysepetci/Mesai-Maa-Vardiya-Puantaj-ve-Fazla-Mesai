@@ -1,9 +1,10 @@
 import 'dart:math' as math;
-import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
 import '../theme/app_themes.dart';
 
-String formatTL(double amount, {int decimals = 2}) {
+String formatTL(double amount, {int decimals = 2, bool masked = false}) {
+  if (masked) return '₺ ••••••';
   final fmt = NumberFormat.currency(
     locale: 'tr_TR',
     symbol: '₺',
@@ -18,6 +19,7 @@ class RollingCurrencyText extends StatelessWidget {
   final int decimals;
   final String prefix;
   final String suffix;
+  final bool masked;
 
   const RollingCurrencyText({
     super.key,
@@ -26,13 +28,17 @@ class RollingCurrencyText extends StatelessWidget {
     this.decimals = 2,
     this.prefix = '',
     this.suffix = '',
+    this.masked = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    if (masked) {
+      return Text('$prefix₺ ••••••$suffix', style: style);
+    }
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(end: value),
-      duration: const Duration(milliseconds: 750),
+      duration: const Duration(milliseconds: 650),
       curve: Curves.easeOutCubic,
       builder: (context, animatedVal, _) {
         final formatted = formatTL(animatedVal, decimals: decimals);
@@ -62,7 +68,7 @@ class _PulsingLiveDotState extends State<PulsingLiveDot>
     super.initState();
     _ctrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1400),
+      duration: const Duration(milliseconds: 1600),
     )..repeat(reverse: true);
   }
 
@@ -78,16 +84,16 @@ class _PulsingLiveDotState extends State<PulsingLiveDot>
       animation: _ctrl,
       builder: (context, _) {
         return Container(
-          width: 9,
-          height: 9,
+          width: 8,
+          height: 8,
           decoration: BoxDecoration(
             color: widget.color,
             shape: BoxShape.circle,
             boxShadow: [
               BoxShadow(
-                color: widget.color.withValues(alpha: 0.35 + _ctrl.value * 0.55),
-                blurRadius: 4 + _ctrl.value * 8,
-                spreadRadius: _ctrl.value * 2.2,
+                color: widget.color.withValues(alpha: 0.25 + _ctrl.value * 0.45),
+                blurRadius: 3 + _ctrl.value * 5,
+                spreadRadius: _ctrl.value * 1.4,
               ),
             ],
           ),
@@ -101,6 +107,7 @@ class LiquidPulseClockRing extends StatefulWidget {
   final bool isRunning;
   final int elapsedSeconds;
   final double liveEarned;
+  final bool masked;
   final AppThemePreset theme;
   final VoidCallback onToggle;
 
@@ -109,6 +116,7 @@ class LiquidPulseClockRing extends StatefulWidget {
     required this.isRunning,
     required this.elapsedSeconds,
     required this.liveEarned,
+    this.masked = false,
     required this.theme,
     required this.onToggle,
   });
@@ -119,20 +127,20 @@ class LiquidPulseClockRing extends StatefulWidget {
 
 class _LiquidPulseClockRingState extends State<LiquidPulseClockRing>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _waveCtrl;
+  late final AnimationController _sweepCtrl;
 
   @override
   void initState() {
     super.initState();
-    _waveCtrl = AnimationController(
+    _sweepCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 2800),
+      duration: const Duration(milliseconds: 3600),
     )..repeat();
   }
 
   @override
   void dispose() {
-    _waveCtrl.dispose();
+    _sweepCtrl.dispose();
     super.dispose();
   }
 
@@ -145,44 +153,45 @@ class _LiquidPulseClockRingState extends State<LiquidPulseClockRing>
 
   @override
   Widget build(BuildContext context) {
-    final progress = ((widget.elapsedSeconds % 3600) / 3600.0).clamp(0.06, 1.0);
+    final progress = ((widget.elapsedSeconds % 3600) / 3600.0).clamp(0.08, 1.0);
     return GestureDetector(
       onTap: widget.onToggle,
       child: AnimatedBuilder(
-        animation: _waveCtrl,
+        animation: _sweepCtrl,
         builder: (context, _) {
           return CustomPaint(
-            painter: _LiquidPulsePainter(
-              phase: _waveCtrl.value,
+            painter: _PrecisionChronometerPainter(
+              phase: _sweepCtrl.value,
               isRunning: widget.isRunning,
-              progress: widget.isRunning ? progress : 0.12,
+              progress: widget.isRunning ? progress : 0.16,
               primary: widget.theme.primary,
               secondary: widget.theme.secondary,
-              surfaceAlt: widget.theme.surfaceAlt,
+              trackColor: widget.theme.surfaceAlt,
+              tickColor: widget.theme.cardBorder,
             ),
             child: SizedBox(
-              width: 196,
-              height: 196,
+              width: 188,
+              height: 188,
               child: Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 3),
+                          horizontal: 9, vertical: 3),
                       decoration: BoxDecoration(
                         color: (widget.isRunning
                                 ? widget.theme.primary
                                 : widget.theme.textSecondary)
-                            .withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(20),
+                            .withValues(alpha: 0.13),
+                        borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
-                        widget.isRunning ? 'CANLI AKIYOR' : 'BAŞLATMAK İÇİN DOKUN',
+                        widget.isRunning ? 'SAYAÇ AKTİF' : 'BAŞLAT',
                         style: TextStyle(
                           fontSize: 9.5,
                           fontWeight: FontWeight.w800,
-                          letterSpacing: 0.7,
+                          letterSpacing: 1.0,
                           color: widget.isRunning
                               ? widget.theme.primary
                               : widget.theme.textSecondary,
@@ -193,18 +202,22 @@ class _LiquidPulseClockRingState extends State<LiquidPulseClockRing>
                     Text(
                       _formatDuration(widget.elapsedSeconds),
                       style: TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w900,
+                        fontSize: 27,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.5,
                         fontFeatures: const [FontFeature.tabularFigures()],
                         color: widget.theme.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '+${formatTL(widget.liveEarned)}',
+                      widget.masked
+                          ? '+₺ ••••'
+                          : '+${formatTL(widget.liveEarned)}',
                       style: TextStyle(
-                        fontSize: 16,
+                        fontSize: 15,
                         fontWeight: FontWeight.w800,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                         color: widget.theme.secondary,
                       ),
                     ),
@@ -219,21 +232,23 @@ class _LiquidPulseClockRingState extends State<LiquidPulseClockRing>
   }
 }
 
-class _LiquidPulsePainter extends CustomPainter {
+class _PrecisionChronometerPainter extends CustomPainter {
   final double phase;
   final bool isRunning;
   final double progress;
   final Color primary;
   final Color secondary;
-  final Color surfaceAlt;
+  final Color trackColor;
+  final Color tickColor;
 
-  _LiquidPulsePainter({
+  _PrecisionChronometerPainter({
     required this.phase,
     required this.isRunning,
     required this.progress,
     required this.primary,
     required this.secondary,
-    required this.surfaceAlt,
+    required this.trackColor,
+    required this.tickColor,
   });
 
   @override
@@ -241,57 +256,50 @@ class _LiquidPulsePainter extends CustomPainter {
     final center = Offset(size.width / 2, size.height / 2);
     final radius = size.width / 2 - 12;
 
+    // 60 adet ince saat/banka kasa kadran çizgisi
+    final tickPaint = Paint()
+      ..color = tickColor
+      ..strokeWidth = 1.1
+      ..strokeCap = StrokeCap.round;
+
+    for (int i = 0; i < 60; i++) {
+      final angle = (i / 60.0) * math.pi * 2;
+      final isMajor = i % 5 == 0;
+      final outerR = radius + 6;
+      final innerR = isMajor ? radius + 1 : radius + 3.2;
+      canvas.drawLine(
+        Offset(
+          center.dx + math.cos(angle) * innerR,
+          center.dy + math.sin(angle) * innerR,
+        ),
+        Offset(
+          center.dx + math.cos(angle) * outerR,
+          center.dy + math.sin(angle) * outerR,
+        ),
+        tickPaint
+          ..color = isMajor ? secondary.withValues(alpha: 0.45) : tickColor,
+      );
+    }
+
+    // Ana iz halkası
+    final trackPaint = Paint()
+      ..color = trackColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 7.5;
+    canvas.drawCircle(center, radius - 4, trackPaint);
+
     if (isRunning) {
-      final pulseRadius = radius + 4 + math.sin(phase * math.pi * 2) * 5;
-      final glowPaint = Paint()
+      final subtleGlow = Paint()
         ..color = primary.withValues(
-            alpha: 0.14 + 0.10 * math.sin(phase * math.pi * 2).abs())
+            alpha: 0.10 + 0.08 * math.sin(phase * math.pi * 2).abs())
         ..style = PaintingStyle.stroke
         ..strokeWidth = 10
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10);
-      canvas.drawCircle(center, pulseRadius, glowPaint);
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8);
+      canvas.drawCircle(center, radius - 4, subtleGlow);
     }
 
-    // Arka halka
-    final trackPaint = Paint()
-      ..color = surfaceAlt
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 10;
-    canvas.drawCircle(center, radius, trackPaint);
-
-    // İç sıvı dalgası
-    canvas.save();
-    final clipPath = Path()
-      ..addOval(Rect.fromCircle(center: center, radius: radius - 8));
-    canvas.clipPath(clipPath);
-
-    final waveHeight = isRunning ? 6.0 : 2.0;
-    final fillLevel =
-        size.height - (size.height * (isRunning ? 0.30 : 0.14));
-    final wavePath = Path()..moveTo(0, size.height);
-    for (double x = 0; x <= size.width; x += 4) {
-      final y = fillLevel +
-          math.sin((x / size.width * 2 * math.pi) + (phase * 2 * math.pi)) *
-              waveHeight;
-      wavePath.lineTo(x, y);
-    }
-    wavePath.lineTo(size.width, size.height);
-    wavePath.close();
-
-    final liquidPaint = Paint()
-      ..shader = LinearGradient(
-        colors: [
-          primary.withValues(alpha: isRunning ? 0.28 : 0.10),
-          secondary.withValues(alpha: isRunning ? 0.16 : 0.05),
-        ],
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-      ).createShader(Offset.zero & size);
-    canvas.drawPath(wavePath, liquidPaint);
-    canvas.restore();
-
-    // Dönen enerji yayı
-    final rect = Rect.fromCircle(center: center, radius: radius);
+    // Aktif metalik yay
+    final rect = Rect.fromCircle(center: center, radius: radius - 4);
     final sweepPaint = Paint()
       ..shader = SweepGradient(
         startAngle: 0,
@@ -301,23 +309,23 @@ class _LiquidPulsePainter extends CustomPainter {
       ).createShader(rect)
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
-      ..strokeWidth = 10;
+      ..strokeWidth = 7.5;
 
     final startAngle =
         isRunning ? -math.pi / 2 + (phase * math.pi * 2) : -math.pi / 2;
-    final sweepAngle = isRunning ? math.pi * 1.45 : math.pi * 2 * progress;
+    final sweepAngle = isRunning ? math.pi * 1.35 : math.pi * 2 * progress;
     canvas.drawArc(rect, startAngle, sweepAngle, false, sweepPaint);
   }
 
   @override
-  bool shouldRepaint(covariant _LiquidPulsePainter oldDelegate) =>
+  bool shouldRepaint(covariant _PrecisionChronometerPainter oldDelegate) =>
       oldDelegate.phase != phase ||
       oldDelegate.isRunning != isRunning ||
       oldDelegate.progress != progress;
 }
 
 class AnimatedRadialGauge extends StatelessWidget {
-  final double ratio; // 0.0 - 1.0
+  final double ratio;
   final String title;
   final String centerValue;
   final String subtitle;
@@ -341,8 +349,8 @@ class AnimatedRadialGauge extends StatelessWidget {
     final clamped = ratio.clamp(0.0, 1.0);
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(begin: 0, end: clamped),
-      duration: const Duration(milliseconds: 900),
-      curve: Curves.easeOutBack,
+      duration: const Duration(milliseconds: 800),
+      curve: Curves.easeOutCubic,
       builder: (context, val, _) {
         final activeColor = Color.lerp(startColor, endColor, val) ?? startColor;
         return Column(
@@ -351,8 +359,9 @@ class AnimatedRadialGauge extends StatelessWidget {
             Text(
               title,
               style: TextStyle(
-                fontSize: 11.5,
+                fontSize: 11,
                 fontWeight: FontWeight.w700,
+                letterSpacing: 0.2,
                 color: theme.textSecondary,
               ),
             ),
@@ -364,15 +373,16 @@ class AnimatedRadialGauge extends StatelessWidget {
                 activeColor: activeColor,
               ),
               child: SizedBox(
-                width: 108,
-                height: 76,
+                width: 104,
+                height: 70,
                 child: Align(
                   alignment: Alignment.bottomCenter,
                   child: Text(
                     centerValue,
                     style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w900,
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w800,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                       color: theme.textPrimary,
                     ),
                   ),
@@ -384,7 +394,7 @@ class AnimatedRadialGauge extends StatelessWidget {
               subtitle,
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 11,
+                fontSize: 10.5,
                 color: activeColor,
                 fontWeight: FontWeight.w700,
               ),
@@ -417,14 +427,14 @@ class _GaugeArcPainter extends CustomPainter {
       ..color = trackColor
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
-      ..strokeWidth = 10;
+      ..strokeWidth = 8.5;
     canvas.drawArc(rect, math.pi, math.pi, false, track);
 
     final active = Paint()
       ..color = activeColor
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
-      ..strokeWidth = 10;
+      ..strokeWidth = 8.5;
     canvas.drawArc(rect, math.pi, math.pi * progress, false, active);
   }
 
@@ -434,6 +444,7 @@ class _GaugeArcPainter extends CustomPainter {
       oldDelegate.activeColor != activeColor;
 }
 
+/// Çocuksu konfeti yerine ciddi, zarif bankacılık onay halesi (Executive Pulse Feedback)
 class ConfettiBurstOverlay extends StatefulWidget {
   final int triggerSignal;
   final Widget child;
@@ -451,15 +462,13 @@ class ConfettiBurstOverlay extends StatefulWidget {
 class _ConfettiBurstOverlayState extends State<ConfettiBurstOverlay>
     with SingleTickerProviderStateMixin {
   late final AnimationController _ctrl;
-  final List<_ConfettiParticle> _particles = [];
-  final math.Random _rng = math.Random();
 
   @override
   void initState() {
     super.initState();
     _ctrl = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1700),
+      duration: const Duration(milliseconds: 900),
     );
   }
 
@@ -468,32 +477,7 @@ class _ConfettiBurstOverlayState extends State<ConfettiBurstOverlay>
     super.didUpdateWidget(oldWidget);
     if (widget.triggerSignal != oldWidget.triggerSignal &&
         widget.triggerSignal > 0) {
-      _spawnParticles();
       _ctrl.forward(from: 0);
-    }
-  }
-
-  void _spawnParticles() {
-    _particles.clear();
-    const palette = [
-      Color(0xFF00E676),
-      Color(0xFFFFB300),
-      Color(0xFF38BDF8),
-      Color(0xFFE879F9),
-      Color(0xFFFF5252),
-      Color(0xFFA855F7),
-    ];
-    for (int i = 0; i < 55; i++) {
-      _particles.add(
-        _ConfettiParticle(
-          startX: 0.15 + _rng.nextDouble() * 0.70,
-          vx: (_rng.nextDouble() - 0.5) * 0.75,
-          vy: -0.45 - _rng.nextDouble() * 0.65,
-          size: 5 + _rng.nextDouble() * 6,
-          spin: (_rng.nextDouble() - 0.5) * 12,
-          color: palette[_rng.nextInt(palette.length)],
-        ),
-      );
     }
   }
 
@@ -512,14 +496,22 @@ class _ConfettiBurstOverlayState extends State<ConfettiBurstOverlay>
           child: AnimatedBuilder(
             animation: _ctrl,
             builder: (context, _) {
-              if (!_ctrl.isAnimating || _particles.isEmpty) {
-                return const SizedBox.shrink();
-              }
-              return CustomPaint(
-                size: Size.infinite,
-                painter: _ConfettiPainter(
-                  t: _ctrl.value,
-                  particles: _particles,
+              if (!_ctrl.isAnimating) return const SizedBox.shrink();
+              final opacity = (1.0 - _ctrl.value) * 0.22;
+              return Container(
+                decoration: BoxDecoration(
+                  border: Border.all(
+                    color: const Color(0xFF10B981).withValues(alpha: opacity * 2.5),
+                    width: 2.5,
+                  ),
+                  gradient: RadialGradient(
+                    center: const Alignment(0, -0.35),
+                    radius: 0.4 + _ctrl.value * 0.8,
+                    colors: [
+                      const Color(0xFF10B981).withValues(alpha: opacity),
+                      Colors.transparent,
+                    ],
+                  ),
                 ),
               );
             },
@@ -528,55 +520,4 @@ class _ConfettiBurstOverlayState extends State<ConfettiBurstOverlay>
       ],
     );
   }
-}
-
-class _ConfettiParticle {
-  final double startX;
-  final double vx;
-  final double vy;
-  final double size;
-  final double spin;
-  final Color color;
-
-  _ConfettiParticle({
-    required this.startX,
-    required this.vx,
-    required this.vy,
-    required this.size,
-    required this.spin,
-    required this.color,
-  });
-}
-
-class _ConfettiPainter extends CustomPainter {
-  final double t;
-  final List<_ConfettiParticle> particles;
-
-  _ConfettiPainter({required this.t, required this.particles});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final fade = (1.0 - Curves.easeInQuad.transform(t)).clamp(0.0, 1.0);
-    for (final p in particles) {
-      final x = (p.startX + p.vx * t) * size.width;
-      final y = (0.35 + p.vy * t + 1.25 * t * t) * size.height;
-      final paint = Paint()..color = p.color.withValues(alpha: fade);
-      canvas.save();
-      canvas.translate(x, y);
-      canvas.rotate(p.spin * t);
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromCenter(
-              center: Offset.zero, width: p.size * 1.5, height: p.size * 0.8),
-          const Radius.circular(2),
-        ),
-        paint,
-      );
-      canvas.restore();
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _ConfettiPainter oldDelegate) =>
-      oldDelegate.t != t;
 }

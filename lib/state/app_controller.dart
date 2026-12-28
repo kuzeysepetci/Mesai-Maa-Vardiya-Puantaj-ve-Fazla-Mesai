@@ -28,8 +28,12 @@ class AppController extends ChangeNotifier {
   int _accumulatedSeconds = 0;
   double _liveMultiplier = 1.5;
 
-  // Kutlama / Konfeti tetikleyici
+  // Kutlama / Onay sinyali ve akıllı indirim/öneri durumu
   int _celebrationSignal = 0;
+  int _interactionCounter = 0;
+  bool _discountBannerDismissed = false;
+  bool _sponsoredCardDismissed = false;
+  int _advisorIndex = 0;
 
   UserSettings get settings => _settings;
 
@@ -53,6 +57,41 @@ class AppController extends ChangeNotifier {
   bool get isClockRunning => _isClockRunning;
   double get liveMultiplier => _liveMultiplier;
   int get celebrationSignal => _celebrationSignal;
+  bool get discountBannerDismissed => _discountBannerDismissed;
+  bool get sponsoredCardDismissed => _sponsoredCardDismissed;
+  int get advisorIndex => _advisorIndex;
+
+  bool get shouldShowFlashDiscount =>
+      !_settings.hasActivePro &&
+      !_discountBannerDismissed &&
+      _interactionCounter >= 1;
+
+  void toggleHideBalances() {
+    _settings = _settings.copyWith(hideBalances: !_settings.hideBalances);
+    notifyListeners();
+    unawaited(_persistSettings());
+  }
+
+  void dismissDiscountBanner() {
+    _discountBannerDismissed = true;
+    notifyListeners();
+  }
+
+  void dismissSponsoredCard() {
+    _sponsoredCardDismissed = true;
+    notifyListeners();
+  }
+
+  void nextSmartInsight(int totalCount) {
+    if (totalCount <= 0) return;
+    _advisorIndex = (_advisorIndex + 1) % totalCount;
+    notifyListeners();
+  }
+
+  void registerUserAction() {
+    _interactionCounter++;
+    notifyListeners();
+  }
 
   AppThemePreset get currentTheme => AppThemes.byId(_settings.themeId);
 
@@ -381,6 +420,7 @@ class AppController extends ChangeNotifier {
   void upsertEntry(DayWorkEntry entry, {bool celebrate = false}) {
     final wpEntry = entry.copyWith(workplaceId: _settings.activeWorkplaceId);
     _allEntries[_storageKey(wpEntry.workplaceId, wpEntry.dateKey)] = wpEntry;
+    _interactionCounter++;
     if (celebrate) {
       _celebrationSignal++;
     }

@@ -329,6 +329,7 @@ class UserSettings {
   final int alarmMinutesBeforeShift;
   final bool geofenceReminderEnabled;
   final bool hasCompletedOnboarding;
+  final bool hideBalances;
   final String themeId;
   final bool isPro;
   final String? rewardedProUntilIso;
@@ -366,7 +367,8 @@ class UserSettings {
     this.alarmMinutesBeforeShift = 60,
     this.geofenceReminderEnabled = false,
     this.hasCompletedOnboarding = false,
-    this.themeId = 'obsidian_neon',
+    this.hideBalances = false,
+    this.themeId = 'private_banking_dark',
     this.isPro = false,
     this.rewardedProUntilIso,
   });
@@ -425,6 +427,7 @@ class UserSettings {
     int? alarmMinutesBeforeShift,
     bool? geofenceReminderEnabled,
     bool? hasCompletedOnboarding,
+    bool? hideBalances,
     String? themeId,
     bool? isPro,
     String? rewardedProUntilIso,
@@ -460,6 +463,7 @@ class UserSettings {
           geofenceReminderEnabled ?? this.geofenceReminderEnabled,
       hasCompletedOnboarding:
           hasCompletedOnboarding ?? this.hasCompletedOnboarding,
+      hideBalances: hideBalances ?? this.hideBalances,
       themeId: themeId ?? this.themeId,
       isPro: isPro ?? this.isPro,
       rewardedProUntilIso: rewardedProUntilIso ?? this.rewardedProUntilIso,
@@ -490,6 +494,7 @@ class UserSettings {
         'alarmMinutesBeforeShift': alarmMinutesBeforeShift,
         'geofenceReminderEnabled': geofenceReminderEnabled,
         'hasCompletedOnboarding': hasCompletedOnboarding,
+        'hideBalances': hideBalances,
         'themeId': themeId,
         'isPro': isPro,
         'rewardedProUntilIso': rewardedProUntilIso,
@@ -551,7 +556,8 @@ class UserSettings {
           (json['geofenceReminderEnabled'] as bool?) ?? false,
       hasCompletedOnboarding:
           (json['hasCompletedOnboarding'] as bool?) ?? false,
-      themeId: (json['themeId'] as String?) ?? 'obsidian_neon',
+      hideBalances: (json['hideBalances'] as bool?) ?? false,
+      themeId: (json['themeId'] as String?) ?? 'private_banking_dark',
       isPro: (json['isPro'] as bool?) ?? false,
       rewardedProUntilIso: json['rewardedProUntilIso'] as String?,
     );

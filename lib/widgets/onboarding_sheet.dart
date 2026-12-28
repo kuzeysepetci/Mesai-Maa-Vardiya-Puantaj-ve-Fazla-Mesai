@@ -79,7 +79,7 @@ void showQuickOnboardingSheet(BuildContext context, AppController controller) {
                           color: theme.primary.withValues(alpha: 0.16),
                           borderRadius: BorderRadius.circular(12),
                         ),
-                        child: Icon(Icons.rocket_launch_rounded,
+                        child: Icon(Icons.account_balance_wallet_outlined,
                             color: theme.primary),
                       ),
                       const SizedBox(width: 10),
@@ -88,7 +88,7 @@ void showQuickOnboardingSheet(BuildContext context, AppController controller) {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '20 Saniyede Kendi Maaşını Kur',
+                              'Maaş & Vardiya Hesabı Kurulumu',
                               style: TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.w900,
@@ -309,7 +309,7 @@ void showQuickOnboardingSheet(BuildContext context, AppController controller) {
                       },
                       icon: const Icon(Icons.check_circle_rounded),
                       label: const Text(
-                        'Hesaplamayı Başlat 🚀',
+                        'Hesap Parametrelerini Kaydet',
                         style: TextStyle(
                             fontWeight: FontWeight.w900, fontSize: 14.5),
                       ),

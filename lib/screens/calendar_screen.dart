@@ -327,7 +327,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  '2027 Köprü İzin Rehberi (5 Gün İzinle 29 Gün Tatil!)',
+                  '2027 Resmi Tatil & Köprü İzin Planı (5 Gün İzin = 29 Gün Dinlenme)',
                   style: TextStyle(
                     fontWeight: FontWeight.w900,
                     fontSize: 14,
@@ -1036,7 +1036,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text(
-                                '$title şablonu 90 güne otomatik işlendi! 🎉'),
+                                '$title şablonu 90 günlük puantaj takvimine işlendi.'),
                           ),
                         );
                       },

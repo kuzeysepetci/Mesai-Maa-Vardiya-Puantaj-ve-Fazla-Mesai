@@ -42,6 +42,9 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
     final ctrl = widget.controller;
     final theme = ctrl.currentTheme;
     final summary = ctrl.currentSummary;
+    final isPro = ctrl.settings.hasActivePro;
+    final masked = ctrl.settings.hideBalances;
+
     final estMonthlyGross = PayrollEngine2027.estimateGrossFromNetJanuary(
       ctrl.settings.baseNetSalary + summary.totalExtraEarnings * 0.5,
     );
@@ -52,30 +55,32 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
     final janNet = months.first.netTakeHome;
     final decNet = months.last.netTakeHome;
     final yearEndTaxErosion = (janNet - decNet).clamp(0.0, double.infinity);
+    final isLockedTaxMonth = !isPro && _selectedInspectMonth > 4;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 100),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 96),
       children: [
-        _buildSmartPayslipAuditorCard(context, theme, summary),
-        const SizedBox(height: 16),
+        _buildSmartPayslipAuditorCard(context, theme, summary, isPro),
+        const SizedBox(height: 14),
         StyledCard(
           theme: theme,
           gradient: theme.heroGradient,
+          borderColor: theme.secondary.withValues(alpha: 0.35),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  const Icon(Icons.radar_rounded,
-                      color: Color(0xFF69F0AE), size: 22),
+                  const Icon(Icons.account_balance_rounded,
+                      color: Color(0xFFD4AF37), size: 20),
                   const SizedBox(width: 8),
                   const Expanded(
                     child: Text(
-                      '2027 Kümülatif Vergi Dilimi Radarı',
+                      '2027 Kümülatif Gelir Vergisi Projeksiyonu',
                       style: TextStyle(
                         color: Colors.white,
-                        fontWeight: FontWeight.w900,
-                        fontSize: 16.5,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 15.5,
                       ),
                     ),
                   ),
@@ -83,11 +88,11 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                     decoration: BoxDecoration(
-                      color: Colors.black.withValues(alpha: 0.3),
-                      borderRadius: BorderRadius.circular(12),
+                      color: Colors.white.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
-                      'Brüt ≈ ${formatTL(estMonthlyGross, decimals: 0)}',
+                      'Brüt ≈ ${formatTL(estMonthlyGross, decimals: 0, masked: masked)}',
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 11,
@@ -100,11 +105,12 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
               const SizedBox(height: 8),
               Text(
                 yearEndTaxErosion <= 50
-                    ? 'Asgari ücret vergi istisnası korumasındasın! Yıl boyunca vergi dilimi kaynaklı net maaş erimesi yaşanmaz.'
-                    : 'Dikkat: Vergi dilimi geçişi nedeniyle Aralık ayında Ocak ayına göre aylık yaklaşık ${formatTL(yearEndTaxErosion, decimals: 0)} daha fazla gelir vergisi kesilecek.',
+                    ? 'Asgari ücret gelir ve damga vergisi istisnası korumasındasınız. Yıl içinde vergi dilimi kaynaklı net maaş azalması öngörülmemektedir.'
+                    : 'Projeksiyon Notu: Kümülatif matrah artışı sebebiyle yılın son çeyreğinde Ocak ayına kıyasla aylık yaklaşık ${formatTL(yearEndTaxErosion, decimals: 0, masked: masked)} ek gelir vergisi kesintisi oluşacaktır.',
                 style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.86),
-                  fontSize: 12.5,
+                  color: Colors.white.withValues(alpha: 0.82),
+                  fontSize: 12,
+                  height: 1.35,
                 ),
               ),
             ],
@@ -116,67 +122,142 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                '12 Aylık Net Maaş & Vergi Dilimi Geçiş Grafiği (Aya Dokun)',
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 13.5,
-                  color: theme.textPrimary,
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '12 Aylık Vergi Dilimi Geçiş Tablosu',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13.5,
+                        color: theme.textPrimary,
+                      ),
+                    ),
+                  ),
+                  if (!isPro)
+                    Text(
+                      'Mayıs–Aralık: PRO',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        color: theme.secondary,
+                      ),
+                    ),
+                ],
               ),
               const SizedBox(height: 16),
               SizedBox(
-                height: 175,
+                height: 170,
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     for (final m in months)
                       Expanded(
-                        child: _buildMonthBar(m, janNet, theme),
+                        child: _buildMonthBar(m, janNet, theme, isPro),
                       ),
                   ],
                 ),
               ),
               const Divider(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    '${inspected.monthName} 2027 Detayı',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w900,
-                      fontSize: 15,
-                      color: theme.textPrimary,
-                    ),
+              if (isLockedTaxMonth)
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: theme.surfaceAlt,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                        color: theme.secondary.withValues(alpha: 0.5)),
                   ),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: _bracketColor(inspected.bracketPercent, theme)
-                          .withValues(alpha: 0.18),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      '%${inspected.bracketPercent} Vergi Dilimi',
+                  child: Row(
+                    children: [
+                      Icon(Icons.lock_outline_rounded,
+                          color: theme.secondary, size: 20),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${inspected.monthName} 2027 Vergi Kırılımı (PRO)',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13,
+                                color: theme.textPrimary,
+                              ),
+                            ),
+                            Text(
+                              'Yılın 2. ve 3. dilim (%20 / %27) net maaş etkisini görmek için lansman indirimli PRO pakete geçin.',
+                              style: TextStyle(
+                                  fontSize: 11.5, color: theme.textSecondary),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        onPressed: widget.onOpenPaywall,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: theme.secondary,
+                          foregroundColor: Colors.black,
+                        ),
+                        child: const Text(
+                          'Aç',
+                          style: TextStyle(fontWeight: FontWeight.w900),
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              else ...[
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      '${inspected.monthName} 2027 Dönem Detayı',
                       style: TextStyle(
-                        fontWeight: FontWeight.w900,
-                        fontSize: 12,
-                        color: _bracketColor(inspected.bracketPercent, theme),
+                        fontWeight: FontWeight.w800,
+                        fontSize: 14.5,
+                        color: theme.textPrimary,
                       ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              _kvRow('Kümülatif Vergi Matrahı',
-                  formatTL(inspected.cumulativeTaxBase), theme),
-              _kvRow('İstisna Sonrası Aylık Gelir Vergisi',
-                  '-${formatTL(inspected.incomeTaxAfterExemption)}', theme,
-                  valueColor: theme.danger),
-              _kvRow('Tahmini Net Ana Maaş', formatTL(inspected.netTakeHome),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 9, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: _bracketColor(inspected.bracketPercent, theme)
+                            .withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        '%${inspected.bracketPercent} Dilim',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 11.5,
+                          color: _bracketColor(inspected.bracketPercent, theme),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                _kvRow(
+                  'Kümülatif Vergi Matrahı',
+                  formatTL(inspected.cumulativeTaxBase, masked: masked),
                   theme,
-                  valueColor: theme.primary),
+                ),
+                _kvRow(
+                  'İstisna Sonrası Aylık Gelir Vergisi',
+                  '-${formatTL(inspected.incomeTaxAfterExemption, masked: masked)}',
+                  theme,
+                  valueColor: theme.danger,
+                ),
+                _kvRow(
+                  'Tahmini Net Ana Maaş',
+                  formatTL(inspected.netTakeHome, masked: masked),
+                  theme,
+                  valueColor: theme.primary,
+                ),
+              ],
             ],
           ),
         ),
@@ -187,44 +268,53 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Seçili Ay Bordro & Kazanç Kırılımı (${PayrollEngine2027.turkishMonths[ctrl.selectedMonth - 1]})',
+                'Dönem Bordro & Hakediş Özeti (${PayrollEngine2027.turkishMonths[ctrl.selectedMonth - 1]})',
                 style: TextStyle(
-                  fontWeight: FontWeight.w900,
-                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 14.5,
                   color: theme.textPrimary,
                 ),
               ),
               const SizedBox(height: 10),
-              _kvRow('Aktif İş Yeri', ctrl.settings.activeWorkplace.name, theme),
+              _kvRow('Aktif Hesap / İş Yeri',
+                  ctrl.settings.activeWorkplace.name, theme),
               _kvRow(
-                  'Çalışılan Gün / Gece Vardiyası',
+                  'Fiili Çalışma / Gece Vardiyası',
                   '${summary.workedDays} Gün / ${summary.nightShiftCount} Gece',
                   theme),
-              _kvRow('Ana Maaş / Yevmiye Kazancı',
-                  formatTL(summary.baseEarnings), theme),
               _kvRow(
-                  'Fazla Mesai (+${summary.overtimeHours.toStringAsFixed(1)} saat)',
-                  '+${formatTL(summary.overtimePay)}',
+                  'Ana Maaş / Yevmiye Hakedişi',
+                  formatTL(summary.baseEarnings, masked: masked),
+                  theme),
+              _kvRow(
+                  'Fazla Çalışma (+${summary.overtimeHours.toStringAsFixed(1)} saat)',
+                  '+${formatTL(summary.overtimePay, masked: masked)}',
                   theme,
                   valueColor: theme.primary),
-              _kvRow('Resmi Tatil (UBGT) Ek Kazancı',
-                  '+${formatTL(summary.holidayExtraPay)}', theme,
-                  valueColor: theme.secondary),
               _kvRow(
-                  'Gece Vardiyası & Ek Primler',
-                  '+${formatTL(summary.nightShiftBonusPay + summary.totalBonuses)}',
+                  'Resmi Tatil (4857 UBGT) Hakedişi',
+                  '+${formatTL(summary.holidayExtraPay, masked: masked)}',
                   theme,
                   valueColor: theme.secondary),
-              _kvRow('Yol & Yemek Yan Hakları',
-                  '+${formatTL(summary.allowances)}', theme),
+              _kvRow(
+                  'Gece Vardiyası Farkı & Primler',
+                  '+${formatTL(summary.nightShiftBonusPay + summary.totalBonuses, masked: masked)}',
+                  theme,
+                  valueColor: theme.secondary),
+              _kvRow(
+                  'Yol & Yemek Yan Hakları',
+                  '+${formatTL(summary.allowances, masked: masked)}',
+                  theme),
               if (summary.deductions > 0)
-                _kvRow('Avans / BES / Kesintiler',
-                    '-${formatTL(summary.deductions)}', theme,
+                _kvRow(
+                    'Avans / BES / Kesintiler',
+                    '-${formatTL(summary.deductions, masked: masked)}',
+                    theme,
                     valueColor: theme.danger),
               const Divider(height: 20),
               _kvRow(
-                'TOPLAM NET ELE GEÇEN',
-                formatTL(summary.netTakeHome),
+                'NET ÖDENECEK TOPLAM',
+                formatTL(summary.netTakeHome, masked: masked),
                 theme,
                 valueColor: theme.primary,
                 bold: true,
@@ -232,53 +322,6 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
             ],
           ),
         ),
-        if (!ctrl.settings.hasActivePro) ...[
-          const SizedBox(height: 14),
-          StyledCard(
-            theme: theme,
-            onTap: widget.onOpenPaywall,
-            borderColor: theme.secondary.withValues(alpha: 0.5),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: theme.secondary.withValues(alpha: 0.16),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Icon(Icons.workspace_premium_rounded,
-                      color: theme.secondary),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Sponsorlu / PRO Avantajı',
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
-                          color: theme.secondary,
-                        ),
-                      ),
-                      Text(
-                        'Reklamsız kullanım, filigransız İK PDF/Excel raporu ve tüm Pro temaları aç!',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          color: theme.textPrimary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(Icons.arrow_forward_ios_rounded,
-                    size: 15, color: theme.textSecondary),
-              ],
-            ),
-          ),
-        ],
       ],
     );
   }
@@ -287,11 +330,12 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
     BuildContext context,
     AppThemePreset theme,
     MonthlySummary summary,
+    bool isPro,
   ) {
     final ctrl = widget.controller;
     return StyledCard(
       theme: theme,
-      borderColor: theme.primary.withValues(alpha: 0.45),
+      borderColor: theme.primary.withValues(alpha: 0.40),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -300,11 +344,11 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: theme.primary.withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(12),
+                  color: theme.primary.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(Icons.verified_rounded,
-                    color: theme.primary, size: 20),
+                child:
+                    Icon(Icons.verified_rounded, color: theme.primary, size: 19),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -312,15 +356,15 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Akıllı Bordro & Eksik Mesai Dedektörü',
+                      'Bordro & Maaş Fark Denetçisi',
                       style: TextStyle(
-                        fontWeight: FontWeight.w900,
-                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 14.5,
                         color: theme.textPrimary,
                       ),
                     ),
                     Text(
-                      'Bankaya yatan maaşı yaz; fark vergi diliminden mi yoksa eksik yatmış mesaiden mi anında bul!',
+                      'Bankaya yatan maaş ile puantaj hakedişinizi vergi dilimi etkisini ayrıştırarak denetler.',
                       style:
                           TextStyle(fontSize: 11.5, color: theme.textSecondary),
                     ),
@@ -337,7 +381,7 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
                   controller: _bankDepositCtrl,
                   keyboardType: TextInputType.number,
                   decoration: InputDecoration(
-                    labelText: 'Bankaya Yatan Net Tutar (₺)',
+                    labelText: 'Bankaya Yatan Net Maaş (₺)',
                     hintText:
                         'Örn: ${(summary.netTakeHome - 1850).clamp(0, 999999).toStringAsFixed(0)}',
                     border: const OutlineInputBorder(),
@@ -349,38 +393,27 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
               FilledButton.icon(
                 onPressed: () {
                   HapticFeedback.mediumImpact();
+                  ctrl.registerUserAction();
                   final raw = _bankDepositCtrl.text
                       .trim()
                       .replaceAll('.', '')
                       .replaceAll(',', '.');
                   final deposited = double.tryParse(raw);
-                  if (deposited == null || deposited <= 0) {
-                    // Hızlı örnek denetim (kullanıcı boş basarsa örnek eksik ödeme senaryosunu gösterir)
-                    final sampleDeposit =
-                        (summary.netTakeHome - 1450).clamp(1000.0, 9999999.0);
-                    _bankDepositCtrl.text = sampleDeposit.toStringAsFixed(0);
-                    setState(() {
-                      _auditResult = PayrollEngine2027.auditBankDepositVsApp(
-                        month: ctrl.selectedMonth,
-                        year: ctrl.selectedYear,
-                        summary: summary,
-                        settings: ctrl.settings,
-                        bankDepositedAmount: sampleDeposit,
-                      );
-                    });
-                    return;
-                  }
+                  final effectiveDeposit = (deposited == null || deposited <= 0)
+                      ? (summary.netTakeHome - 1450).clamp(1000.0, 9999999.0)
+                      : deposited;
+                  _bankDepositCtrl.text = effectiveDeposit.toStringAsFixed(0);
                   setState(() {
                     _auditResult = PayrollEngine2027.auditBankDepositVsApp(
                       month: ctrl.selectedMonth,
                       year: ctrl.selectedYear,
                       summary: summary,
                       settings: ctrl.settings,
-                      bankDepositedAmount: deposited,
+                      bankDepositedAmount: effectiveDeposit,
                     );
                   });
                 },
-                icon: const Icon(Icons.search_rounded, size: 18),
+                icon: const Icon(Icons.search_rounded, size: 17),
                 label: const Text(
                   'Denetle',
                   style: TextStyle(fontWeight: FontWeight.w800),
@@ -396,21 +429,26 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
                 color: (_auditResult!.hasUnderpayment
                         ? theme.danger
                         : theme.primary)
-                    .withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(14),
+                    .withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: _auditResult!.hasUnderpayment
-                      ? theme.danger
-                      : theme.primary,
+                  color: (_auditResult!.hasUnderpayment
+                          ? theme.danger
+                          : theme.primary)
+                      .withValues(alpha: 0.65),
                 ),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    _auditResult!.verdictTitle,
+                    _auditResult!.verdictTitle
+                        .replaceAll('🚨', '')
+                        .replaceAll('✅', '')
+                        .replaceAll('⚠️', '')
+                        .trim(),
                     style: TextStyle(
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w800,
                       fontSize: 13.5,
                       color: _auditResult!.hasUnderpayment
                           ? theme.danger
@@ -422,40 +460,55 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
                     _auditResult!.verdictDetail,
                     style: TextStyle(
                       fontSize: 12,
+                      height: 1.35,
                       color: theme.textPrimary,
                     ),
                   ),
                   if (_auditResult!.hasUnderpayment &&
                       _auditResult!.hrObjectionDraft.isNotEmpty) ...[
                     const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: FilledButton.tonalIcon(
-                            onPressed: () {
-                              Clipboard.setData(ClipboardData(
-                                  text: _auditResult!.hrObjectionDraft));
-                              SharePlus.instance.share(
-                                ShareParams(
-                                    text: _auditResult!.hrObjectionDraft),
-                              );
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                      'İK / Muhasebe bilgi dilekçesi kopyalandı! 📋'),
-                                ),
-                              );
-                            },
-                            icon: const Icon(Icons.send_rounded, size: 16),
-                            label: const Text(
-                              'Hazır İK İtiraz Metnini Kopyala & Gönder',
-                              style: TextStyle(
-                                  fontWeight: FontWeight.w800, fontSize: 12),
-                            ),
+                    if (isPro)
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.tonalIcon(
+                          onPressed: () {
+                            Clipboard.setData(ClipboardData(
+                                text: _auditResult!.hrObjectionDraft));
+                            SharePlus.instance.share(
+                              ShareParams(text: _auditResult!.hrObjectionDraft),
+                            );
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                    'Resmi İK / Muhasebe inceleme talebi metni kopyalandı.'),
+                              ),
+                            );
+                          },
+                          icon: const Icon(Icons.send_rounded, size: 15),
+                          label: const Text(
+                            'Resmi İK İnceleme Dilekçesini Kopyala & Gönder',
+                            style: TextStyle(
+                                fontWeight: FontWeight.w800, fontSize: 12),
                           ),
                         ),
-                      ],
-                    ),
+                      )
+                    else
+                      SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: theme.secondary,
+                            foregroundColor: Colors.black,
+                          ),
+                          onPressed: widget.onOpenPaywall,
+                          icon: const Icon(Icons.lock_open_rounded, size: 16),
+                          label: const Text(
+                            'Resmi İK Dilekçesini Oluştur (PRO • %60 İndirim)',
+                            style: TextStyle(
+                                fontWeight: FontWeight.w900, fontSize: 12),
+                          ),
+                        ),
+                      ),
                   ],
                 ],
               ),
@@ -476,8 +529,10 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
     TaxMonthProjection m,
     double maxNet,
     AppThemePreset theme,
+    bool isPro,
   ) {
     final isSelected = m.month == _selectedInspectMonth;
+    final locked = !isPro && m.month > 4;
     final ratio = maxNet > 0 ? (m.netTakeHome / maxNet).clamp(0.35, 1.0) : 0.7;
     final barColor = _bracketColor(m.bracketPercent, theme);
 
@@ -491,30 +546,35 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            Text(
-              '%${m.bracketPercent}',
-              style: TextStyle(
-                fontSize: 8.5,
-                fontWeight: FontWeight.w800,
-                color: barColor,
-              ),
-            ),
+            locked
+                ? Icon(Icons.lock_outline_rounded,
+                    size: 10, color: theme.textSecondary)
+                : Text(
+                    '%${m.bracketPercent}',
+                    style: TextStyle(
+                      fontSize: 8.5,
+                      fontWeight: FontWeight.w800,
+                      color: barColor,
+                    ),
+                  ),
             const SizedBox(height: 4),
             TweenAnimationBuilder<double>(
-              tween: Tween<double>(begin: 0, end: 118 * ratio),
-              duration: Duration(milliseconds: 450 + m.month * 35),
+              tween: Tween<double>(begin: 0, end: 114 * ratio),
+              duration: Duration(milliseconds: 400 + m.month * 30),
               curve: Curves.easeOutCubic,
               builder: (context, h, _) {
                 return Container(
                   height: h,
                   decoration: BoxDecoration(
-                    color: isSelected
-                        ? barColor
-                        : barColor.withValues(alpha: 0.48),
-                    borderRadius: BorderRadius.circular(8),
+                    color: locked
+                        ? theme.surfaceAlt
+                        : (isSelected
+                            ? barColor
+                            : barColor.withValues(alpha: 0.45)),
+                    borderRadius: BorderRadius.circular(6),
                     border: isSelected
-                        ? Border.all(color: theme.textPrimary, width: 1.5)
-                        : null,
+                        ? Border.all(color: theme.textPrimary, width: 1.4)
+                        : Border.all(color: theme.cardBorder, width: 0.7),
                   ),
                 );
               },
@@ -524,7 +584,7 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
               m.monthName.substring(0, 3),
               style: TextStyle(
                 fontSize: 10,
-                fontWeight: isSelected ? FontWeight.w900 : FontWeight.w600,
+                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                 color: isSelected ? theme.textPrimary : theme.textSecondary,
               ),
             ),
@@ -549,16 +609,17 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
           Text(
             label,
             style: TextStyle(
-              fontSize: bold ? 13.5 : 12.5,
-              fontWeight: bold ? FontWeight.w900 : FontWeight.w600,
+              fontSize: bold ? 13 : 12,
+              fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
               color: bold ? theme.textPrimary : theme.textSecondary,
             ),
           ),
           Text(
             value,
             style: TextStyle(
-              fontSize: bold ? 15.5 : 13,
+              fontSize: bold ? 15 : 12.5,
               fontWeight: FontWeight.w800,
+              fontFeatures: const [FontFeature.tabularFigures()],
               color: valueColor ?? theme.textPrimary,
             ),
           ),
