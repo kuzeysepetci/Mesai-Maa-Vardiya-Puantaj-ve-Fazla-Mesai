@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
 import '../models/work_models.dart';
 import '../services/payroll_engine_2027.dart';
 import '../state/app_controller.dart';
@@ -419,12 +420,30 @@ class _CalendarScreenState extends State<CalendarScreen> {
           icon: const Icon(Icons.chevron_right_rounded),
         ),
         const Spacer(),
+        IconButton(
+          tooltip: ctrl.trEn(
+              'Eş / Aile İçin Vardiya Çizelgesi Paylaş', 'Share Family Roster'),
+          onPressed: () {
+            final txt = ctrl.buildFamilyScheduleShareText();
+            Clipboard.setData(ClipboardData(text: txt));
+            SharePlus.instance.share(ShareParams(text: txt));
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(ctrl.trEn(
+                  'Vardiya çizelgesi kopyalandı ve paylaşıma hazır.',
+                  'Roster copied for family/team sharing.',
+                )),
+              ),
+            );
+          },
+          icon: Icon(Icons.share_outlined, color: theme.primary, size: 20),
+        ),
         FilledButton.icon(
           onPressed: () => _openRotationWizardSheet(context),
-          icon: const Icon(Icons.auto_fix_high_rounded, size: 17),
-          label: const Text(
-            'Döngü Sihirbazı',
-            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5),
+          icon: const Icon(Icons.auto_fix_high_rounded, size: 16),
+          label: Text(
+            ctrl.trEn('Döngü Sihirbazı', 'Cycle Wizard'),
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
           ),
         ),
       ],
@@ -908,6 +927,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   void _openRotationWizardSheet(BuildContext context) {
     final ctrl = widget.controller;
     final theme = ctrl.currentTheme;
+    final quickImportCtrl = TextEditingController(text: 'G G A A N N İ İ');
     final templates = <(String, String, List<ShiftType>)>[
       (
         '2 Gündüz • 2 Gece • 2 İzin',
@@ -946,6 +966,34 @@ class _CalendarScreenState extends State<CalendarScreen> {
           ShiftType.morning,
           ShiftType.evening,
           ShiftType.evening,
+          ShiftType.off,
+          ShiftType.off,
+        ],
+      ),
+      (
+        '4 Çalışma • 4 Dinlenme (Global 4-on-4-off)',
+        '2 gündüz + 2 gece + 4 gün kesintisiz izin (SuperShift standardı)',
+        [
+          ShiftType.morning,
+          ShiftType.morning,
+          ShiftType.night,
+          ShiftType.night,
+          ShiftType.off,
+          ShiftType.off,
+          ShiftType.off,
+          ShiftType.off,
+        ],
+      ),
+      (
+        'Continental 2-2-3 (Avrupa Vardiya Standardı)',
+        'Kıta Avrupası hızlı dönüşümlü fabrika & sağlık döngüsü',
+        [
+          ShiftType.morning,
+          ShiftType.morning,
+          ShiftType.evening,
+          ShiftType.evening,
+          ShiftType.night,
+          ShiftType.night,
           ShiftType.off,
           ShiftType.off,
         ],
@@ -1003,6 +1051,66 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 Text(
                   'Seçtiğin vardiya şablonunu ${PayrollEngine2027.turkishMonths[ctrl.selectedMonth - 1]} ${ctrl.selectedYear} ayından itibaren 90 güne otomatik döşer:',
                   style: TextStyle(fontSize: 12, color: theme.textSecondary),
+                ),
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.all(11),
+                  decoration: BoxDecoration(
+                    color: theme.surfaceAlt,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: theme.cardBorder),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'WhatsApp / Metinden Hızlı Döngü Aktar (WorkLog Tarzı)',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 12.5,
+                          color: theme.primary,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'G=Gündüz, A=Akşam, N=Gece, 24=Nöbet, İ=İzin harflerini boşlukla yazın:',
+                        style:
+                            TextStyle(fontSize: 11, color: theme.textSecondary),
+                      ),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: TextField(
+                              controller: quickImportCtrl,
+                              decoration: const InputDecoration(
+                                hintText: 'Örn: G G A A N N İ İ',
+                                border: OutlineInputBorder(),
+                                isDense: true,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          FilledButton(
+                            onPressed: () {
+                              final count = ctrl.importShiftsFromQuickText(
+                                  quickImportCtrl.text);
+                              if (count > 0) {
+                                Navigator.pop(ctx);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                        '$count günlük özel döngü 90 günlük takvime aktarıldı.'),
+                                  ),
+                                );
+                              }
+                            },
+                            child: const Text('Aktar'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 12),
                 for (final (title, sub, pattern) in templates)

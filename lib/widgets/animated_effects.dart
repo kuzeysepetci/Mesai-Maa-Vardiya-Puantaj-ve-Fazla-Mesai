@@ -51,6 +51,123 @@ class RollingCurrencyText extends StatelessWidget {
   }
 }
 
+/// Midas / Revolut / Copilot Money tarzı eksensiz akıcı hakediş ivmesi grafiği (Sparkline)
+class EarningsSparklineChart extends StatelessWidget {
+  final List<double> points;
+  final Color lineColor;
+  final double height;
+
+  const EarningsSparklineChart({
+    super.key,
+    required this.points,
+    this.lineColor = const Color(0xFF34D399),
+    this.height = 44,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (points.length < 2) return SizedBox(height: height);
+    return TweenAnimationBuilder<double>(
+      tween: Tween<double>(begin: 0.0, end: 1.0),
+      duration: const Duration(milliseconds: 900),
+      curve: Curves.easeOutCubic,
+      builder: (context, progress, _) {
+        return CustomPaint(
+          size: Size(double.infinity, height),
+          painter: _SparklinePainter(
+            points: points,
+            lineColor: lineColor,
+            revealProgress: progress,
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _SparklinePainter extends CustomPainter {
+  final List<double> points;
+  final Color lineColor;
+  final double revealProgress;
+
+  _SparklinePainter({
+    required this.points,
+    required this.lineColor,
+    required this.revealProgress,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    double minV = points.first;
+    double maxV = points.first;
+    for (final v in points) {
+      if (v < minV) minV = v;
+      if (v > maxV) maxV = v;
+    }
+    final span = (maxV - minV) <= 0.01 ? 1.0 : (maxV - minV);
+
+    final coords = <Offset>[];
+    for (int i = 0; i < points.length; i++) {
+      final x = (i / (points.length - 1)) * (size.width - 8) + 4;
+      final norm = (points[i] - minV) / span;
+      final y = size.height - 6 - (norm * (size.height - 14));
+      coords.add(Offset(x, y));
+    }
+
+    final linePath = Path()..moveTo(coords.first.dx, coords.first.dy);
+    for (int i = 0; i < coords.length - 1; i++) {
+      final p0 = coords[i];
+      final p1 = coords[i + 1];
+      final midX = (p0.dx + p1.dx) / 2;
+      linePath.cubicTo(midX, p0.dy, midX, p1.dy, p1.dx, p1.dy);
+    }
+
+    canvas.save();
+    canvas.clipRect(
+        Rect.fromLTWH(0, 0, size.width * revealProgress, size.height));
+
+    final fillPath = Path.from(linePath)
+      ..lineTo(coords.last.dx, size.height)
+      ..lineTo(coords.first.dx, size.height)
+      ..close();
+
+    final fillPaint = Paint()
+      ..shader = LinearGradient(
+        colors: [
+          lineColor.withValues(alpha: 0.24),
+          lineColor.withValues(alpha: 0.0),
+        ],
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+      ).createShader(Offset.zero & size);
+    canvas.drawPath(fillPath, fillPaint);
+
+    final strokePaint = Paint()
+      ..color = lineColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.0
+      ..strokeCap = StrokeCap.round;
+    canvas.drawPath(linePath, strokePaint);
+
+    canvas.restore();
+
+    if (revealProgress > 0.92) {
+      final endPt = coords.last;
+      canvas.drawCircle(
+        endPt,
+        6,
+        Paint()..color = lineColor.withValues(alpha: 0.26),
+      );
+      canvas.drawCircle(endPt, 3, Paint()..color = lineColor);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _SparklinePainter oldDelegate) =>
+      oldDelegate.revealProgress != revealProgress ||
+      oldDelegate.points != points;
+}
+
 class PulsingLiveDot extends StatefulWidget {
   final Color color;
   const PulsingLiveDot({super.key, required this.color});
@@ -108,6 +225,8 @@ class LiquidPulseClockRing extends StatefulWidget {
   final int elapsedSeconds;
   final double liveEarned;
   final bool masked;
+  final String activeLabel;
+  final String idleLabel;
   final AppThemePreset theme;
   final VoidCallback onToggle;
 
@@ -117,6 +236,8 @@ class LiquidPulseClockRing extends StatefulWidget {
     required this.elapsedSeconds,
     required this.liveEarned,
     this.masked = false,
+    this.activeLabel = 'SAYAÇ AKTİF',
+    this.idleLabel = 'BAŞLAT',
     required this.theme,
     required this.onToggle,
   });
@@ -187,7 +308,9 @@ class _LiquidPulseClockRingState extends State<LiquidPulseClockRing>
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
-                        widget.isRunning ? 'SAYAÇ AKTİF' : 'BAŞLAT',
+                        widget.isRunning
+                            ? widget.activeLabel
+                            : widget.idleLabel,
                         style: TextStyle(
                           fontSize: 9.5,
                           fontWeight: FontWeight.w800,
@@ -256,7 +379,6 @@ class _PrecisionChronometerPainter extends CustomPainter {
     final center = Offset(size.width / 2, size.height / 2);
     final radius = size.width / 2 - 12;
 
-    // 60 adet ince saat/banka kasa kadran çizgisi
     final tickPaint = Paint()
       ..color = tickColor
       ..strokeWidth = 1.1
@@ -281,7 +403,6 @@ class _PrecisionChronometerPainter extends CustomPainter {
       );
     }
 
-    // Ana iz halkası
     final trackPaint = Paint()
       ..color = trackColor
       ..style = PaintingStyle.stroke
@@ -298,7 +419,6 @@ class _PrecisionChronometerPainter extends CustomPainter {
       canvas.drawCircle(center, radius - 4, subtleGlow);
     }
 
-    // Aktif metalik yay
     final rect = Rect.fromCircle(center: center, radius: radius - 4);
     final sweepPaint = Paint()
       ..shader = SweepGradient(
@@ -444,7 +564,6 @@ class _GaugeArcPainter extends CustomPainter {
       oldDelegate.activeColor != activeColor;
 }
 
-/// Çocuksu konfeti yerine ciddi, zarif bankacılık onay halesi (Executive Pulse Feedback)
 class ConfettiBurstOverlay extends StatefulWidget {
   final int triggerSignal;
   final Widget child;
@@ -497,12 +616,13 @@ class _ConfettiBurstOverlayState extends State<ConfettiBurstOverlay>
             animation: _ctrl,
             builder: (context, _) {
               if (!_ctrl.isAnimating) return const SizedBox.shrink();
-              final opacity = (1.0 - _ctrl.value) * 0.22;
+              final opacity = (1.0 - _ctrl.value) * 0.18;
               return Container(
                 decoration: BoxDecoration(
                   border: Border.all(
-                    color: const Color(0xFF10B981).withValues(alpha: opacity * 2.5),
-                    width: 2.5,
+                    color:
+                        const Color(0xFF10B981).withValues(alpha: opacity * 2.2),
+                    width: 2.0,
                   ),
                   gradient: RadialGradient(
                     center: const Alignment(0, -0.35),

@@ -76,7 +76,6 @@ class _BankingEmblemPainter extends CustomPainter {
     final center = Offset(w / 2, h / 2);
     final r = w * 0.33;
 
-    // Dış hassas kadran yayı (Altın / Şampanya)
     final arcPaint = Paint()
       ..color = secondary
       ..style = PaintingStyle.stroke
@@ -91,7 +90,6 @@ class _BankingEmblemPainter extends CustomPainter {
       arcPaint,
     );
 
-    // İç yükselen finansal sütunlar + saat ibresi (Zümrüt / Banka Mavisi)
     final barPaint = Paint()
       ..color = primary
       ..style = PaintingStyle.fill;
@@ -121,9 +119,9 @@ class _BankingEmblemPainter extends CustomPainter {
       barPaint..color = primary,
     );
 
-    // Kuzey yıldızı / hassas merkez noktası
     final dotPaint = Paint()..color = secondary;
-    canvas.drawCircle(Offset(w * 0.628, baseBottom - h * 0.42), w * 0.036, dotPaint);
+    canvas.drawCircle(
+        Offset(w * 0.628, baseBottom - h * 0.42), w * 0.036, dotPaint);
   }
 
   @override
@@ -131,10 +129,12 @@ class _BankingEmblemPainter extends CustomPainter {
       oldDelegate.primary != primary || oldDelegate.secondary != secondary;
 }
 
-class SubtleBankingPatternBackground extends StatelessWidget {
+/// Abartısız, yavaş nefes alan (18 sn döngülü) Revolut Ultra / Özel Bankacılık arka planı
+class SubtleBankingPatternBackground extends StatefulWidget {
   final Widget child;
   final Color lineColor;
   final Color glowColor;
+  final Color secondaryGlowColor;
   final Color backgroundColor;
 
   const SubtleBankingPatternBackground({
@@ -142,82 +142,155 @@ class SubtleBankingPatternBackground extends StatelessWidget {
     required this.child,
     required this.lineColor,
     required this.glowColor,
+    this.secondaryGlowColor = const Color(0xFFD4AF37),
     required this.backgroundColor,
   });
 
   @override
+  State<SubtleBankingPatternBackground> createState() =>
+      _SubtleBankingPatternBackgroundState();
+}
+
+class _SubtleBankingPatternBackgroundState
+    extends State<SubtleBankingPatternBackground>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _ambientCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ambientCtrl = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 18),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _ambientCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return ColoredBox(
-      color: backgroundColor,
+      color: widget.backgroundColor,
       child: Stack(
         children: [
           Positioned.fill(
             child: IgnorePointer(
-              child: CustomPaint(
-                painter: _GuillocheBankingPatternPainter(
-                  lineColor: lineColor,
-                  glowColor: glowColor,
-                ),
+              child: AnimatedBuilder(
+                animation: _ambientCtrl,
+                builder: (context, _) {
+                  return CustomPaint(
+                    painter: _AnimatedGuillocheBankingPainter(
+                      phase: _ambientCtrl.value,
+                      lineColor: widget.lineColor,
+                      glowColor: widget.glowColor,
+                      secondaryGlow: widget.secondaryGlowColor,
+                    ),
+                  );
+                },
               ),
             ),
           ),
-          child,
+          widget.child,
         ],
       ),
     );
   }
 }
 
-class _GuillocheBankingPatternPainter extends CustomPainter {
+class _AnimatedGuillocheBankingPainter extends CustomPainter {
+  final double phase;
   final Color lineColor;
   final Color glowColor;
+  final Color secondaryGlow;
 
-  _GuillocheBankingPatternPainter({
+  _AnimatedGuillocheBankingPainter({
+    required this.phase,
     required this.lineColor,
     required this.glowColor,
+    required this.secondaryGlow,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Çok hafif üst köşe ambiyans ışığı (sırıtmaz, derinlik katar)
-    final glowPaint = Paint()
+    final angle = phase * math.pi * 2;
+    final driftX = math.sin(angle) * 0.14;
+    final driftY = math.cos(angle) * 0.10;
+
+    // 1) Yavaşça süzülen çok yumuşak zümrüt/mavi üst ambiyans halesi (%6 opaklık - sırıtmaz)
+    final primaryGlowPaint = Paint()
       ..shader = RadialGradient(
-        center: const Alignment(0.85, -0.85),
-        radius: 0.95,
+        center: Alignment(0.75 + driftX, -0.78 + driftY),
+        radius: 0.92,
         colors: [
-          glowColor.withValues(alpha: 0.055),
+          glowColor.withValues(alpha: 0.068),
           glowColor.withValues(alpha: 0.0),
         ],
       ).createShader(Offset.zero & size);
-    canvas.drawRect(Offset.zero & size, glowPaint);
+    canvas.drawRect(Offset.zero & size, primaryGlowPaint);
 
-    // İnce banknot / mimari mikro-diyagonal ızgara (%2.8 opaklık)
+    // 2) Sol altta ters fazda çok hafif şampanya/altın derinlik ışığı (%4 opaklık)
+    final secondaryGlowPaint = Paint()
+      ..shader = RadialGradient(
+        center: Alignment(-0.78 - driftX * 0.7, 0.72 - driftY),
+        radius: 0.85,
+        colors: [
+          secondaryGlow.withValues(alpha: 0.042),
+          secondaryGlow.withValues(alpha: 0.0),
+        ],
+      ).createShader(Offset.zero & size);
+    canvas.drawRect(Offset.zero & size, secondaryGlowPaint);
+
+    // 3) İnce mimari mikro-diyagonal ızgara (%2.8 opaklık)
     final gridPaint = Paint()
-      ..color = lineColor.withValues(alpha: 0.032)
+      ..color = lineColor.withValues(alpha: 0.028)
       ..strokeWidth = 0.8
       ..style = PaintingStyle.stroke;
 
-    const double step = 38.0;
+    const double step = 42.0;
     for (double x = -size.height; x < size.width + size.height; x += step) {
       canvas.drawLine(
         Offset(x, 0),
-        Offset(x + size.height * 0.55, size.height),
+        Offset(x + size.height * 0.52, size.height),
         gridPaint,
       );
     }
 
-    // Sağ üstte çok silik geometrik banka halkaları
+    // 4) Sağ üstte çok yavaş nefes alan ve dönen ince banka kasa kadran halkaları
+    final anchor = Offset(
+      size.width * 0.90 + math.sin(angle) * 8,
+      54 + math.cos(angle) * 6,
+    );
     final ringPaint = Paint()
       ..color = lineColor.withValues(alpha: 0.038)
       ..strokeWidth = 1.0
       ..style = PaintingStyle.stroke;
-    final anchor = Offset(size.width * 0.92, 40);
-    for (final r in [90.0, 145.0, 205.0]) {
+
+    for (final r in [95.0, 155.0, 220.0]) {
       canvas.drawCircle(anchor, r, ringPaint);
     }
+
+    // En dış halkada çok zarif hareketli altın/ana renk yay izi
+    final accentArcPaint = Paint()
+      ..color = glowColor.withValues(alpha: 0.075)
+      ..strokeWidth = 1.3
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+    canvas.drawArc(
+      Rect.fromCircle(center: anchor, radius: 155.0),
+      angle,
+      math.pi * 0.42,
+      false,
+      accentArcPaint,
+    );
   }
 
   @override
-  bool shouldRepaint(covariant _GuillocheBankingPatternPainter oldDelegate) =>
-      oldDelegate.lineColor != lineColor || oldDelegate.glowColor != glowColor;
+  bool shouldRepaint(covariant _AnimatedGuillocheBankingPainter oldDelegate) =>
+      oldDelegate.phase != phase ||
+      oldDelegate.lineColor != lineColor ||
+      oldDelegate.glowColor != glowColor;
 }

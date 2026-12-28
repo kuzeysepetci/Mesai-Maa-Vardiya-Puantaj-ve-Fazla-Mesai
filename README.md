@@ -1,16 +1,12 @@
-# Mesai & Maaş: Vardiya, Puantaj ve Fazla Mesai (2027 — Faz 3)
+# Mesai & Maaş / Shift & Pay Vault (2027 — Faz 4 Global & Bankacılık Sürümü)
 
-**Kuzey Studio** tarafından geliştirilen; 2027 Türkiye İş Kanunu (4857), güncel asgari ücret, kümülatif gelir vergisi dilimleri ve resmi tatillerle tam uyumlu **özel bankacılık standardında puantaj, vardiya planlayıcı, bordro denetçisi ve maaş hesaplama** sistemi.
+**Kuzey Studio** tarafından geliştirilen; global fintech (Revolut, Monzo, Copilot Money, SuperShift, WorkLog) ve Türkiye dijital bankacılık (Garanti BBVA Mobil, Midas, Papara) standartlarını tek çatı altında birleştiren **2027 maaş, puantaj, vardiya ve bordro denetim** uygulaması.
 
-## Faz 3: Kurumsal Bankacılık Mimarisi & Öne Çıkanlar
+## Faz 4 İle Gelen Tasarım, Animasyon ve Büyüme Yenilikleri
 
-- **Özel Bankacılık Tasarım Dili & 3 Seçkin Tema:** `Özel Bankacılık Koyu` (Revolut Metal / Papara Black standardı), `Kurumsal Banka Aydınlık` (İşCep / Garanti standardı) ve `Antrasit Vardiya Pro` (Supershift standardı) + göz yormayan ince mimari arka plan deseni.
-- **Bakiye Gizlilik Modu (`👁️`):** İş yerinde veya toplu taşımada tüm maaş ve hakediş rakamlarını tek dokunuşla maskeleme.
-- **Akıllı Finans & Mevzuat Öneri Motoru (`SmartAdvisorService`):** Kullanıcının gerçek mesai ve maaş verilerine göre vergi dilimi geçiş aylarını, 4857 m.41 serbest zaman arbitrajını, köprü izin verimliliğini ve altın/döviz alım gücü korumasını analiz eden kişisel öneri kartı.
-- **Bordro & Maaş Fark Denetçisi:** Bankaya yatan tutar ile beklenen hakediş arasındaki farkı vergi dilimi etkisinden ayrıştırır ve resmi **İK / Muhasebe İnceleme Dilekçesi** oluşturur.
-- **Kuzey Studio Aylık Hakediş Ekstresi (PNG, A4 PDF ve Excel `.CSV`):** Muhasebe ve İK uyumlu resmi çıktılar.
-- **2027 Lansman İndirimi & Saygılı Monetizasyon:** Kısıtlı süreli `%60` lansman indirim kampanyası, net değer üreten PRO kilitleri ve kullanıcıyı yormayan minimal reklam deneyimi.
-
-## Hızlı Çalıştırma
-
-Klasördeki **`TESTI_AC.bat`** dosyasına çift tıklayarak yerel sunucuda canlı önizlemeyi başlatabilirsiniz.
+- **Yavaş Nefes Alan Ambiyans & Kasa Halkası Arka Planı (`SubtleBankingPatternBackground`):** 18 saniyelik yumuşak döngüyle hareket eden çift tonlu ambiyans ışığı, ince mimari diyagonal ızgara ve dönen kasa halkaları.
+- **Işık Kırılmalı Dokunsal Banka Kartları & Canlı `Sparkline` Kazanç İvmesi:** Ana bakiye kartı içinde Midas/Copilot tarzı 30 günlük kümülatif hakediş eğrisi ve dokunma yay fiziği.
+- **Maaş Günü Geri Sayımı & Tek Dokunuşla Hızlı İşlem Barı:** Monzo tarzı *"Maaş Gününe Kalan Gün & Bugüne Kadar Hak Edilen"* göstergesi + ana ekrandan çıkmadan `+1s Mesai`, `+2s Mesai`, `+4s Tatil (2x)` ve **`Avans Düş`** kısayolları.
+- **Canlı `TR / EN` Global Dil Geçişi:** Üst başlıktan tek dokunuşla Türkçe (*Mesai & Maaş*) ve İngilizce (*Shift & Pay Vault*) arayüz geçişi.
+- **Eş / Aile Vardiya Çizelgesi Paylaşımı & 7 Gün PRO Kazandıran Davet Kurgusu:** SuperShift'in en güçlü ağızdan ağıza yayılım özelliği + iş arkadaşı davet ödülü.
+- **WhatsApp / Metinden Hızlı Vardiya Aktarıcı & Global Döngüler:** `G G A A N N İ İ` metin dizisini 90 günlük takvime saniyede aktarma + *Continental 2-2-3* ve *4-on-4-off* global şablonları.

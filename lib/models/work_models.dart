@@ -330,6 +330,7 @@ class UserSettings {
   final bool geofenceReminderEnabled;
   final bool hasCompletedOnboarding;
   final bool hideBalances;
+  final String languageCode;
   final String themeId;
   final bool isPro;
   final String? rewardedProUntilIso;
@@ -368,6 +369,7 @@ class UserSettings {
     this.geofenceReminderEnabled = false,
     this.hasCompletedOnboarding = false,
     this.hideBalances = false,
+    this.languageCode = 'tr',
     this.themeId = 'private_banking_dark',
     this.isPro = false,
     this.rewardedProUntilIso,
@@ -428,6 +430,7 @@ class UserSettings {
     bool? geofenceReminderEnabled,
     bool? hasCompletedOnboarding,
     bool? hideBalances,
+    String? languageCode,
     String? themeId,
     bool? isPro,
     String? rewardedProUntilIso,
@@ -464,6 +467,7 @@ class UserSettings {
       hasCompletedOnboarding:
           hasCompletedOnboarding ?? this.hasCompletedOnboarding,
       hideBalances: hideBalances ?? this.hideBalances,
+      languageCode: languageCode ?? this.languageCode,
       themeId: themeId ?? this.themeId,
       isPro: isPro ?? this.isPro,
       rewardedProUntilIso: rewardedProUntilIso ?? this.rewardedProUntilIso,
@@ -495,6 +499,7 @@ class UserSettings {
         'geofenceReminderEnabled': geofenceReminderEnabled,
         'hasCompletedOnboarding': hasCompletedOnboarding,
         'hideBalances': hideBalances,
+        'languageCode': languageCode,
         'themeId': themeId,
         'isPro': isPro,
         'rewardedProUntilIso': rewardedProUntilIso,
@@ -557,6 +562,7 @@ class UserSettings {
       hasCompletedOnboarding:
           (json['hasCompletedOnboarding'] as bool?) ?? false,
       hideBalances: (json['hideBalances'] as bool?) ?? false,
+      languageCode: (json['languageCode'] as String?) ?? 'tr',
       themeId: (json['themeId'] as String?) ?? 'private_banking_dark',
       isPro: (json['isPro'] as bool?) ?? false,
       rewardedProUntilIso: json['rewardedProUntilIso'] as String?,

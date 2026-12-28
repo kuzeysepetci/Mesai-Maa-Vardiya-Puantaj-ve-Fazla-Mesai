@@ -27,7 +27,10 @@ class MesaiMaas2027App extends StatelessWidget {
       builder: (context, _) {
         final themePreset = controller.currentTheme;
         return MaterialApp(
-          title: 'Mesai & Maaş: Vardiya, Puantaj 2027',
+          title: controller.trEn(
+            'Mesai & Maaş: Vardiya, Puantaj 2027',
+            'Shift & Pay Vault 2027 • Kuzey Studio',
+          ),
           debugShowCheckedModeBanner: false,
           theme: themePreset.toThemeData(),
           home: MainShellPage(controller: controller),
@@ -57,6 +60,7 @@ class _MainShellPageState extends State<MainShellPage> {
   Widget build(BuildContext context) {
     final ctrl = widget.controller;
     final theme = ctrl.currentTheme;
+    final t = ctrl.trEn;
 
     final pages = <Widget>[
       DashboardScreen(
@@ -94,6 +98,7 @@ class _MainShellPageState extends State<MainShellPage> {
         backgroundColor: theme.background,
         lineColor: theme.isDark ? Colors.white : const Color(0xFF0F172A),
         glowColor: theme.primary,
+        secondaryGlowColor: theme.secondary,
         child: Scaffold(
           backgroundColor: Colors.transparent,
           appBar: AppBar(
@@ -113,13 +118,16 @@ class _MainShellPageState extends State<MainShellPage> {
                     children: [
                       Row(
                         children: [
-                          Text(
-                            'Mesai & Maaş',
-                            style: TextStyle(
-                              fontSize: 16.5,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: -0.2,
-                              color: theme.textPrimary,
+                          Flexible(
+                            child: Text(
+                              t('Mesai & Maaş', 'Shift & Pay Vault'),
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 16.5,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.2,
+                                color: theme.textPrimary,
+                              ),
                             ),
                           ),
                           const SizedBox(width: 7),
@@ -147,7 +155,7 @@ class _MainShellPageState extends State<MainShellPage> {
                         ],
                       ),
                       Text(
-                        '${ctrl.settings.activeWorkplace.name}  •  2027 Bordro & Puantaj',
+                        '${ctrl.settings.activeWorkplace.name}  •  ${t("2027 Bordro & Puantaj", "2027 Payroll & Roster")}',
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 10.5,
@@ -161,10 +169,33 @@ class _MainShellPageState extends State<MainShellPage> {
               ],
             ),
             actions: [
+              InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: ctrl.toggleLanguage,
+                child: Container(
+                  margin: const EdgeInsets.symmetric(vertical: 12),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: theme.surfaceAlt,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: theme.cardBorder),
+                  ),
+                  child: Text(
+                    ctrl.isEnglish ? 'EN' : 'TR',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 0.5,
+                      color: theme.primary,
+                    ),
+                  ),
+                ),
+              ),
               IconButton(
                 tooltip: ctrl.settings.hideBalances
-                    ? 'Bakiyeyi Göster'
-                    : 'Bakiyeyi Gizle',
+                    ? t('Bakiyeyi Göster', 'Show Balance')
+                    : t('Bakiyeyi Gizle', 'Hide Balance'),
                 onPressed: ctrl.toggleHideBalances,
                 icon: Icon(
                   ctrl.settings.hideBalances
@@ -175,7 +206,7 @@ class _MainShellPageState extends State<MainShellPage> {
                 ),
               ),
               IconButton(
-                tooltip: 'Maaş & Hesap Kurulumu',
+                tooltip: t('Maaş & Hesap Kurulumu', 'Profile Setup'),
                 onPressed: () => showQuickOnboardingSheet(context, ctrl),
                 icon: Icon(Icons.account_balance_wallet_outlined,
                     color: theme.primary, size: 20),
@@ -192,31 +223,31 @@ class _MainShellPageState extends State<MainShellPage> {
           bottomNavigationBar: NavigationBar(
             selectedIndex: _tabIndex,
             onDestinationSelected: _selectTab,
-            destinations: const [
+            destinations: [
               NavigationDestination(
-                icon: Icon(Icons.account_balance_wallet_outlined),
-                selectedIcon: Icon(Icons.account_balance_wallet_rounded),
-                label: 'Hesap Özeti',
+                icon: const Icon(Icons.account_balance_wallet_outlined),
+                selectedIcon: const Icon(Icons.account_balance_wallet_rounded),
+                label: t('Hesap Özeti', 'Summary'),
               ),
               NavigationDestination(
-                icon: Icon(Icons.calendar_month_outlined),
-                selectedIcon: Icon(Icons.calendar_month_rounded),
-                label: 'Puantaj',
+                icon: const Icon(Icons.calendar_month_outlined),
+                selectedIcon: const Icon(Icons.calendar_month_rounded),
+                label: t('Puantaj', 'Roster'),
               ),
               NavigationDestination(
-                icon: Icon(Icons.bar_chart_outlined),
-                selectedIcon: Icon(Icons.bar_chart_rounded),
-                label: 'Bordro & Vergi',
+                icon: const Icon(Icons.bar_chart_outlined),
+                selectedIcon: const Icon(Icons.bar_chart_rounded),
+                label: t('Bordro & Vergi', 'Tax & Pay'),
               ),
               NavigationDestination(
-                icon: Icon(Icons.description_outlined),
-                selectedIcon: Icon(Icons.description_rounded),
-                label: 'Ekstre & Araç',
+                icon: const Icon(Icons.description_outlined),
+                selectedIcon: const Icon(Icons.description_rounded),
+                label: t('Ekstre & Araç', 'Statements'),
               ),
               NavigationDestination(
-                icon: Icon(Icons.tune_outlined),
-                selectedIcon: Icon(Icons.tune_rounded),
-                label: 'Ayar & PRO',
+                icon: const Icon(Icons.tune_outlined),
+                selectedIcon: const Icon(Icons.tune_rounded),
+                label: t('Ayar & PRO', 'Settings'),
               ),
             ],
           ),

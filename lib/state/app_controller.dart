@@ -66,6 +66,17 @@ class AppController extends ChangeNotifier {
       !_discountBannerDismissed &&
       _interactionCounter >= 1;
 
+  bool get isEnglish => _settings.languageCode == 'en';
+
+  String trEn(String tr, String en) => isEnglish ? en : tr;
+
+  void toggleLanguage() {
+    final nextLang = isEnglish ? 'tr' : 'en';
+    _settings = _settings.copyWith(languageCode: nextLang);
+    notifyListeners();
+    unawaited(_persistSettings());
+  }
+
   void toggleHideBalances() {
     _settings = _settings.copyWith(hideBalances: !_settings.hideBalances);
     notifyListeners();
@@ -397,6 +408,178 @@ class AppController extends ChangeNotifier {
     _celebrationSignal++;
     notifyListeners();
     unawaited(_persistSettings());
+  }
+
+  void unlockReferralPro7Days() {
+    final until = DateTime.now().add(const Duration(days: 7));
+    _settings =
+        _settings.copyWith(rewardedProUntilIso: until.toIso8601String());
+    _celebrationSignal++;
+    notifyListeners();
+    unawaited(_persistSettings());
+  }
+
+  // Monzo tarzı Maaş Günü Geri Sayım & Dönem Hakediş İlerlemesi
+  ({int daysUntilPayday, double periodProgress, double accruedSoFar})
+      get paydayVelocityInfo {
+    final now = DateTime.now();
+    final payDay = _settings.payCutoffDay.clamp(1, 28);
+    DateTime nextPayDate = DateTime(now.year, now.month, payDay);
+    if (!nextPayDate.isAfter(DateTime(now.year, now.month, now.day))) {
+      nextPayDate = DateTime(now.year, now.month + 1, payDay);
+    }
+    final daysLeft =
+        nextPayDate.difference(DateTime(now.year, now.month, now.day)).inDays;
+    final progress = ((30 - daysLeft.clamp(0, 30)) / 30.0).clamp(0.12, 1.0);
+    final accrued = currentSummary.netTakeHome * progress;
+    return (
+      daysUntilPayday: daysLeft,
+      periodProgress: progress,
+      accruedSoFar: accrued,
+    );
+  }
+
+  // Midas / Copilot tarzı 10 noktalı kümülatif dönem kazanç ivmesi (Sparkline)
+  List<double> get currentPeriodSparkline {
+    final summary = currentSummary;
+    final totalDays =
+        summary.periodEnd.difference(summary.periodStart).inDays + 1;
+    final dailyBase =
+        summary.baseEarnings / (totalDays <= 0 ? 30 : totalDays);
+    final hourly = _settings.hourlyNetRate;
+    final activeMap = entries;
+
+    final dailyTotals = <double>[];
+    double running = 0;
+    DateTime cursor = summary.periodStart;
+    while (!cursor.isAfter(summary.periodEnd)) {
+      final key = PayrollEngine2027.formatDateKey(cursor);
+      final e = activeMap[key];
+      running += dailyBase;
+      if (e != null) {
+        running += e.overtimeHours * hourly * e.multiplier + e.bonusAmount;
+      }
+      dailyTotals.add(running);
+      cursor = cursor.add(const Duration(days: 1));
+    }
+    if (dailyTotals.length <= 10) return dailyTotals;
+    final sampled = <double>[];
+    for (int i = 0; i < 10; i++) {
+      final idx =
+          ((i / 9.0) * (dailyTotals.length - 1)).round().clamp(0, dailyTotals.length - 1);
+      sampled.add(dailyTotals[idx]);
+    }
+    return sampled;
+  }
+
+  // Ana ekrandan tek dokunuşla bugüne hızlı fazla mesai ekleme (Papara sürtünmesiz UX)
+  DateTime _activeTargetDay() {
+    final now = DateTime.now();
+    final maxDay = DateTime(_selectedYear, _selectedMonth + 1, 0).day;
+    return DateTime(_selectedYear, _selectedMonth, now.day.clamp(1, maxDay));
+  }
+
+  void quickAddOvertimeToActiveDay(double addHours, {double? customMult}) {
+    final d = _activeTargetDay();
+    final existing = entryForDate(d);
+    final holiday = PayrollEngine2027.getHoliday(d, _remoteHolidays);
+    final mult = customMult ??
+        (holiday != null
+            ? _settings.holidayMultiplier
+            : (d.weekday >= DateTime.saturday
+                ? _settings.weekendMultiplier
+                : _settings.weekdayMultiplier));
+    upsertEntry(
+      existing.copyWith(
+        overtimeHours: existing.overtimeHours + addHours,
+        multiplier: mult,
+        holidayWorked: holiday != null,
+      ),
+      celebrate: true,
+    );
+  }
+
+  // Ay ortası hızlı Maaş Avansı ekleme (TR çalışanlarının en çok aradığı pratik özellik)
+  void addCashAdvanceDeduction(double advanceAmount) {
+    if (advanceAmount <= 0) return;
+    updateSettings(
+      _settings.copyWith(
+        monthlyDeductions: _settings.monthlyDeductions + advanceAmount,
+      ),
+    );
+  }
+
+  // SuperShift viral özelliği: Eş / Aile / Ekip için temiz vardiya çizelgesi paylaşım metni
+  String buildFamilyScheduleShareText() {
+    final monthName = PayrollEngine2027.turkishMonths[_selectedMonth - 1];
+    final daysInMonth = DateTime(_selectedYear, _selectedMonth + 1, 0).day;
+    final buf = StringBuffer();
+    buf.writeln(trEn(
+      '📅 $monthName $_selectedYear Vardiya & Çalışma Planım (${_settings.fullName})',
+      '📅 $monthName $_selectedYear Shift & Work Roster (${_settings.fullName})',
+    ));
+    buf.writeln('────────────────────────');
+    int listed = 0;
+    for (int d = 1; d <= daysInMonth; d++) {
+      final date = DateTime(_selectedYear, _selectedMonth, d);
+      final key = PayrollEngine2027.formatDateKey(date);
+      final e = entries[key];
+      if (e != null && (e.shift != ShiftType.none || e.overtimeHours > 0)) {
+        final otTxt = e.overtimeHours > 0
+            ? ' (+${e.overtimeHours.toStringAsFixed(1)}s Mesai)'
+            : '';
+        buf.writeln(
+            '• ${d.toString().padLeft(2, '0')} $monthName: ${e.shift.label} (${e.shift.hoursRange})$otTxt');
+        listed++;
+      }
+      if (listed >= 14) break;
+    }
+    if (listed == 0) {
+      buf.writeln(trEn(
+        '• Hafta içi standart mesai düzeni (08:30 - 17:30)',
+        '• Standard weekday schedule (08:30 - 17:30)',
+      ));
+    }
+    buf.writeln('────────────────────────');
+    buf.writeln('Kuzey Studio • Mesai & Maaş 2027');
+    return buf.toString();
+  }
+
+  // WorkLog / Shift2Cal akıllı metinden vardiya aktarıcı (Örn: "G G A A N N İ İ")
+  int importShiftsFromQuickText(String rawSequence) {
+    final tokens = rawSequence
+        .toUpperCase()
+        .split(RegExp(r'[\s,\-;\/]+'))
+        .where((t) => t.trim().isNotEmpty)
+        .toList();
+    final pattern = <ShiftType>[];
+    for (final t in tokens) {
+      if (t.startsWith('G') || t.startsWith('S') || t.startsWith('M')) {
+        pattern.add(ShiftType.morning);
+      } else if (t.startsWith('A') || t.startsWith('E')) {
+        pattern.add(ShiftType.evening);
+      } else if (t.startsWith('N')) {
+        pattern.add(ShiftType.night);
+      } else if (t.contains('24')) {
+        pattern.add(ShiftType.watch24);
+      } else if (t.startsWith('Y')) {
+        pattern.add(ShiftType.annualLeave);
+      } else if (t.startsWith('R')) {
+        pattern.add(ShiftType.sickLeave);
+      } else if (t.startsWith('İ') ||
+          t.startsWith('I') ||
+          t.startsWith('O') ||
+          t.startsWith('T')) {
+        pattern.add(ShiftType.off);
+      }
+    }
+    if (pattern.isEmpty) return 0;
+    applyShiftRotationPattern(
+      startDate: DateTime(_selectedYear, _selectedMonth, 1),
+      pattern: pattern,
+      daysToFill: 90,
+    );
+    return pattern.length;
   }
 
   void triggerCelebration() {
