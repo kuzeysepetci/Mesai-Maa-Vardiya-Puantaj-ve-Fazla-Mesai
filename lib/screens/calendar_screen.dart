@@ -52,29 +52,20 @@ class _CalendarScreenState extends State<CalendarScreen> {
         .toList()
       ..sort((a, b) => a.dateKey.compareTo(b.dateKey));
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 100),
-      children: [
-        _buildMonthHeaderAndWizardBtn(context, theme, year, month),
-        const SizedBox(height: 12),
-        _buildPaintBrushToolbar(theme),
-        const SizedBox(height: 14),
-        StyledCard(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isWide = constraints.maxWidth >= 820;
+
+        final calendarCard = StyledCard(
           theme: theme,
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(14),
           child: Column(
             children: [
               Row(
                 children: [
-                  for (final dayLabel in [
-                    'Pzt',
-                    'Sal',
-                    'Çar',
-                    'Per',
-                    'Cum',
-                    'Cmt',
-                    'Paz'
-                  ])
+                  for (final dayLabel in ctrl.isEnglish
+                      ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+                      : ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'])
                     Expanded(
                       child: Center(
                         child: Text(
@@ -82,7 +73,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w800,
-                            color: (dayLabel == 'Cmt' || dayLabel == 'Paz')
+                            color: (dayLabel == 'Cmt' ||
+                                    dayLabel == 'Paz' ||
+                                    dayLabel == 'Sat' ||
+                                    dayLabel == 'Sun')
                                 ? theme.secondary
                                 : theme.textSecondary,
                           ),
@@ -96,11 +90,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 itemCount: leadingEmpty + daysInMonth,
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                   crossAxisCount: 7,
-                  mainAxisSpacing: 6,
-                  crossAxisSpacing: 6,
-                  childAspectRatio: 0.78,
+                  mainAxisSpacing: 7,
+                  crossAxisSpacing: 7,
+                  childAspectRatio: isWide ? 0.92 : 0.76,
                 ),
                 itemBuilder: (context, idx) {
                   if (idx < leadingEmpty) {
@@ -108,21 +102,197 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   }
                   final dayNum = idx - leadingEmpty + 1;
                   final date = DateTime(year, month, dayNum);
-                  return _buildDayCell(context, theme, date);
+                  return _buildSuperShiftDayCell(context, theme, date);
                 },
               ),
             ],
           ),
+        );
+
+        final sideColumn = Column(
+          children: [
+            _buildMonthActivityTimelineCard(context, theme, activeMonthLogs),
+            if (monthHolidays.isNotEmpty) ...[
+              const SizedBox(height: 14),
+              _buildMonthHolidaysCard(theme, monthHolidays),
+            ],
+            const SizedBox(height: 14),
+            _buildBridgeHolidayPlannerCard(theme),
+          ],
+        );
+
+        return Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1060),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
+              children: [
+                StaggeredReveal(
+                  index: 0,
+                  child:
+                      _buildMonthHeaderAndWizardBtn(context, theme, year, month),
+                ),
+                const SizedBox(height: 10),
+                StaggeredReveal(
+                  index: 1,
+                  child: _buildPaintBrushToolbar(theme),
+                ),
+                const SizedBox(height: 14),
+                if (isWide)
+                  StaggeredReveal(
+                    index: 2,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(flex: 6, child: calendarCard),
+                        const SizedBox(width: 14),
+                        Expanded(flex: 5, child: sideColumn),
+                      ],
+                    ),
+                  )
+                else ...[
+                  StaggeredReveal(index: 2, child: calendarCard),
+                  const SizedBox(height: 14),
+                  StaggeredReveal(index: 3, child: sideColumn),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  /// SuperShift iOS tarzı üst renk şeritli, canlı kapsüllü gün hücresi
+  Widget _buildSuperShiftDayCell(
+      BuildContext context, AppThemePreset theme, DateTime date) {
+    final ctrl = widget.controller;
+    final key = PayrollEngine2027.formatDateKey(date);
+    final entry = ctrl.entries[key];
+    final holiday = PayrollEngine2027.getHoliday(date, ctrl.remoteHolidays);
+    final isWeekend = date.weekday >= DateTime.saturday;
+    final hasShift = entry != null && entry.shift != ShiftType.none;
+    final hasOvertime = entry != null && entry.overtimeHours > 0;
+    final accentColor = hasShift
+        ? entry.shift.badgeColor
+        : (holiday != null ? theme.danger : Colors.transparent);
+
+    return GestureDetector(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        if (_brushKind == _BrushKind.inspect) {
+          _openDayEditSheet(context, date);
+        } else if (_brushKind == _BrushKind.shift) {
+          ctrl.paintShiftOnDate(date, _brushShift);
+        } else if (_brushKind == _BrushKind.overtime2h) {
+          ctrl.quickPaintOvertimeOnDate(date, 2.0);
+        } else if (_brushKind == _BrushKind.overtime4h) {
+          ctrl.quickPaintOvertimeOnDate(date, 4.0);
+        } else if (_brushKind == _BrushKind.clear) {
+          ctrl.deleteEntryByDateKey(key);
+        }
+      },
+      onLongPress: () {
+        HapticFeedback.mediumImpact();
+        _openDayEditSheet(context, date);
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOutCubic,
+        decoration: BoxDecoration(
+          gradient: hasShift
+              ? LinearGradient(
+                  colors: [
+                    entry.shift.badgeColor.withValues(alpha: 0.26),
+                    entry.shift.badgeColor.withValues(alpha: 0.08),
+                  ],
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                )
+              : null,
+          color: hasShift
+              ? null
+              : (holiday != null
+                  ? theme.danger.withValues(alpha: 0.11)
+                  : theme.surfaceAlt.withValues(alpha: 0.58)),
+          borderRadius: BorderRadius.circular(13),
+          border: Border.all(
+            color: hasOvertime
+                ? theme.secondary
+                : (hasShift
+                    ? entry.shift.badgeColor.withValues(alpha: 0.65)
+                    : (holiday != null
+                        ? theme.danger.withValues(alpha: 0.55)
+                        : theme.cardBorder.withValues(alpha: 0.45))),
+            width: hasOvertime ? 1.6 : 1.0,
+          ),
         ),
-        const SizedBox(height: 14),
-        _buildMonthActivityTimelineCard(context, theme, activeMonthLogs),
-        if (monthHolidays.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          _buildMonthHolidaysCard(theme, monthHolidays),
-        ],
-        const SizedBox(height: 14),
-        _buildBridgeHolidayPlannerCard(theme),
-      ],
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              // SuperShift üst renk çizgisi
+              Container(
+                height: 3.2,
+                color: accentColor,
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 5),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      '${date.day}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w900,
+                        color: holiday != null
+                            ? theme.danger
+                            : (isWeekend ? theme.secondary : theme.textPrimary),
+                      ),
+                    ),
+                    if (holiday != null)
+                      Icon(Icons.star_rounded, size: 11, color: theme.danger),
+                  ],
+                ),
+              ),
+              if (hasShift)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: entry.shift.badgeColor,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    entry.shift.shortCode,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
+              if (hasOvertime)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 3),
+                  child: Text(
+                    '+${entry.overtimeHours.toStringAsFixed(entry.overtimeHours % 1 == 0 ? 0 : 1)}s',
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                      color: theme.secondary,
+                    ),
+                  ),
+                )
+              else
+                const SizedBox(height: 8),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -131,7 +301,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
     AppThemePreset theme,
     List<DayWorkEntry> logs,
   ) {
-    final hourly = widget.controller.settings.hourlyNetRate;
+    final ctrl = widget.controller;
+    final t = ctrl.trEn;
+    final hourly = ctrl.settings.hourlyNetRate;
     return StyledCard(
       theme: theme,
       child: Column(
@@ -143,9 +315,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
               const SizedBox(width: 7),
               Expanded(
                 child: Text(
-                  'Bu Ayın Mesai & Prim Hareketleri (${logs.length} Kayıt)',
+                  t('Mesai & Prim Hareketleri (${logs.length})',
+                      'Overtime & Bonus Feed (${logs.length})'),
                   style: TextStyle(
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w800,
                     fontSize: 14,
                     color: theme.textPrimary,
                   ),
@@ -156,7 +329,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
           const SizedBox(height: 8),
           if (logs.isEmpty)
             Text(
-              'Bu ay henüz fazla mesai veya prim kaydı yok. Yukarıdan bir güne dokunarak ekleyebilirsin.',
+              t('Bu ay henüz fazla mesai veya prim kaydı bulunmuyor.',
+                  'No overtime or bonus entries logged for this month yet.'),
               style: TextStyle(fontSize: 12, color: theme.textSecondary),
             )
           else
@@ -170,8 +344,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     if (parsed != null) _openDayEditSheet(context, parsed);
                   },
                   child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 11, vertical: 9),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
                     decoration: BoxDecoration(
                       color: theme.surfaceAlt,
                       borderRadius: BorderRadius.circular(12),
@@ -182,7 +356,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           padding: const EdgeInsets.symmetric(
                               horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
-                            color: log.shift.badgeColor.withValues(alpha: 0.2),
+                            color: log.shift.badgeColor.withValues(alpha: 0.22),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
@@ -209,10 +383,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
                               ),
                               if (log.note.isNotEmpty || log.bonusAmount > 0)
                                 Text(
-                                  '${log.note}${log.bonusAmount > 0 ? " (+${formatTL(log.bonusAmount, decimals: 0)} Prim)" : ""}',
+                                  '${log.note}${log.bonusAmount > 0 ? " (+${formatTL(log.bonusAmount, decimals: 0)})" : ""}',
                                   style: TextStyle(
-                                      fontSize: 11,
-                                      color: theme.textSecondary),
+                                      fontSize: 11, color: theme.textSecondary),
                                 ),
                             ],
                           ),
@@ -225,14 +398,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
                             color: theme.primary,
                           ),
                         ),
-                        const SizedBox(width: 4),
                         IconButton(
                           visualDensity: VisualDensity.compact,
-                          tooltip: 'Kaydı Sil',
                           icon: Icon(Icons.delete_outline_rounded,
                               size: 17, color: theme.danger),
-                          onPressed: () => widget.controller
-                              .deleteEntryByDateKey(log.dateKey),
+                          onPressed: () =>
+                              ctrl.deleteEntryByDateKey(log.dateKey),
                         ),
                       ],
                     ),
@@ -246,6 +417,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   Widget _buildMonthHolidaysCard(
       AppThemePreset theme, List<PublicHolidayInfo> monthHolidays) {
+    final t = widget.controller.trEn;
     return StyledCard(
       theme: theme,
       padding: const EdgeInsets.all(14),
@@ -257,7 +429,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
               Icon(Icons.flag_rounded, color: theme.danger, size: 18),
               const SizedBox(width: 6),
               Text(
-                'Bu Ayın Resmi Tatilleri (4857 UBGT Zamlı)',
+                t('Resmi Tatiller (4857 UBGT Çift Yevmiye)',
+                    'Public Holidays (Double Holiday Rate)'),
                 style: TextStyle(
                   fontWeight: FontWeight.w800,
                   fontSize: 13.5,
@@ -300,7 +473,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     ),
                   ),
                   Text(
-                    h.isHalfDay ? 'Yarım Gün Arife' : '+1 Gün Yevmiye',
+                    h.isHalfDay
+                        ? t('Yarım Gün', 'Half Day')
+                        : t('+1 Yevmiye', '+100% Pay'),
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
@@ -316,6 +491,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   }
 
   Widget _buildBridgeHolidayPlannerCard(AppThemePreset theme) {
+    final t = widget.controller.trEn;
     return StyledCard(
       theme: theme,
       child: Column(
@@ -324,14 +500,15 @@ class _CalendarScreenState extends State<CalendarScreen> {
           Row(
             children: [
               Icon(Icons.beach_access_rounded,
-                  color: theme.secondary, size: 20),
+                  color: theme.secondary, size: 19),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  '2027 Resmi Tatil & Köprü İzin Planı (5 Gün İzin = 29 Gün Dinlenme)',
+                  t('2027 Köprü İzin Planı (5 Gün İzin = 29 Gün Tatil)',
+                      '2027 Bridge Vacation Optimizer (5d Leave = 29d Off)'),
                   style: TextStyle(
-                    fontWeight: FontWeight.w900,
-                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13.5,
                     color: theme.textPrimary,
                   ),
                 ),
@@ -370,7 +547,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
-                          '${b.annualLeaveNeededDays} Gün İzin → ${b.totalVacationDays} Gün Tatil',
+                          '${b.annualLeaveNeededDays}G → ${b.totalVacationDays}G',
                           style: TextStyle(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w900,
@@ -421,19 +598,16 @@ class _CalendarScreenState extends State<CalendarScreen> {
         ),
         const Spacer(),
         IconButton(
-          tooltip: ctrl.trEn(
-              'Eş / Aile İçin Vardiya Çizelgesi Paylaş', 'Share Family Roster'),
+          tooltip: ctrl.trEn('Aile Vardiya Paylaş', 'Share Family Roster'),
           onPressed: () {
             final txt = ctrl.buildFamilyScheduleShareText();
             Clipboard.setData(ClipboardData(text: txt));
             SharePlus.instance.share(ShareParams(text: txt));
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(ctrl.trEn(
-                  'Vardiya çizelgesi kopyalandı ve paylaşıma hazır.',
-                  'Roster copied for family/team sharing.',
-                )),
-              ),
+            ctrl.dispatchRealNotification(
+              title: ctrl.trEn('Vardiya Çizelgesi Hazır', 'Roster Copied'),
+              body: ctrl.trEn(
+                  'Panoya kopyalandı, WhatsApp\'ta paylaşabilirsiniz.',
+                  'Copied to clipboard for family/team sharing.'),
             );
           },
           icon: Icon(Icons.share_outlined, color: theme.primary, size: 20),
@@ -451,6 +625,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   }
 
   Widget _buildPaintBrushToolbar(AppThemePreset theme) {
+    final t = widget.controller.trEn;
     return StyledCard(
       theme: theme,
       padding: const EdgeInsets.all(12),
@@ -464,8 +639,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
               Expanded(
                 child: Text(
                   _brushKind == _BrushKind.inspect
-                      ? 'Mod: Detay Düzenle (Güne dokunarak saat/prim gir veya aşağıdan fırça seç)'
-                      : 'Fırça Aktif! Takvimde günlere dokunarak seri şekilde boya:',
+                      ? t('Mod: Detay Düzenle (Güne dokunarak saat/prim gir veya fırça seç)',
+                          'Mode: Inspect Day (Tap any day to edit hours/bonus, or pick a paint brush)')
+                      : t('SuperShift Boyama Fırçası Aktif — Günlere dokunarak seri boyayın:',
+                          'SuperShift Paint Brush Active — Tap calendar cells to paint rapidly:'),
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,
@@ -483,7 +660,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
             child: Row(
               children: [
                 _brushChip(
-                  label: 'Detay Aç',
+                  label: t('Detay Aç', 'Inspect'),
                   icon: Icons.touch_app_rounded,
                   selected: _brushKind == _BrushKind.inspect,
                   color: theme.primary,
@@ -512,7 +689,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     }),
                   ),
                 _brushChip(
-                  label: '+2s Mesai',
+                  label: '+2s',
                   icon: Icons.more_time_rounded,
                   selected: _brushKind == _BrushKind.overtime2h,
                   color: theme.secondary,
@@ -521,7 +698,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       setState(() => _brushKind = _BrushKind.overtime2h),
                 ),
                 _brushChip(
-                  label: '+4s Mesai',
+                  label: '+4s',
                   icon: Icons.bolt_rounded,
                   selected: _brushKind == _BrushKind.overtime4h,
                   color: theme.secondary,
@@ -530,7 +707,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       setState(() => _brushKind = _BrushKind.overtime4h),
                 ),
                 _brushChip(
-                  label: 'Silgi',
+                  label: t('Silgi', 'Erase'),
                   icon: Icons.cleaning_services_rounded,
                   selected: _brushKind == _BrushKind.clear,
                   color: theme.danger,
@@ -593,113 +770,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
     );
   }
 
-  Widget _buildDayCell(
-      BuildContext context, AppThemePreset theme, DateTime date) {
-    final ctrl = widget.controller;
-    final key = PayrollEngine2027.formatDateKey(date);
-    final entry = ctrl.entries[key];
-    final holiday = PayrollEngine2027.getHoliday(date, ctrl.remoteHolidays);
-    final isWeekend = date.weekday >= DateTime.saturday;
-    final hasShift = entry != null && entry.shift != ShiftType.none;
-    final hasOvertime = entry != null && entry.overtimeHours > 0;
-
-    return GestureDetector(
-      onTap: () {
-        HapticFeedback.selectionClick();
-        if (_brushKind == _BrushKind.inspect) {
-          _openDayEditSheet(context, date);
-        } else if (_brushKind == _BrushKind.shift) {
-          ctrl.paintShiftOnDate(date, _brushShift);
-        } else if (_brushKind == _BrushKind.overtime2h) {
-          ctrl.quickPaintOvertimeOnDate(date, 2.0);
-        } else if (_brushKind == _BrushKind.overtime4h) {
-          ctrl.quickPaintOvertimeOnDate(date, 4.0);
-        } else if (_brushKind == _BrushKind.clear) {
-          ctrl.deleteEntryByDateKey(key);
-        }
-      },
-      onLongPress: () {
-        HapticFeedback.mediumImpact();
-        _openDayEditSheet(context, date);
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOutBack,
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          color: hasShift
-              ? entry.shift.badgeColor.withValues(alpha: 0.16)
-              : (holiday != null
-                  ? theme.danger.withValues(alpha: 0.10)
-                  : theme.surfaceAlt.withValues(alpha: 0.65)),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: hasOvertime
-                ? theme.secondary
-                : (holiday != null
-                    ? theme.danger.withValues(alpha: 0.55)
-                    : (hasShift
-                        ? entry.shift.badgeColor.withValues(alpha: 0.55)
-                        : Colors.transparent)),
-            width: hasOvertime ? 1.5 : 1.0,
-          ),
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  '${date.day}',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    color: holiday != null
-                        ? theme.danger
-                        : (isWeekend ? theme.secondary : theme.textPrimary),
-                  ),
-                ),
-                if (holiday != null)
-                  Icon(Icons.star_rounded, size: 11, color: theme.danger),
-              ],
-            ),
-            if (hasShift)
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                decoration: BoxDecoration(
-                  color: entry.shift.badgeColor,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  entry.shift.shortCode,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-            if (hasOvertime)
-              Text(
-                '+${entry.overtimeHours.toStringAsFixed(entry.overtimeHours % 1 == 0 ? 0 : 1)}s',
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w900,
-                  color: theme.secondary,
-                ),
-              )
-            else
-              const SizedBox(height: 10),
-          ],
-        ),
-      ),
-    );
-  }
-
   void _openDayEditSheet(BuildContext context, DateTime date) {
     final ctrl = widget.controller;
+    final t = ctrl.trEn;
     final theme = ctrl.currentTheme;
     final holiday = PayrollEngine2027.getHoliday(date, ctrl.remoteHolidays);
     DayWorkEntry draft = ctrl.entryForDate(date);
@@ -766,16 +839,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
                         title: Text(
-                          'Resmi Tatilde Çalıştım (${holiday.name})',
+                          '${t("Resmi Tatil Çalışması", "Worked on Public Holiday")} (${holiday.name})',
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w800,
                             color: theme.danger,
                           ),
-                        ),
-                        subtitle: const Text(
-                          '4857 m.47 gereği ilave UBGT tatil yevmiyesi ekler',
-                          style: TextStyle(fontSize: 11),
                         ),
                         value: draft.holidayWorked,
                         onChanged: (v) => setSheetState(
@@ -784,7 +853,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     ],
                     const SizedBox(height: 12),
                     Text(
-                      'Vardiya / Gün Durumu',
+                      t('Vardiya Durumu', 'Shift Type'),
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w800,
@@ -810,7 +879,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          'Fazla Mesai Süresi',
+                          t('Fazla Mesai Süresi', 'Overtime Duration'),
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w800,
@@ -818,7 +887,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           ),
                         ),
                         Text(
-                          '${draft.overtimeHours.toStringAsFixed(1)} Saat',
+                          '${draft.overtimeHours.toStringAsFixed(1)} ${t("Saat", "h")}',
                           style: TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w900,
@@ -832,20 +901,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       min: 0,
                       max: 12,
                       divisions: 24,
-                      label: '${draft.overtimeHours.toStringAsFixed(1)}s',
                       onChanged: (v) => setSheetState(
                           () => draft = draft.copyWith(overtimeHours: v)),
                     ),
                     const SizedBox(height: 6),
-                    Text(
-                      'Mesai Zam Katsayısı',
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w800,
-                        color: theme.textSecondary,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
                       children: [
@@ -870,10 +929,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           child: TextField(
                             controller: bonusCtrl,
                             keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(
-                              labelText: 'Ek Prim / Bahşiş (₺)',
+                            decoration: InputDecoration(
+                              labelText: t('Ek Prim (₺)', 'Bonus (₺)'),
                               isDense: true,
-                              border: OutlineInputBorder(),
+                              border: const OutlineInputBorder(),
                             ),
                           ),
                         ),
@@ -882,10 +941,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           flex: 2,
                           child: TextField(
                             controller: noteCtrl,
-                            decoration: const InputDecoration(
-                              labelText: 'Not (Örn: Ek sevkiyat)',
+                            decoration: InputDecoration(
+                              labelText: t('Açıklama / Not', 'Note'),
                               isDense: true,
-                              border: OutlineInputBorder(),
+                              border: const OutlineInputBorder(),
                             ),
                           ),
                         ),
@@ -903,14 +962,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
                               bonusAmount: bonus,
                               note: noteCtrl.text.trim(),
                             ),
-                            celebrate: draft.overtimeHours >= 3.0,
+                            celebrate: draft.overtimeHours >= 2.0,
                           );
                           Navigator.pop(ctx);
                         },
                         icon: const Icon(Icons.save_rounded),
-                        label: const Text(
-                          'Kaydet ve Maaşa Yansıt',
-                          style: TextStyle(fontWeight: FontWeight.w800),
+                        label: Text(
+                          t('Kaydet ve Hesaba İşle', 'Save Entry'),
+                          style: const TextStyle(fontWeight: FontWeight.w800),
                         ),
                       ),
                     ),
@@ -926,12 +985,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   void _openRotationWizardSheet(BuildContext context) {
     final ctrl = widget.controller;
+    final t = ctrl.trEn;
     final theme = ctrl.currentTheme;
     final quickImportCtrl = TextEditingController(text: 'G G A A N N İ İ');
     final templates = <(String, String, List<ShiftType>)>[
       (
         '2 Gündüz • 2 Gece • 2 İzin',
-        'Fabrika & üretim en popüler 6 günlük döngü',
+        t('Fabrika & üretim en popüler 6 günlük döngü',
+            '2 Morning • 2 Night • 2 Off manufacturing cycle'),
         [
           ShiftType.morning,
           ShiftType.morning,
@@ -943,7 +1004,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
       ),
       (
         '3\'lü Vardiya (Haftalık Dönüşümlü)',
-        '1 hafta gündüz, 1 hafta akşam, 1 hafta gece',
+        t('1 hafta gündüz, 1 hafta akşam, 1 hafta gece',
+            'Weekly rotating Morning / Evening / Night shifts'),
         [
           ...List.filled(6, ShiftType.morning),
           ShiftType.off,
@@ -955,24 +1017,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
       ),
       (
         '24 / 48 Nöbet Sistemi',
-        'Sağlık personeli, hastane ve güvenlik nöbet döngüsü',
+        t('Sağlık personeli, hastane ve güvenlik nöbet döngüsü',
+            '24h On-Duty / 48h Rest hospital & security cycle'),
         [ShiftType.watch24, ShiftType.off, ShiftType.off],
       ),
       (
-        '4 Çalışma • 2 İzin (4+2)',
-        '2 gündüz + 2 akşam + 2 gün dinlenme',
-        [
-          ShiftType.morning,
-          ShiftType.morning,
-          ShiftType.evening,
-          ShiftType.evening,
-          ShiftType.off,
-          ShiftType.off,
-        ],
-      ),
-      (
         '4 Çalışma • 4 Dinlenme (Global 4-on-4-off)',
-        '2 gündüz + 2 gece + 4 gün kesintisiz izin (SuperShift standardı)',
+        t('2 gündüz + 2 gece + 4 gün izin (SuperShift standardı)',
+            '2 Day + 2 Night + 4 Off global SuperShift pattern'),
         [
           ShiftType.morning,
           ShiftType.morning,
@@ -985,8 +1037,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
         ],
       ),
       (
-        'Continental 2-2-3 (Avrupa Vardiya Standardı)',
-        'Kıta Avrupası hızlı dönüşümlü fabrika & sağlık döngüsü',
+        'Continental 2-2-3 (Avrupa Standardı)',
+        t('Kıta Avrupası hızlı dönüşümlü vardiya sistemi',
+            'European fast-rotating 2-2-3 shift pattern'),
         [
           ShiftType.morning,
           ShiftType.morning,
@@ -994,15 +1047,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
           ShiftType.evening,
           ShiftType.night,
           ShiftType.night,
-          ShiftType.off,
-          ShiftType.off,
-        ],
-      ),
-      (
-        'Klasik Hafta İçi (5 Çalışma • 2 Tatil)',
-        'Pazartesi-Cuma gündüz, Cumartesi-Pazar hafta tatili',
-        [
-          ...List.filled(5, ShiftType.morning),
           ShiftType.off,
           ShiftType.off,
         ],
@@ -1029,7 +1073,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Akıllı Vardiya Döngü Sihirbazı',
+                        t('Akıllı Vardiya Döngü Sihirbazı',
+                            'Smart Shift Rotation Wizard'),
                         style: TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w900,
@@ -1043,16 +1088,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
                             ctrl.selectedYear, ctrl.selectedMonth);
                         Navigator.pop(ctx);
                       },
-                      child: Text('Ayı Temizle',
+                      child: Text(t('Ayı Temizle', 'Clear Month'),
                           style: TextStyle(color: theme.danger)),
                     ),
                   ],
                 ),
-                Text(
-                  'Seçtiğin vardiya şablonunu ${PayrollEngine2027.turkishMonths[ctrl.selectedMonth - 1]} ${ctrl.selectedYear} ayından itibaren 90 güne otomatik döşer:',
-                  style: TextStyle(fontSize: 12, color: theme.textSecondary),
-                ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 8),
                 Container(
                   padding: const EdgeInsets.all(11),
                   decoration: BoxDecoration(
@@ -1064,7 +1105,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'WhatsApp / Metinden Hızlı Döngü Aktar (WorkLog Tarzı)',
+                        t('WhatsApp / Metinden Hızlı Döngü Aktar',
+                            'Quick Text Pattern Importer (WorkLog Style)'),
                         style: TextStyle(
                           fontWeight: FontWeight.w800,
                           fontSize: 12.5,
@@ -1073,7 +1115,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'G=Gündüz, A=Akşam, N=Gece, 24=Nöbet, İ=İzin harflerini boşlukla yazın:',
+                        t('G=Gündüz, A=Akşam, N=Gece, 24=Nöbet, İ=İzin harflerini boşlukla yazın:',
+                            'Use M=Morning, E=Evening, N=Night, 24=Watch, O=Off separated by spaces:'),
                         style:
                             TextStyle(fontSize: 11, color: theme.textSecondary),
                       ),
@@ -1084,7 +1127,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
                             child: TextField(
                               controller: quickImportCtrl,
                               decoration: const InputDecoration(
-                                hintText: 'Örn: G G A A N N İ İ',
                                 border: OutlineInputBorder(),
                                 isDense: true,
                               ),
@@ -1097,15 +1139,16 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                   quickImportCtrl.text);
                               if (count > 0) {
                                 Navigator.pop(ctx);
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                        '$count günlük özel döngü 90 günlük takvime aktarıldı.'),
-                                  ),
+                                ctrl.dispatchRealNotification(
+                                  title: t('Vardiya Döngüsü Aktarıldı',
+                                      'Shift Cycle Imported'),
+                                  body: t(
+                                      '$count günlük döngü 90 güne otomatik işlendi.',
+                                      '$count-day cycle applied across 90 days.'),
                                 );
                               }
                             },
-                            child: const Text('Aktar'),
+                            child: Text(t('Aktar', 'Import')),
                           ),
                         ],
                       ),
@@ -1141,11 +1184,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           daysToFill: 90,
                         );
                         Navigator.pop(ctx);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                                '$title şablonu 90 günlük puantaj takvimine işlendi.'),
-                          ),
+                        ctrl.dispatchRealNotification(
+                          title: t('90 Günlük Vardiya Hazır',
+                              '90-Day Roster Generated'),
+                          body: title,
                         );
                       },
                     ),

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 import '../models/work_models.dart';
+import '../services/platform_bridge.dart';
 import '../state/app_controller.dart';
 import '../theme/app_themes.dart';
 import '../widgets/brand_logo.dart';
@@ -68,10 +69,16 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
     final theme = ctrl.currentTheme;
     final s = ctrl.settings;
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 96),
-      children: [
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1060),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
+          children: [
         _buildProBannerCard(context, theme, s),
+        const SizedBox(height: 14),
+        _buildRealNotificationCenterCard(context, theme, ctrl),
         const SizedBox(height: 14),
         StyledCard(
           theme: theme,
@@ -448,20 +455,35 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                   Expanded(
                     child: FilledButton.tonalIcon(
                       onPressed: () {
-                        final json = ctrl.exportBackupJson();
-                        Clipboard.setData(ClipboardData(text: json));
-                        SharePlus.instance.share(ShareParams(text: json));
+                        final downloaded = ctrl.downloadBackupFileDirectly();
+                        if (!downloaded) {
+                          final json = ctrl.exportBackupJson();
+                          Clipboard.setData(ClipboardData(text: json));
+                          SharePlus.instance.share(ShareParams(text: json));
+                        }
+                        ctrl.dispatchRealNotification(
+                          title: ctrl.trEn('Yedek Dosyası İndirildi',
+                              'Backup File Downloaded'),
+                          body: 'Mesai_Ve_Maas_2027_Yedek.json',
+                        );
                       },
-                      icon: const Icon(Icons.upload_file_rounded, size: 17),
-                      label: const Text('Yedek Dışa Aktar'),
+                      icon: const Icon(Icons.download_rounded, size: 17),
+                      label: Text(ctrl.trEn(
+                          'Dosya İndir (.json)', 'Download Backup (.json)')),
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: OutlinedButton.icon(
-                      onPressed: () => _showRestoreBackupDialog(context),
-                      icon: const Icon(Icons.restore_rounded, size: 17),
-                      label: const Text('Geri Yükle'),
+                      onPressed: () async {
+                        final restored = await ctrl.pickAndRestoreBackupFile();
+                        if (!restored && context.mounted) {
+                          _showRestoreBackupDialog(context);
+                        }
+                      },
+                      icon: const Icon(Icons.folder_open_rounded, size: 17),
+                      label: Text(ctrl.trEn(
+                          'Dosyadan Yükle', 'Restore from File')),
                     ),
                   ),
                 ],
@@ -472,6 +494,111 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
         const SizedBox(height: 14),
         _buildKuzeyStudioCorporateCard(theme),
       ],
+    ),
+      ),
+    );
+  }
+
+  Widget _buildRealNotificationCenterCard(
+    BuildContext context,
+    AppThemePreset theme,
+    AppController ctrl,
+  ) {
+    final t = ctrl.trEn;
+    final perm = PlatformBridge.notificationPermissionStatus;
+    return StyledCard(
+      theme: theme,
+      borderColor: theme.secondary.withValues(alpha: 0.45),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.notifications_active_rounded,
+                  color: theme.secondary, size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  t('Canlı Sistem Bildirimi & Vardiya Alarm Merkezi',
+                      'Live System Push & Shift Alarm Center'),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 14.5,
+                    color: theme.textPrimary,
+                  ),
+                ),
+              ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: (perm == 'granted' ? theme.primary : theme.secondary)
+                      .withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  perm == 'granted'
+                      ? t('İZİN AKTİF', 'ENABLED')
+                      : t('İZİN BEKLİYOR', 'READY'),
+                  style: TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w900,
+                    color: perm == 'granted' ? theme.primary : theme.secondary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            t(
+              'Windows / Chrome masaüstü ve mobil bildirimleri sesli uyarı + Dynamic Island kapsülü ile gerçek zamanlı iletilir.',
+              'Sends real OS/Browser push notifications with two-tone fintech chime and Dynamic Island banner.',
+            ),
+            style: TextStyle(fontSize: 12, color: theme.textSecondary),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: () async {
+                    await PlatformBridge.requestNotificationPermission();
+                    if (mounted) setState(() {});
+                    await ctrl.dispatchRealNotification(
+                      title: t('🔔 Kuzey Studio • Bildirim Aktif',
+                          '🔔 Kuzey Studio • Push Active'),
+                      body: t(
+                        'Vardiya ve fazla mesai uyarılarınız artık doğrudan cihazınıza iletilecek.',
+                        'Your shift and overtime alerts will now be delivered natively.',
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.notifications_rounded, size: 17),
+                  label: Text(
+                    t('Şimdi Bildirim Gönder', 'Send Push Now'),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w800, fontSize: 12),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () =>
+                      ctrl.scheduleRealShiftReminderCountdown(seconds: 5),
+                  icon: const Icon(Icons.alarm_rounded, size: 17),
+                  label: Text(
+                    t('5sn Sonra Alarm Çaldır', '5s Delayed Alarm'),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w800, fontSize: 12),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 

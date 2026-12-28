@@ -1,3 +1,4 @@
+import 'dart:ui';
 import 'package:material_ui/material_ui.dart';
 
 class AppThemePreset {
@@ -44,7 +45,7 @@ class AppThemePreset {
     final colorScheme = ColorScheme(
       brightness: brightness,
       primary: primary,
-      onPrimary: isDark ? const Color(0xFF03140D) : Colors.white,
+      onPrimary: isDark ? const Color(0xFF02160E) : Colors.white,
       secondary: secondary,
       onSecondary: Colors.black,
       error: danger,
@@ -61,31 +62,10 @@ class AppThemePreset {
       cardColor: surface,
       dividerColor: cardBorder,
       appBarTheme: AppBarTheme(
-        backgroundColor: background.withValues(alpha: 0.88),
+        backgroundColor: Colors.transparent,
         foregroundColor: textPrimary,
         elevation: 0,
         centerTitle: false,
-      ),
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: surface.withValues(alpha: 0.96),
-        height: 66,
-        indicatorColor: primary.withValues(alpha: 0.15),
-        labelTextStyle: WidgetStateProperty.resolveWith((states) {
-          final selected = states.contains(WidgetState.selected);
-          return TextStyle(
-            fontSize: 11,
-            letterSpacing: 0.1,
-            fontWeight: selected ? FontWeight.w800 : FontWeight.w500,
-            color: selected ? primary : textSecondary,
-          );
-        }),
-        iconTheme: WidgetStateProperty.resolveWith((states) {
-          final selected = states.contains(WidgetState.selected);
-          return IconThemeData(
-            color: selected ? primary : textSecondary,
-            size: 22,
-          );
-        }),
       ),
     );
   }
@@ -95,58 +75,58 @@ class AppThemes {
   static const List<AppThemePreset> presets = [
     AppThemePreset(
       id: 'private_banking_dark',
-      name: 'Özel Bankacılık Koyu',
-      subtitle: 'Derin arduvaz, kurumsal zümrüt ve şampanya altın detaylar',
-      inspiredBy: 'Revolut Metal / Midas Koyu',
+      name: 'Revolut Obsidian',
+      subtitle: 'Aurora cam derinliği, elektrik zümrüt ve şampanya altın',
+      inspiredBy: 'Revolut Ultra / Copilot Money',
       isDark: true,
-      background: Color(0xFF070B12),
-      surface: Color(0xFF101723),
-      surfaceAlt: Color(0xFF172131),
-      primary: Color(0xFF10B981),
-      secondary: Color(0xFFD4AF37),
+      background: Color(0xFF050811),
+      surface: Color(0xFF0E1525),
+      surfaceAlt: Color(0xFF162034),
+      primary: Color(0xFF10E898),
+      secondary: Color(0xFFF5B942),
       accent: Color(0xFF38BDF8),
-      danger: Color(0xFFEF4444),
+      danger: Color(0xFFF43F5E),
       textPrimary: Color(0xFFF8FAFC),
       textSecondary: Color(0xFF94A3B8),
-      cardBorder: Color(0xFF1E2B3E),
-      heroGradient: [Color(0xFF0A1D22), Color(0xFF0E1828), Color(0xFF152036)],
+      cardBorder: Color(0xFF23324D),
+      heroGradient: [Color(0xFF0B2928), Color(0xFF0E1D36), Color(0xFF1A1B3A)],
     ),
     AppThemePreset(
       id: 'corporate_bank_light',
-      name: 'Kurumsal Banka Aydınlık',
-      subtitle: 'Yüksek kontrastlı pürüzsüz beyaz ekstre ve kraliyet laciverti',
-      inspiredBy: 'Garanti BBVA / İşCep / Copilot',
+      name: 'Wise & Monzo Light',
+      subtitle: 'Kristal beyaz Bento kartları, derin safir ve zümrüt netliği',
+      inspiredBy: 'Wise / Monzo / Apple Wallet',
       isDark: false,
-      background: Color(0xFFF1F5F9),
+      background: Color(0xFFEEF2F8),
       surface: Color(0xFFFFFFFF),
-      surfaceAlt: Color(0xFFE8EEF5),
-      primary: Color(0xFF0F4C81),
-      secondary: Color(0xFFB45309),
+      surfaceAlt: Color(0xFFE3EAF4),
+      primary: Color(0xFF0D47A1),
+      secondary: Color(0xFFD97706),
       accent: Color(0xFF059669),
-      danger: Color(0xFFDC2626),
-      textPrimary: Color(0xFF0F172A),
-      textSecondary: Color(0xFF64748B),
-      cardBorder: Color(0xFFD8E1EE),
-      heroGradient: [Color(0xFF09233E), Color(0xFF0F4C81), Color(0xFF133A5E)],
+      danger: Color(0xFFE11D48),
+      textPrimary: Color(0xFF0B1324),
+      textSecondary: Color(0xFF5B6B82),
+      cardBorder: Color(0xFFD3DFEE),
+      heroGradient: [Color(0xFF071B34), Color(0xFF0F3B6C), Color(0xFF0C4A6E)],
     ),
     AppThemePreset(
       id: 'supershift_graphite',
-      name: 'Titanyum Vardiya Pro',
-      subtitle: 'Gece vardiyasında sıfır göz yorgunluğu sunan titanyum grafit',
-      inspiredBy: 'SuperShift / Wise Dark',
+      name: 'SuperShift Titanium',
+      subtitle: 'Gece vardiyası için titanyum mavi-antrasit OLED cam dokusu',
+      inspiredBy: 'SuperShift iOS / Linear Dark',
       isDark: true,
       isProTheme: true,
-      background: Color(0xFF101318),
-      surface: Color(0xFF181D25),
-      surfaceAlt: Color(0xFF212834),
+      background: Color(0xFF0B0E14),
+      surface: Color(0xFF141923),
+      surfaceAlt: Color(0xFF1D2432),
       primary: Color(0xFF38BDF8),
-      secondary: Color(0xFFF59E0B),
-      accent: Color(0xFF10B981),
-      danger: Color(0xFFF87171),
+      secondary: Color(0xFFFBBF24),
+      accent: Color(0xFF34D399),
+      danger: Color(0xFFFB7185),
       textPrimary: Color(0xFFF3F4F6),
       textSecondary: Color(0xFF9CA3AF),
-      cardBorder: Color(0xFF2A3342),
-      heroGradient: [Color(0xFF122134), Color(0xFF171E2B), Color(0xFF1D2738)],
+      cardBorder: Color(0xFF2B3548),
+      heroGradient: [Color(0xFF0F243C), Color(0xFF141E30), Color(0xFF1E293B)],
     ),
   ];
 
@@ -158,6 +138,7 @@ class AppThemes {
   }
 }
 
+/// Global iOS 18 / Copilot Money tarzı Buzlu Cam & Hover Işıltılı Bento Kartı
 class StyledCard extends StatefulWidget {
   final Widget child;
   final AppThemePreset theme;
@@ -165,7 +146,7 @@ class StyledCard extends StatefulWidget {
   final VoidCallback? onTap;
   final List<Color>? gradient;
   final Color? borderColor;
-  final bool enableShimmerSweep;
+  final bool glassBlur;
 
   const StyledCard({
     super.key,
@@ -175,7 +156,7 @@ class StyledCard extends StatefulWidget {
     this.onTap,
     this.gradient,
     this.borderColor,
-    this.enableShimmerSweep = false,
+    this.glassBlur = false,
   });
 
   @override
@@ -184,85 +165,227 @@ class StyledCard extends StatefulWidget {
 
 class _StyledCardState extends State<StyledCard> {
   bool _pressed = false;
+  bool _hovered = false;
 
   @override
   Widget build(BuildContext context) {
     final theme = widget.theme;
-    final radius = BorderRadius.circular(18);
+    final radius = BorderRadius.circular(22);
+    final activeBorder = _hovered && widget.onTap != null
+        ? theme.primary.withValues(alpha: 0.55)
+        : (widget.borderColor ??
+            (theme.isDark
+                ? Colors.white.withValues(alpha: 0.09)
+                : theme.cardBorder));
 
-    final cardBody = AnimatedScale(
-      scale: _pressed ? 0.986 : 1.0,
-      duration: const Duration(milliseconds: 130),
+    Widget innerContent = AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
       curve: Curves.easeOutCubic,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 240),
-        curve: Curves.easeOutCubic,
-        decoration: BoxDecoration(
-          color: widget.gradient == null ? theme.surface : null,
-          gradient: widget.gradient != null
-              ? LinearGradient(
-                  colors: widget.gradient!,
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                )
-              : null,
-          borderRadius: radius,
-          border: Border.all(
-            color: widget.borderColor ?? theme.cardBorder,
-            width: 1.05,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: theme.isDark
-                  ? Colors.black.withValues(alpha: 0.30)
-                  : const Color(0xFF0F172A).withValues(alpha: 0.05),
-              blurRadius: 16,
-              offset: const Offset(0, 7),
-            ),
-          ],
+      decoration: BoxDecoration(
+        color: widget.gradient == null
+            ? (theme.isDark
+                ? theme.surface.withValues(alpha: 0.78)
+                : theme.surface.withValues(alpha: 0.92))
+            : null,
+        gradient: widget.gradient != null
+            ? LinearGradient(
+                colors: widget.gradient!,
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              )
+            : null,
+        borderRadius: radius,
+        border: Border.all(
+          color: activeBorder,
+          width: _hovered && widget.onTap != null ? 1.3 : 1.05,
         ),
-        child: ClipRRect(
-          borderRadius: radius,
-          child: Stack(
-            children: [
-              // Üst kenarda 1px ince cam ışık kırılması (Copilot / Revolut Metal hissi)
-              if (theme.isDark || widget.gradient != null)
-                Positioned(
-                  top: 0,
-                  left: 16,
-                  right: 16,
-                  child: Container(
-                    height: 1,
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          Colors.white.withValues(alpha: 0.0),
-                          Colors.white.withValues(alpha: 0.16),
-                          Colors.white.withValues(alpha: 0.0),
-                        ],
-                      ),
+        boxShadow: [
+          BoxShadow(
+            color: theme.isDark
+                ? Colors.black.withValues(alpha: _hovered ? 0.42 : 0.30)
+                : const Color(0xFF0F172A)
+                    .withValues(alpha: _hovered ? 0.09 : 0.05),
+            blurRadius: _hovered ? 24 : 18,
+            offset: Offset(0, _hovered ? 10 : 7),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: radius,
+        child: Stack(
+          children: [
+            if (theme.isDark || widget.gradient != null)
+              Positioned(
+                top: 0,
+                left: 18,
+                right: 18,
+                child: Container(
+                  height: 1.1,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        Colors.white.withValues(alpha: 0.0),
+                        Colors.white.withValues(alpha: 0.24),
+                        Colors.white.withValues(alpha: 0.0),
+                      ],
                     ),
                   ),
                 ),
-              Padding(
-                padding: widget.padding,
-                child: widget.child,
               ),
-            ],
-          ),
+            Padding(
+              padding: widget.padding,
+              child: widget.child,
+            ),
+          ],
         ),
       ),
     );
 
-    if (widget.onTap == null) return cardBody;
+    if (widget.glassBlur) {
+      innerContent = ClipRRect(
+        borderRadius: radius,
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+          child: innerContent,
+        ),
+      );
+    }
+
+    final scaled = AnimatedScale(
+      scale: _pressed ? 0.984 : (_hovered && widget.onTap != null ? 1.008 : 1.0),
+      duration: const Duration(milliseconds: 140),
+      curve: Curves.easeOutCubic,
+      child: innerContent,
+    );
+
+    return MouseRegion(
+      cursor:
+          widget.onTap != null ? SystemMouseCursors.click : MouseCursor.defer,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: widget.onTap == null
+          ? scaled
+          : GestureDetector(
+              onTapDown: (_) => setState(() => _pressed = true),
+              onTapUp: (_) => setState(() => _pressed = false),
+              onTapCancel: () => setState(() => _pressed = false),
+              onTap: widget.onTap,
+              child: scaled,
+            ),
+    );
+  }
+}
+
+/// Revolut 10 / Apple iOS 18 tarzı Yüzen Buzlu Cam Alt Menü Kapsülü
+class FloatingGlassNavBar extends StatelessWidget {
+  final int selectedIndex;
+  final ValueChanged<int> onSelected;
+  final AppThemePreset theme;
+  final List<(IconData, IconData, String)> items;
+
+  const FloatingGlassNavBar({
+    super.key,
+    required this.selectedIndex,
+    required this.onSelected,
+    required this.theme,
+    required this.items,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 620),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(28),
+              child: BackdropFilter(
+                filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
+                child: Container(
+                  height: 66,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: theme.isDark
+                        ? theme.surface.withValues(alpha: 0.80)
+                        : Colors.white.withValues(alpha: 0.86),
+                    borderRadius: BorderRadius.circular(28),
+                    border: Border.all(
+                      color: theme.isDark
+                          ? Colors.white.withValues(alpha: 0.12)
+                          : theme.cardBorder,
+                      width: 1.1,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black
+                            .withValues(alpha: theme.isDark ? 0.45 : 0.10),
+                        blurRadius: 24,
+                        offset: const Offset(0, 10),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      for (int i = 0; i < items.length; i++)
+                        Expanded(
+                          child: _buildNavItem(i),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildNavItem(int i) {
+    final active = i == selectedIndex;
+    final item = items[i];
     return GestureDetector(
-      onTapDown: (_) => setState(() => _pressed = true),
-      onTapUp: (_) => setState(() => _pressed = false),
-      onTapCancel: () => setState(() => _pressed = false),
-      onTap: widget.onTap,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: cardBody,
+      behavior: HitTestBehavior.opaque,
+      onTap: () => onSelected(i),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        margin: const EdgeInsets.symmetric(horizontal: 2),
+        decoration: BoxDecoration(
+          color: active
+              ? theme.primary.withValues(alpha: 0.16)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(20),
+          border: active
+              ? Border.all(
+                  color: theme.primary.withValues(alpha: 0.32), width: 1)
+              : null,
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              active ? item.$2 : item.$1,
+              size: 21,
+              color: active ? theme.primary : theme.textSecondary,
+            ),
+            const SizedBox(height: 2.5),
+            Text(
+              item.$3,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: active ? FontWeight.w800 : FontWeight.w600,
+                color: active ? theme.primary : theme.textSecondary,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

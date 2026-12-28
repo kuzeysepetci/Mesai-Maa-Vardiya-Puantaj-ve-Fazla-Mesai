@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
+/// Yüksek kontrastlı, 32x32 pikselde dahi jilet gibi okunan 3B Cam & Titanyum Global Uygulama Simgesi
 class BrandLogoMark extends StatelessWidget {
   final double size;
   final Color primary;
@@ -9,7 +10,7 @@ class BrandLogoMark extends StatelessWidget {
 
   const BrandLogoMark({
     super.key,
-    this.size = 38,
+    this.size = 40,
     required this.primary,
     required this.secondary,
     this.darkSurface = true,
@@ -17,54 +18,77 @@ class BrandLogoMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(size * 0.28);
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: darkSurface
-              ? [const Color(0xFF0F172A), const Color(0xFF1E293B)]
-              : [const Color(0xFF0F2942), const Color(0xFF163A5F)],
+        gradient: const LinearGradient(
+          colors: [
+            Color(0xFF06283D),
+            Color(0xFF081426),
+            Color(0xFF042F2E),
+          ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(size * 0.26),
+        borderRadius: radius,
         border: Border.all(
-          color: secondary.withValues(alpha: 0.55),
-          width: 1.15,
+          color: const Color(0xFF34D399).withValues(alpha: 0.65),
+          width: 1.35,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.28),
-            blurRadius: 8,
-            offset: const Offset(0, 3),
+            color: primary.withValues(alpha: 0.32),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(size * 0.24),
-        child: Image.asset(
-          'assets/images/app_logo.png',
-          width: size,
-          height: size,
-          fit: BoxFit.cover,
-          errorBuilder: (context, error, stackTrace) => CustomPaint(
-            painter: _BankingEmblemPainter(
-              primary: primary,
-              secondary: secondary,
+        borderRadius: BorderRadius.circular(size * 0.25),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.asset(
+              'assets/images/app_logo.png',
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) => CustomPaint(
+                painter: _HighContrastGlobalIconPainter(
+                  primary: primary,
+                  secondary: secondary,
+                ),
+              ),
             ),
-          ),
+            // Üst kenar parlak iOS 18 cam yansıması
+            Align(
+              alignment: Alignment.topCenter,
+              child: Container(
+                height: size * 0.38,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      Colors.white.withValues(alpha: 0.22),
+                      Colors.white.withValues(alpha: 0.0),
+                    ],
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-class _BankingEmblemPainter extends CustomPainter {
+class _HighContrastGlobalIconPainter extends CustomPainter {
   final Color primary;
   final Color secondary;
 
-  _BankingEmblemPainter({
+  _HighContrastGlobalIconPainter({
     required this.primary,
     required this.secondary,
   });
@@ -73,69 +97,55 @@ class _BankingEmblemPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
-    final center = Offset(w / 2, h / 2);
-    final r = w * 0.33;
+    final c = Offset(w / 2, h / 2);
+    final r = w * 0.34;
 
-    final arcPaint = Paint()
-      ..color = secondary
+    final ringPaint = Paint()
+      ..shader = const LinearGradient(
+        colors: [Color(0xFF10F5A0), Color(0xFF38BDF8)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ).createShader(Offset.zero & size)
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
-      ..strokeWidth = w * 0.068;
+      ..strokeWidth = w * 0.11;
 
     canvas.drawArc(
-      Rect.fromCircle(center: center, radius: r),
-      -math.pi * 0.82,
-      math.pi * 1.38,
+      Rect.fromCircle(center: c, radius: r),
+      -math.pi * 0.80,
+      math.pi * 1.48,
       false,
-      arcPaint,
+      ringPaint,
     );
 
-    final barPaint = Paint()
-      ..color = primary
-      ..style = PaintingStyle.fill;
+    final boltPath = Path()
+      ..moveTo(w * 0.54, h * 0.22)
+      ..lineTo(w * 0.33, h * 0.53)
+      ..lineTo(w * 0.49, h * 0.53)
+      ..lineTo(w * 0.44, h * 0.78)
+      ..lineTo(w * 0.68, h * 0.46)
+      ..lineTo(w * 0.52, h * 0.46)
+      ..close();
 
-    final barW = w * 0.075;
-    final baseBottom = h * 0.68;
-
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * 0.33, baseBottom - h * 0.16, barW, h * 0.16),
-        const Radius.circular(2),
-      ),
-      barPaint..color = primary.withValues(alpha: 0.72),
+    canvas.drawPath(
+      boltPath,
+      Paint()..color = const Color(0xFFFBBF24),
     );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * 0.46, baseBottom - h * 0.26, barW, h * 0.26),
-        const Radius.circular(2),
-      ),
-      barPaint..color = primary.withValues(alpha: 0.88),
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromLTWH(w * 0.59, baseBottom - h * 0.37, barW, h * 0.37),
-        const Radius.circular(2),
-      ),
-      barPaint..color = primary,
-    );
-
-    final dotPaint = Paint()..color = secondary;
-    canvas.drawCircle(
-        Offset(w * 0.628, baseBottom - h * 0.42), w * 0.036, dotPaint);
   }
 
   @override
-  bool shouldRepaint(covariant _BankingEmblemPainter oldDelegate) =>
-      oldDelegate.primary != primary || oldDelegate.secondary != secondary;
+  bool shouldRepaint(covariant _HighContrastGlobalIconPainter oldDelegate) =>
+      false;
 }
 
-/// Abartısız, yavaş nefes alan (18 sn döngülü) Revolut Ultra / Özel Bankacılık arka planı
+/// Revolut 10 / Copilot Money / Linear tarzı zengin Aurora Mesh & Nokta Matris Arka Plan
 class SubtleBankingPatternBackground extends StatefulWidget {
   final Widget child;
   final Color lineColor;
   final Color glowColor;
   final Color secondaryGlowColor;
   final Color backgroundColor;
+  final bool isDark;
 
   const SubtleBankingPatternBackground({
     super.key,
@@ -144,6 +154,7 @@ class SubtleBankingPatternBackground extends StatefulWidget {
     required this.glowColor,
     this.secondaryGlowColor = const Color(0xFFD4AF37),
     required this.backgroundColor,
+    this.isDark = true,
   });
 
   @override
@@ -154,20 +165,20 @@ class SubtleBankingPatternBackground extends StatefulWidget {
 class _SubtleBankingPatternBackgroundState
     extends State<SubtleBankingPatternBackground>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _ambientCtrl;
+  late final AnimationController _auroraCtrl;
 
   @override
   void initState() {
     super.initState();
-    _ambientCtrl = AnimationController(
+    _auroraCtrl = AnimationController(
       vsync: this,
-      duration: const Duration(seconds: 18),
+      duration: const Duration(seconds: 14),
     )..repeat();
   }
 
   @override
   void dispose() {
-    _ambientCtrl.dispose();
+    _auroraCtrl.dispose();
     super.dispose();
   }
 
@@ -180,14 +191,15 @@ class _SubtleBankingPatternBackgroundState
           Positioned.fill(
             child: IgnorePointer(
               child: AnimatedBuilder(
-                animation: _ambientCtrl,
+                animation: _auroraCtrl,
                 builder: (context, _) {
                   return CustomPaint(
-                    painter: _AnimatedGuillocheBankingPainter(
-                      phase: _ambientCtrl.value,
+                    painter: _GlobalAuroraMeshPainter(
+                      phase: _auroraCtrl.value,
                       lineColor: widget.lineColor,
-                      glowColor: widget.glowColor,
-                      secondaryGlow: widget.secondaryGlowColor,
+                      primaryOrb: widget.glowColor,
+                      secondaryOrb: widget.secondaryGlowColor,
+                      isDark: widget.isDark,
                     ),
                   );
                 },
@@ -201,96 +213,122 @@ class _SubtleBankingPatternBackgroundState
   }
 }
 
-class _AnimatedGuillocheBankingPainter extends CustomPainter {
+class _GlobalAuroraMeshPainter extends CustomPainter {
   final double phase;
   final Color lineColor;
-  final Color glowColor;
-  final Color secondaryGlow;
+  final Color primaryOrb;
+  final Color secondaryOrb;
+  final bool isDark;
 
-  _AnimatedGuillocheBankingPainter({
+  _GlobalAuroraMeshPainter({
     required this.phase,
     required this.lineColor,
-    required this.glowColor,
-    required this.secondaryGlow,
+    required this.primaryOrb,
+    required this.secondaryOrb,
+    required this.isDark,
   });
 
   @override
   void paint(Canvas canvas, Size size) {
-    final angle = phase * math.pi * 2;
-    final driftX = math.sin(angle) * 0.14;
-    final driftY = math.cos(angle) * 0.10;
+    final t = phase * math.pi * 2;
+    final orbAlpha = isDark ? 0.16 : 0.09;
 
-    // 1) Yavaşça süzülen çok yumuşak zümrüt/mavi üst ambiyans halesi (%6 opaklık - sırıtmaz)
-    final primaryGlowPaint = Paint()
-      ..shader = RadialGradient(
-        center: Alignment(0.75 + driftX, -0.78 + driftY),
-        radius: 0.92,
-        colors: [
-          glowColor.withValues(alpha: 0.068),
-          glowColor.withValues(alpha: 0.0),
-        ],
-      ).createShader(Offset.zero & size);
-    canvas.drawRect(Offset.zero & size, primaryGlowPaint);
+    // 1) Sağ üst hareketli Zümrüt/Siyan Aurora Bulutu
+    final orb1Center = Alignment(
+      0.68 + math.sin(t) * 0.22,
+      -0.72 + math.cos(t) * 0.14,
+    );
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..shader = RadialGradient(
+          center: orb1Center,
+          radius: 0.78,
+          colors: [
+            primaryOrb.withValues(alpha: orbAlpha),
+            primaryOrb.withValues(alpha: 0.0),
+          ],
+        ).createShader(Offset.zero & size),
+    );
 
-    // 2) Sol altta ters fazda çok hafif şampanya/altın derinlik ışığı (%4 opaklık)
-    final secondaryGlowPaint = Paint()
-      ..shader = RadialGradient(
-        center: Alignment(-0.78 - driftX * 0.7, 0.72 - driftY),
-        radius: 0.85,
-        colors: [
-          secondaryGlow.withValues(alpha: 0.042),
-          secondaryGlow.withValues(alpha: 0.0),
-        ],
-      ).createShader(Offset.zero & size);
-    canvas.drawRect(Offset.zero & size, secondaryGlowPaint);
+    // 2) Sol orta Kraliyet Safir/İndigo Derinlik Bulutu (Revolut 10 imzası)
+    final orb2Center = Alignment(
+      -0.75 + math.cos(t * 0.8) * 0.20,
+      -0.15 + math.sin(t) * 0.18,
+    );
+    const sapphire = Color(0xFF3B82F6);
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..shader = RadialGradient(
+          center: orb2Center,
+          radius: 0.82,
+          colors: [
+            sapphire.withValues(alpha: isDark ? 0.13 : 0.07),
+            sapphire.withValues(alpha: 0.0),
+          ],
+        ).createShader(Offset.zero & size),
+    );
 
-    // 3) İnce mimari mikro-diyagonal ızgara (%2.8 opaklık)
-    final gridPaint = Paint()
-      ..color = lineColor.withValues(alpha: 0.028)
-      ..strokeWidth = 0.8
-      ..style = PaintingStyle.stroke;
+    // 3) Sağ alt sıcak Altın/Kehribar Ambiyans Işığı
+    final orb3Center = Alignment(
+      0.55 - math.sin(t) * 0.18,
+      0.78 - math.cos(t) * 0.14,
+    );
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()
+        ..shader = RadialGradient(
+          center: orb3Center,
+          radius: 0.72,
+          colors: [
+            secondaryOrb.withValues(alpha: isDark ? 0.09 : 0.06),
+            secondaryOrb.withValues(alpha: 0.0),
+          ],
+        ).createShader(Offset.zero & size),
+    );
 
-    const double step = 42.0;
-    for (double x = -size.height; x < size.width + size.height; x += step) {
-      canvas.drawLine(
-        Offset(x, 0),
-        Offset(x + size.height * 0.52, size.height),
-        gridPaint,
-      );
+    // 4) Modern Silikon Vadisi (Linear / Vercel / Wise) mikro nokta matrisi
+    final dotPaint = Paint()
+      ..color = lineColor.withValues(alpha: isDark ? 0.055 : 0.045)
+      ..style = PaintingStyle.fill;
+
+    const double spacing = 30.0;
+    for (double x = 16; x < size.width; x += spacing) {
+      for (double y = 16; y < size.height; y += spacing) {
+        canvas.drawCircle(Offset(x, y), 0.9, dotPaint);
+      }
     }
 
-    // 4) Sağ üstte çok yavaş nefes alan ve dönen ince banka kasa kadran halkaları
+    // 5) Sağ üstte yavaşça dönen hassas yörünge halkaları
     final anchor = Offset(
-      size.width * 0.90 + math.sin(angle) * 8,
-      54 + math.cos(angle) * 6,
+      size.width * 0.86 + math.sin(t) * 12,
+      70 + math.cos(t) * 8,
     );
     final ringPaint = Paint()
-      ..color = lineColor.withValues(alpha: 0.038)
+      ..color = lineColor.withValues(alpha: isDark ? 0.05 : 0.04)
       ..strokeWidth = 1.0
       ..style = PaintingStyle.stroke;
 
-    for (final r in [95.0, 155.0, 220.0]) {
+    for (final r in [110.0, 175.0, 250.0]) {
       canvas.drawCircle(anchor, r, ringPaint);
     }
 
-    // En dış halkada çok zarif hareketli altın/ana renk yay izi
-    final accentArcPaint = Paint()
-      ..color = glowColor.withValues(alpha: 0.075)
-      ..strokeWidth = 1.3
+    final glowArc = Paint()
+      ..color = primaryOrb.withValues(alpha: 0.18)
+      ..strokeWidth = 1.6
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
     canvas.drawArc(
-      Rect.fromCircle(center: anchor, radius: 155.0),
-      angle,
-      math.pi * 0.42,
+      Rect.fromCircle(center: anchor, radius: 175.0),
+      t,
+      math.pi * 0.45,
       false,
-      accentArcPaint,
+      glowArc,
     );
   }
 
   @override
-  bool shouldRepaint(covariant _AnimatedGuillocheBankingPainter oldDelegate) =>
-      oldDelegate.phase != phase ||
-      oldDelegate.lineColor != lineColor ||
-      oldDelegate.glowColor != glowColor;
+  bool shouldRepaint(covariant _GlobalAuroraMeshPainter oldDelegate) =>
+      oldDelegate.phase != phase || oldDelegate.isDark != isDark;
 }

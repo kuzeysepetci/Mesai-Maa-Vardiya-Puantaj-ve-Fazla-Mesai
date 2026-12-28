@@ -9,6 +9,7 @@ import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
 import '../models/work_models.dart';
 import '../services/payroll_engine_2027.dart';
+import '../services/platform_bridge.dart';
 import '../state/app_controller.dart';
 import '../theme/app_themes.dart';
 import '../widgets/animated_effects.dart';
@@ -68,9 +69,13 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
       isInpatient: _sickInpatient,
     );
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 96),
-      children: [
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1060),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
+          children: [
         _buildExecutiveStatementCard(context, theme, summary, monthName),
         const SizedBox(height: 14),
         _buildPdfAndExcelExportCard(context, theme, summary, monthName),
@@ -85,6 +90,8 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
         const SizedBox(height: 14),
         _buildSickLeavePayToolCard(theme, sick),
       ],
+    ),
+      ),
     );
   }
 
@@ -266,11 +273,17 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
         final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
         if (byteData != null) {
           final pngBytes = byteData.buffer.asUint8List();
+          final fname =
+              'Hesap_Ozeti_${monthName}_${widget.controller.selectedYear}.png';
+          PlatformBridge.downloadBytesAsFile(
+            bytes: pngBytes,
+            fileName: fname,
+            mimeType: 'image/png',
+          );
           final xFile = XFile.fromData(
             pngBytes,
             mimeType: 'image/png',
-            name:
-                'Hesap_Ozeti_${monthName}_${widget.controller.selectedYear}.png',
+            name: fname,
           );
           await SharePlus.instance.share(
             ShareParams(files: [xFile], text: caption),
@@ -426,26 +439,31 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
     final csv = widget.controller.exportPeriodCsvForExcel();
     await Clipboard.setData(ClipboardData(text: csv));
     final bytes = Uint8List.fromList(utf8.encode(csv));
-    final file = XFile.fromData(
-      bytes,
-      mimeType: 'text/csv',
-      name: 'Puantaj_${monthName}_${widget.controller.selectedYear}.csv',
+    final fname = 'Puantaj_${monthName}_${widget.controller.selectedYear}.csv';
+    final directDownloaded = PlatformBridge.downloadBytesAsFile(
+      bytes: bytes,
+      fileName: fname,
+      mimeType: 'text/csv;charset=utf-8',
     );
-    await SharePlus.instance.share(
-      ShareParams(
-        files: [file],
-        text:
-            '$monthName ${widget.controller.selectedYear} Resmi Excel Puantaj Tablosu',
-      ),
-    );
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content:
-              Text('Excel (.CSV) puantaj tablosu oluşturuldu ve kopyalandı.'),
+    if (!directDownloaded) {
+      final file = XFile.fromData(
+        bytes,
+        mimeType: 'text/csv',
+        name: fname,
+      );
+      await SharePlus.instance.share(
+        ShareParams(
+          files: [file],
+          text:
+              '$monthName ${widget.controller.selectedYear} Resmi Excel Puantaj Tablosu',
         ),
       );
     }
+    widget.controller.dispatchRealNotification(
+      title: widget.controller
+          .trEn('Excel Puantaj İndirildi', 'Excel Timesheet Downloaded'),
+      body: fname,
+    );
   }
 
   Widget _buildFreeTimeConverterCard(

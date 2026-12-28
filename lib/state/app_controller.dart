@@ -1,16 +1,21 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/work_models.dart';
 import '../services/live_data_service.dart';
 import '../services/payroll_engine_2027.dart';
+import '../services/platform_bridge.dart';
 import '../theme/app_themes.dart';
 
 class AppController extends ChangeNotifier {
   static const String _kSettingsKey = 'mesai_2027_settings_v2';
   static const String _kEntriesKey = 'mesai_2027_entries_v2';
   static const String _kMarketKey = 'mesai_2027_market_v2';
+  static const String _kLiveClockKey = 'mesai_2027_live_clock_v3';
+  static const String storeDownloadUrl =
+      'https://play.google.com/store/apps/details?id=com.mesaimaas.puantaj2027';
 
   UserSettings _settings = const UserSettings();
   final Map<String, DayWorkEntry> _allEntries = {};
@@ -21,15 +26,19 @@ class AppController extends ChangeNotifier {
   int _selectedYear = 2027;
   int _selectedMonth = 1;
 
-  // Canlı Mesai Kronometresi
+  // Kalıcı (Persistent) Canlı Mesai Kronometresi
   Timer? _liveTimer;
+  Timer? _scheduledAlarmTimer;
   bool _isClockRunning = false;
   DateTime? _clockStartedAt;
   int _accumulatedSeconds = 0;
   double _liveMultiplier = 1.5;
 
-  // Kutlama / Onay sinyali ve akıllı indirim/öneri durumu
+  // Onay sinyali, Dynamic Island Bildirim durumu ve kampanya kontrolleri
   int _celebrationSignal = 0;
+  int _notificationSignal = 0;
+  String? _lastNotificationTitle;
+  String? _lastNotificationBody;
   int _interactionCounter = 0;
   bool _discountBannerDismissed = false;
   bool _sponsoredCardDismissed = false;
@@ -37,7 +46,6 @@ class AppController extends ChangeNotifier {
 
   UserSettings get settings => _settings;
 
-  // Aktif iş yerine ait kayıtları tarih anahtarıyla döndürür
   Map<String, DayWorkEntry> get entries {
     final wpId = _settings.activeWorkplaceId;
     final filtered = <String, DayWorkEntry>{};
@@ -57,52 +65,21 @@ class AppController extends ChangeNotifier {
   bool get isClockRunning => _isClockRunning;
   double get liveMultiplier => _liveMultiplier;
   int get celebrationSignal => _celebrationSignal;
+  int get notificationSignal => _notificationSignal;
+  String? get lastNotificationTitle => _lastNotificationTitle;
+  String? get lastNotificationBody => _lastNotificationBody;
   bool get discountBannerDismissed => _discountBannerDismissed;
   bool get sponsoredCardDismissed => _sponsoredCardDismissed;
   int get advisorIndex => _advisorIndex;
 
+  // Sadece kullanıcı birkaç işlem yaptıktan sonra sade şekilde görünür (ilk açılışta ekranı boğmaz)
   bool get shouldShowFlashDiscount =>
       !_settings.hasActivePro &&
       !_discountBannerDismissed &&
-      _interactionCounter >= 1;
+      _interactionCounter >= 2;
 
   bool get isEnglish => _settings.languageCode == 'en';
-
   String trEn(String tr, String en) => isEnglish ? en : tr;
-
-  void toggleLanguage() {
-    final nextLang = isEnglish ? 'tr' : 'en';
-    _settings = _settings.copyWith(languageCode: nextLang);
-    notifyListeners();
-    unawaited(_persistSettings());
-  }
-
-  void toggleHideBalances() {
-    _settings = _settings.copyWith(hideBalances: !_settings.hideBalances);
-    notifyListeners();
-    unawaited(_persistSettings());
-  }
-
-  void dismissDiscountBanner() {
-    _discountBannerDismissed = true;
-    notifyListeners();
-  }
-
-  void dismissSponsoredCard() {
-    _sponsoredCardDismissed = true;
-    notifyListeners();
-  }
-
-  void nextSmartInsight(int totalCount) {
-    if (totalCount <= 0) return;
-    _advisorIndex = (_advisorIndex + 1) % totalCount;
-    notifyListeners();
-  }
-
-  void registerUserAction() {
-    _interactionCounter++;
-    notifyListeners();
-  }
 
   AppThemePreset get currentTheme => AppThemes.byId(_settings.themeId);
 
@@ -127,7 +104,6 @@ class AppController extends ChangeNotifier {
         remoteHolidays: _remoteHolidays,
       );
 
-  // Tüm iş yerlerinin birleşik aylık kazancı (Ana iş + Ek iş toplamı!)
   double get combinedAllWorkplacesNetTakeHome {
     double sum = 0;
     for (final wp in _settings.workplaces) {
@@ -142,8 +118,9 @@ class AppController extends ChangeNotifier {
         baseNetSalary: wp.baseNetSalary,
         dailyWage: wp.dailyWage,
         monthlyAllowances: wp.monthlyAllowances,
-        monthlyDeductions:
-            wp.id == _settings.activeWorkplaceId ? _settings.monthlyDeductions : 0,
+        monthlyDeductions: wp.id == _settings.activeWorkplaceId
+            ? _settings.monthlyDeductions
+            : 0,
       );
       final s = PayrollEngine2027.calculatePeriodSummary(
         year: _selectedYear,
@@ -168,18 +145,18 @@ class AppController extends ChangeNotifier {
   Future<void> initialize() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final rawSettings =
-          prefs.getString(_kSettingsKey) ?? prefs.getString('mesai_2027_settings_v1');
+      final rawSettings = prefs.getString(_kSettingsKey) ??
+          prefs.getString('mesai_2027_settings_v1');
       if (rawSettings != null) {
         _settings = UserSettings.decode(rawSettings);
       }
 
-      final rawEntries =
-          prefs.getString(_kEntriesKey) ?? prefs.getString('mesai_2027_entries_v1');
+      final rawEntries = prefs.getString(_kEntriesKey) ??
+          prefs.getString('mesai_2027_entries_v1');
       if (rawEntries != null) {
         final decoded = jsonDecode(rawEntries) as Map<String, dynamic>;
         _allEntries.clear();
-        decoded.forEach((key, value) {
+        decoded.forEach((_, value) {
           final entry = DayWorkEntry.fromJson(value as Map<String, dynamic>);
           _allEntries[_storageKey(entry.workplaceId, entry.dateKey)] = entry;
         });
@@ -187,18 +164,107 @@ class AppController extends ChangeNotifier {
         _seedDemoDataFor2027();
       }
 
-      final rawMarket =
-          prefs.getString(_kMarketKey) ?? prefs.getString('mesai_2027_market_v1');
+      final rawMarket = prefs.getString(_kMarketKey) ??
+          prefs.getString('mesai_2027_market_v1');
       if (rawMarket != null) {
         _market = LiveMarketSnapshot.fromJson(
           jsonDecode(rawMarket) as Map<String, dynamic>,
         );
+      }
+
+      // Uygulama kapatılmış olsa bile canlı kronometreyi kaldığı saniyeden kurtar!
+      final rawClock = prefs.getString(_kLiveClockKey);
+      if (rawClock != null) {
+        final cMap = jsonDecode(rawClock) as Map<String, dynamic>;
+        _isClockRunning = (cMap['isRunning'] as bool?) ?? false;
+        _accumulatedSeconds = (cMap['accumulatedSeconds'] as int?) ?? 0;
+        _liveMultiplier =
+            (cMap['liveMultiplier'] as num?)?.toDouble() ?? 1.5;
+        final startedIso = cMap['clockStartedAt'] as String?;
+        if (_isClockRunning && startedIso != null) {
+          _clockStartedAt = DateTime.tryParse(startedIso);
+          _startUiTicker();
+        }
       }
     } catch (_) {
       _seedDemoDataFor2027();
     }
     notifyListeners();
     unawaited(refreshLiveInternetData());
+  }
+
+  Future<void> _persistLiveClock() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _kLiveClockKey,
+        jsonEncode({
+          'isRunning': _isClockRunning,
+          'clockStartedAt': _clockStartedAt?.toIso8601String(),
+          'accumulatedSeconds': _accumulatedSeconds,
+          'liveMultiplier': _liveMultiplier,
+        }),
+      );
+    } catch (_) {}
+  }
+
+  void _startUiTicker() {
+    _liveTimer?.cancel();
+    _liveTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+      notifyListeners();
+    });
+  }
+
+  /// Gerçek Sistem Bildirimi (Windows / Chrome OS Bildirimi + Ses + Dynamic Island Üst Kapsül)
+  Future<bool> dispatchRealNotification({
+    required String title,
+    required String body,
+    bool playSound = true,
+  }) async {
+    _lastNotificationTitle = title;
+    _lastNotificationBody = body;
+    _notificationSignal++;
+    notifyListeners();
+
+    return PlatformBridge.sendSystemNotification(
+      title: title,
+      body: body,
+      playChime: playSound,
+    );
+  }
+
+  /// Kullanıcının gerçek zamanlı vardiya alarmını 5 saniye sonrasına kurup test edebilmesi
+  Future<void> scheduleRealShiftReminderCountdown({int seconds = 5}) async {
+    await PlatformBridge.requestNotificationPermission();
+    _lastNotificationTitle = trEn(
+      'Vardiya Alarmı Kuruldu ($seconds sn)',
+      'Shift Alarm Armed ($seconds sec)',
+    );
+    _lastNotificationBody = trEn(
+      'Tarayıcıyı arka plana alsanız dahi sistem bildirimi ve sesli uyarı gönderilecek.',
+      'A real OS/browser push notification with chime will fire shortly.',
+    );
+    _notificationSignal++;
+    notifyListeners();
+
+    _scheduledAlarmTimer?.cancel();
+    _scheduledAlarmTimer = Timer(Duration(seconds: seconds), () {
+      final todayEntry = entryForDate(_activeTargetDay());
+      final shiftName = todayEntry.shift == ShiftType.none
+          ? trEn('Gündüz Vardiyası (08:00)', 'Morning Shift (08:00)')
+          : '${todayEntry.shift.label} (${todayEntry.shift.hoursRange})';
+      dispatchRealNotification(
+        title: trEn(
+          '⏰ Mesai & Maaş • Vardiya Hatırlatıcı',
+          '⏰ Shift & Pay Vault • Shift Reminder',
+        ),
+        body: trEn(
+          '$shiftName başlangıcına ${_settings.alarmMinutesBeforeShift} dk kaldı. Canlı mesai sayacını başlatmayı unutmayın.',
+          '$shiftName starts in ${_settings.alarmMinutesBeforeShift} min. Tap to start your live accrual timer.',
+        ),
+        playSound: true,
+      );
+    });
   }
 
   void _seedDemoDataFor2027() {
@@ -307,7 +373,6 @@ class AppController extends ChangeNotifier {
   }
 
   void updateSettings(UserSettings next) {
-    // Aktif iş yeri profilini de senkronize tut
     final updatedWorkplaces = next.workplaces.map((wp) {
       if (wp.id == next.activeWorkplaceId) {
         return WorkplaceProfile(
@@ -368,7 +433,8 @@ class AppController extends ChangeNotifier {
   }) {
     updateSettings(
       _settings.copyWith(
-        fullName: fullName.trim().isEmpty ? _settings.fullName : fullName.trim(),
+        fullName:
+            fullName.trim().isEmpty ? _settings.fullName : fullName.trim(),
         workMode: workMode,
         baseNetSalary: baseNetSalary,
         dailyWage: dailyWage,
@@ -392,6 +458,40 @@ class AppController extends ChangeNotifier {
     _settings = _settings.copyWith(themeId: themeId);
     notifyListeners();
     unawaited(_persistSettings());
+  }
+
+  void toggleLanguage() {
+    final nextLang = isEnglish ? 'tr' : 'en';
+    _settings = _settings.copyWith(languageCode: nextLang);
+    notifyListeners();
+    unawaited(_persistSettings());
+  }
+
+  void toggleHideBalances() {
+    _settings = _settings.copyWith(hideBalances: !_settings.hideBalances);
+    notifyListeners();
+    unawaited(_persistSettings());
+  }
+
+  void dismissDiscountBanner() {
+    _discountBannerDismissed = true;
+    notifyListeners();
+  }
+
+  void dismissSponsoredCard() {
+    _sponsoredCardDismissed = true;
+    notifyListeners();
+  }
+
+  void nextSmartInsight(int totalCount) {
+    if (totalCount <= 0) return;
+    _advisorIndex = (_advisorIndex + 1) % totalCount;
+    notifyListeners();
+  }
+
+  void registerUserAction() {
+    _interactionCounter++;
+    notifyListeners();
   }
 
   void activatePro({bool lifetimeOrSub = true}) {
@@ -419,7 +519,6 @@ class AppController extends ChangeNotifier {
     unawaited(_persistSettings());
   }
 
-  // Monzo tarzı Maaş Günü Geri Sayım & Dönem Hakediş İlerlemesi
   ({int daysUntilPayday, double periodProgress, double accruedSoFar})
       get paydayVelocityInfo {
     final now = DateTime.now();
@@ -439,13 +538,11 @@ class AppController extends ChangeNotifier {
     );
   }
 
-  // Midas / Copilot tarzı 10 noktalı kümülatif dönem kazanç ivmesi (Sparkline)
   List<double> get currentPeriodSparkline {
     final summary = currentSummary;
     final totalDays =
         summary.periodEnd.difference(summary.periodStart).inDays + 1;
-    final dailyBase =
-        summary.baseEarnings / (totalDays <= 0 ? 30 : totalDays);
+    final dailyBase = summary.baseEarnings / (totalDays <= 0 ? 30 : totalDays);
     final hourly = _settings.hourlyNetRate;
     final activeMap = entries;
 
@@ -465,14 +562,14 @@ class AppController extends ChangeNotifier {
     if (dailyTotals.length <= 10) return dailyTotals;
     final sampled = <double>[];
     for (int i = 0; i < 10; i++) {
-      final idx =
-          ((i / 9.0) * (dailyTotals.length - 1)).round().clamp(0, dailyTotals.length - 1);
+      final idx = ((i / 9.0) * (dailyTotals.length - 1))
+          .round()
+          .clamp(0, dailyTotals.length - 1);
       sampled.add(dailyTotals[idx]);
     }
     return sampled;
   }
 
-  // Ana ekrandan tek dokunuşla bugüne hızlı fazla mesai ekleme (Papara sürtünmesiz UX)
   DateTime _activeTargetDay() {
     final now = DateTime.now();
     final maxDay = DateTime(_selectedYear, _selectedMonth + 1, 0).day;
@@ -489,6 +586,7 @@ class AppController extends ChangeNotifier {
             : (d.weekday >= DateTime.saturday
                 ? _settings.weekendMultiplier
                 : _settings.weekdayMultiplier));
+    final earned = addHours * _settings.hourlyNetRate * mult;
     upsertEntry(
       existing.copyWith(
         overtimeHours: existing.overtimeHours + addHours,
@@ -497,9 +595,18 @@ class AppController extends ChangeNotifier {
       ),
       celebrate: true,
     );
+    unawaited(dispatchRealNotification(
+      title: trEn(
+        '+${addHours.toStringAsFixed(0)} Saat Mesai İşlendi',
+        '+${addHours.toStringAsFixed(0)}h Overtime Credited',
+      ),
+      body: trEn(
+        'Dönem hakedişinize +${earned.toStringAsFixed(0)} ₺ eklendi.',
+        '+${earned.toStringAsFixed(0)} ₺ added to your net period payout.',
+      ),
+    ));
   }
 
-  // Ay ortası hızlı Maaş Avansı ekleme (TR çalışanlarının en çok aradığı pratik özellik)
   void addCashAdvanceDeduction(double advanceAmount) {
     if (advanceAmount <= 0) return;
     updateSettings(
@@ -507,9 +614,15 @@ class AppController extends ChangeNotifier {
         monthlyDeductions: _settings.monthlyDeductions + advanceAmount,
       ),
     );
+    unawaited(dispatchRealNotification(
+      title: trEn('Maaş Avansı Kaydedildi', 'Cash Advance Recorded'),
+      body: trEn(
+        '-${advanceAmount.toStringAsFixed(0)} ₺ dönem sonu net bakiyeden düşüldü.',
+        '-${advanceAmount.toStringAsFixed(0)} ₺ deducted from period payout.',
+      ),
+    ));
   }
 
-  // SuperShift viral özelliği: Eş / Aile / Ekip için temiz vardiya çizelgesi paylaşım metni
   String buildFamilyScheduleShareText() {
     final monthName = PayrollEngine2027.turkishMonths[_selectedMonth - 1];
     final daysInMonth = DateTime(_selectedYear, _selectedMonth + 1, 0).day;
@@ -526,7 +639,7 @@ class AppController extends ChangeNotifier {
       final e = entries[key];
       if (e != null && (e.shift != ShiftType.none || e.overtimeHours > 0)) {
         final otTxt = e.overtimeHours > 0
-            ? ' (+${e.overtimeHours.toStringAsFixed(1)}s Mesai)'
+            ? ' (+${e.overtimeHours.toStringAsFixed(1)}s)'
             : '';
         buf.writeln(
             '• ${d.toString().padLeft(2, '0')} $monthName: ${e.shift.label} (${e.shift.hoursRange})$otTxt');
@@ -541,11 +654,10 @@ class AppController extends ChangeNotifier {
       ));
     }
     buf.writeln('────────────────────────');
-    buf.writeln('Kuzey Studio • Mesai & Maaş 2027');
+    buf.writeln('📲 Kuzey Studio • Mesai & Maaş 2027: $storeDownloadUrl');
     return buf.toString();
   }
 
-  // WorkLog / Shift2Cal akıllı metinden vardiya aktarıcı (Örn: "G G A A N N İ İ")
   int importShiftsFromQuickText(String rawSequence) {
     final tokens = rawSequence
         .toUpperCase()
@@ -580,11 +692,6 @@ class AppController extends ChangeNotifier {
       daysToFill: 90,
     );
     return pattern.length;
-  }
-
-  void triggerCelebration() {
-    _celebrationSignal++;
-    notifyListeners();
   }
 
   DayWorkEntry entryForDate(DateTime date) {
@@ -667,10 +774,11 @@ class AppController extends ChangeNotifier {
     unawaited(_persistEntries());
   }
 
-  // Canlı Kronometre Kontrolleri
+  // Kalıcı (Disk Destekli) Canlı Kronometre Kontrolleri
   void setLiveMultiplier(double mult) {
     _liveMultiplier = mult;
     notifyListeners();
+    unawaited(_persistLiveClock());
   }
 
   void toggleLiveClock() {
@@ -679,15 +787,28 @@ class AppController extends ChangeNotifier {
       _clockStartedAt = null;
       _isClockRunning = false;
       _liveTimer?.cancel();
+      unawaited(dispatchRealNotification(
+        title: trEn('Mesai Sayacı Duraklatıldı', 'Overtime Timer Paused'),
+        body: trEn(
+          'Biriken tutar: +${liveEarnedAmount.toStringAsFixed(2)} ₺. Uygulama kapansa da kaydınız korunur.',
+          'Accrued so far: +${liveEarnedAmount.toStringAsFixed(2)} ₺. Persisted safely on device.',
+        ),
+      ));
     } else {
       _clockStartedAt = DateTime.now();
       _isClockRunning = true;
-      _liveTimer?.cancel();
-      _liveTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-        notifyListeners();
-      });
+      _startUiTicker();
+      unawaited(dispatchRealNotification(
+        title: trEn(
+            '⚡ Canlı Mesai Sayacı Başladı', '⚡ Live Overtime Timer Started'),
+        body: trEn(
+          '${_liveMultiplier}x katsayı ile saniye bazlı hakediş hesaplanıyor. Sekmeyi kapatsanız da arka planda süre korunur.',
+          'Accruing at ${_liveMultiplier}x rate. Safe against app close or backgrounding.',
+        ),
+      ));
     }
     notifyListeners();
+    unawaited(_persistLiveClock());
   }
 
   void resetLiveClock() {
@@ -696,11 +817,13 @@ class AppController extends ChangeNotifier {
     _clockStartedAt = null;
     _accumulatedSeconds = 0;
     notifyListeners();
+    unawaited(_persistLiveClock());
   }
 
   double finishAndSaveLiveClockToSelectedDate(DateTime targetDate) {
     final secs = liveElapsedSeconds;
     final hours = secs < 180 ? 1.0 : ((secs / 3600.0) * 4).round() / 4.0;
+    final earned = hours * _settings.hourlyNetRate * _liveMultiplier;
     final existing = entryForDate(targetDate);
     upsertEntry(
       existing.copyWith(
@@ -713,15 +836,20 @@ class AppController extends ChangeNotifier {
       celebrate: true,
     );
     resetLiveClock();
+    unawaited(dispatchRealNotification(
+      title: trEn('Mesai Hesaba İşlendi', 'Overtime Saved to Payroll'),
+      body: trEn(
+        '+${hours.toStringAsFixed(2)} saat (+${earned.toStringAsFixed(0)} ₺) takvime kaydedildi.',
+        '+${hours.toStringAsFixed(2)}h (+${earned.toStringAsFixed(0)} ₺) added to your timesheet.',
+      ),
+    ));
     return hours;
   }
 
-  // Excel Uyumlu UTF-8 CSV Puantaj Çıktısı (Muhasebe ve İK için birebir!)
   String exportPeriodCsvForExcel() {
     final summary = currentSummary;
     final hourly = _settings.hourlyNetRate;
     final buffer = StringBuffer();
-    // UTF-8 BOM + Noktalı virgül ayırıcı (Türkiye Excel standardı!)
     buffer.write('\uFEFF');
     buffer.writeln(
         'Tarih;İş Yeri;Vardiya;Fazla Mesai (Saat);Katsayı;Mesai Tutarı (TL);Ek Prim (TL);Resmi Tatil;Not');
@@ -756,11 +884,37 @@ class AppController extends ChangeNotifier {
   String exportBackupJson() {
     return const JsonEncoder.withIndent('  ').convert({
       'app': 'Mesai & Maaş 2027',
-      'version': 2,
+      'version': 5,
       'exportedAt': DateTime.now().toIso8601String(),
       'settings': _settings.toJson(),
       'entries': _allEntries.map((k, v) => MapEntry(k, v.toJson())),
     });
+  }
+
+  bool downloadBackupFileDirectly() {
+    final jsonStr = exportBackupJson();
+    final bytes = Uint8List.fromList(utf8.encode(jsonStr));
+    return PlatformBridge.downloadBytesAsFile(
+      bytes: bytes,
+      fileName: 'Mesai_Ve_Maas_2027_Yedek.json',
+      mimeType: 'application/json',
+    );
+  }
+
+  Future<bool> pickAndRestoreBackupFile() async {
+    final content = await PlatformBridge.pickJsonFileContent();
+    if (content == null || content.trim().isEmpty) return false;
+    final ok = importBackupJson(content);
+    if (ok) {
+      unawaited(dispatchRealNotification(
+        title: trEn('Yedek Geri Yüklendi', 'Backup Restored'),
+        body: trEn(
+          'Tüm vardiya ve maaş kayıtlarınız dosyadan başarıyla aktarıldı.',
+          'All shift and payroll records restored from file.',
+        ),
+      ));
+    }
+    return ok;
   }
 
   bool importBackupJson(String rawJson) {
@@ -791,6 +945,7 @@ class AppController extends ChangeNotifier {
   @override
   void dispose() {
     _liveTimer?.cancel();
+    _scheduledAlarmTimer?.cancel();
     super.dispose();
   }
 }

@@ -57,9 +57,13 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
     final yearEndTaxErosion = (janNet - decNet).clamp(0.0, double.infinity);
     final isLockedTaxMonth = !isPro && _selectedInspectMonth > 4;
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 96),
-      children: [
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1060),
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
+          children: [
         _buildSmartPayslipAuditorCard(context, theme, summary, isPro),
         const SizedBox(height: 14),
         StyledCard(
@@ -313,7 +317,7 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
                     valueColor: theme.danger),
               const Divider(height: 20),
               _kvRow(
-                'NET ÖDENECEK TOPLAM',
+                ctrl.trEn('NET ÖDENECEK TOPLAM', 'NET PAYABLE TOTAL'),
                 formatTL(summary.netTakeHome, masked: masked),
                 theme,
                 valueColor: theme.primary,
@@ -323,6 +327,8 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
           ),
         ),
       ],
+    ),
+      ),
     );
   }
 
@@ -356,7 +362,8 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Bordro & Maaş Fark Denetçisi',
+                      ctrl.trEn('Bordro & Maaş Fark Denetçisi',
+                          'Payslip & Underpayment Auditor'),
                       style: TextStyle(
                         fontWeight: FontWeight.w800,
                         fontSize: 14.5,
@@ -364,7 +371,9 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
                       ),
                     ),
                     Text(
-                      'Bankaya yatan maaş ile puantaj hakedişinizi vergi dilimi etkisini ayrıştırarak denetler.',
+                      ctrl.trEn(
+                          'Bankaya yatan maaş ile puantaj hakedişinizi vergi dilimi etkisini ayrıştırarak denetler.',
+                          'Separates progressive tax-bracket drops from actual unpaid overtime.'),
                       style:
                           TextStyle(fontSize: 11.5, color: theme.textSecondary),
                     ),

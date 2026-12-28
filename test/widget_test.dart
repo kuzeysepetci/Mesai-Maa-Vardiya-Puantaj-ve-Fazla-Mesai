@@ -7,8 +7,8 @@ import 'package:mesai_maas_2027/theme/app_themes.dart';
 
 void main() {
   test(
-      'Faz 4: Sparkline, maaş günü geri sayımı, metinden vardiya aktarma ve TR/EN geçişi çalışır',
-      () {
+      'Global Bento UI: Sparkline, bildirim motoru, kalıcı sayaç ve tam TR/EN çeviri çalışır',
+      () async {
     expect(AppThemes.presets.length, 3);
 
     final ctrl = AppController();
@@ -19,22 +19,20 @@ void main() {
     ));
 
     expect(ctrl.currentPeriodSparkline.length, greaterThanOrEqualTo(8));
-    expect(ctrl.paydayVelocityInfo.periodProgress, greaterThan(0));
+    expect(ctrl.buildFamilyScheduleShareText(), contains('https://play.google.com'));
 
-    final importedLen = ctrl.importShiftsFromQuickText('G G A A N N İ İ');
-    expect(importedLen, 8);
+    await ctrl.dispatchRealNotification(
+      title: 'Test Bildirim',
+      body: 'Mesai kaydı doğrulandı',
+      playSound: false,
+    );
+    expect(ctrl.notificationSignal, 1);
+    expect(ctrl.lastNotificationTitle, 'Test Bildirim');
 
-    final shareText = ctrl.buildFamilyScheduleShareText();
-    expect(shareText, contains('Kuzey Studio'));
-
-    ctrl.addCashAdvanceDeduction(2500);
-    expect(ctrl.settings.monthlyDeductions, 2500);
-
-    expect(ctrl.isEnglish, isFalse);
     ctrl.toggleLanguage();
     expect(ctrl.isEnglish, isTrue);
 
-    final insights = SmartAdvisorService.generateInsights(
+    final enInsights = SmartAdvisorService.generateInsights(
       year: 2027,
       month: 1,
       settings: ctrl.settings,
@@ -42,31 +40,32 @@ void main() {
       market: ctrl.market,
       annualOvertime: ctrl.currentYearTotalOvertime,
     );
-    expect(insights, isNotEmpty);
+    expect(enInsights.first.category, isNot(contains('VERGİ')));
   });
 
   testWidgets(
-      'Faz 4: Hareketli banka arka planı, Sparkline, TR/EN geçişi ve 3 tema sorunsuz yüklenir',
+      'Global Bento arayüzü, 3B Metal Kart, Yüzen Cam Menü ve Dynamic Island sorunsuz yüklenir',
       (WidgetTester tester) async {
     final controller = AppController();
     await tester.pumpWidget(MesaiMaas2027App(controller: controller));
-    await tester.pump(const Duration(milliseconds: 350));
+    await tester.pump(const Duration(milliseconds: 500));
 
     expect(find.text('Mesai & Maaş'), findsOneWidget);
     expect(find.text('KUZEY STUDIO'), findsOneWidget);
-    expect(find.text('TR'), findsOneWidget);
+    expect(find.text('Özet'), findsOneWidget);
+    expect(find.text('Vardiya'), findsOneWidget);
 
     await tester.tap(find.text('TR'));
-    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Shift & Pay Vault'), findsOneWidget);
-    expect(find.text('EN'), findsOneWidget);
+    expect(find.text('Overview'), findsOneWidget);
 
     await tester.tap(find.text('EN'));
-    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pump(const Duration(milliseconds: 300));
 
     for (final preset in AppThemes.presets) {
       controller.setTheme(preset.id);
-      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 120));
     }
   });
 }
