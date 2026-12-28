@@ -255,8 +255,8 @@ class AppController extends ChangeNotifier {
           : '${todayEntry.shift.label} (${todayEntry.shift.hoursRange})';
       dispatchRealNotification(
         title: trEn(
-          '⏰ Mesai & Maaş • Vardiya Hatırlatıcı',
-          '⏰ Shift & Pay Vault • Shift Reminder',
+          'Mesai & Maaş • Vardiya Hatırlatıcı',
+          'Shift & Pay Vault • Shift Reminder',
         ),
         body: trEn(
           '$shiftName başlangıcına ${_settings.alarmMinutesBeforeShift} dk kaldı. Canlı mesai sayacını başlatmayı unutmayın.',
@@ -799,8 +799,8 @@ class AppController extends ChangeNotifier {
       _isClockRunning = true;
       _startUiTicker();
       unawaited(dispatchRealNotification(
-        title: trEn(
-            '⚡ Canlı Mesai Sayacı Başladı', '⚡ Live Overtime Timer Started'),
+        title:
+            trEn('Canlı Mesai Sayacı Başladı', 'Live Overtime Timer Started'),
         body: trEn(
           '${_liveMultiplier}x katsayı ile saniye bazlı hakediş hesaplanıyor. Sekmeyi kapatsanız da arka planda süre korunur.',
           'Accruing at ${_liveMultiplier}x rate. Safe against app close or backgrounding.',

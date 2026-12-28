@@ -295,11 +295,14 @@ class FloatingGlassNavBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return SafeArea(
       top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 620),
+      child: SizedBox(
+        height: 80,
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 620),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(28),
               child: BackdropFilter(
@@ -341,6 +344,7 @@ class FloatingGlassNavBar extends StatelessWidget {
             ),
           ),
         ),
+      ),
       ),
     );
   }

@@ -191,8 +191,8 @@ class _MainShellPageState extends State<MainShellPage> {
                             final sum = ctrl.currentSummary;
                             ctrl.dispatchRealNotification(
                               title: t(
-                                '🔔 Mesai & Maaş • Kuzey Studio',
-                                '🔔 Shift & Pay Vault • Live Update',
+                                'Mesai & Maaş • Kuzey Studio',
+                                'Shift & Pay Vault • Live Update',
                               ),
                               body: t(
                                 'Bu dönem +${sum.overtimeHours.toStringAsFixed(1)} saat mesai ile tahmini net hakedişiniz ${formatTL(sum.netTakeHome, decimals: 0)}.',

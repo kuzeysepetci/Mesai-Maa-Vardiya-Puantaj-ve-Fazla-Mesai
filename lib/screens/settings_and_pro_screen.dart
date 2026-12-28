@@ -566,8 +566,8 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                     await PlatformBridge.requestNotificationPermission();
                     if (mounted) setState(() {});
                     await ctrl.dispatchRealNotification(
-                      title: t('🔔 Kuzey Studio • Bildirim Aktif',
-                          '🔔 Kuzey Studio • Push Active'),
+                      title: t('Kuzey Studio • Bildirim Aktif',
+                          'Kuzey Studio • Push Active'),
                       body: t(
                         'Vardiya ve fazla mesai uyarılarınız artık doğrudan cihazınıza iletilecek.',
                         'Your shift and overtime alerts will now be delivered natively.',
