@@ -55,6 +55,25 @@ extension ShiftTypeExt on ShiftType {
     }
   }
 
+  String get defaultStartAlarm {
+    switch (this) {
+      case ShiftType.none:
+        return '07:30';
+      case ShiftType.morning:
+        return '06:45';
+      case ShiftType.evening:
+        return '14:45';
+      case ShiftType.night:
+        return '22:45';
+      case ShiftType.watch24:
+        return '06:30';
+      case ShiftType.off:
+      case ShiftType.annualLeave:
+      case ShiftType.sickLeave:
+        return 'Kapalı';
+    }
+  }
+
   String get hoursRange {
     switch (this) {
       case ShiftType.none:
@@ -154,10 +173,64 @@ extension WorkModeExt on WorkMode {
         return 'Şantiye, usta, kurye, günlük yevmiye hesabı';
     }
   }
+
+  IconData get icon {
+    switch (this) {
+      case WorkMode.monthlySalary:
+        return Icons.business_center_rounded;
+      case WorkMode.shiftWorker:
+        return Icons.precision_manufacturing_rounded;
+      case WorkMode.dailyWage:
+        return Icons.construction_rounded;
+    }
+  }
+}
+
+class WorkplaceProfile {
+  final String id;
+  final String name;
+  final WorkMode workMode;
+  final double baseNetSalary;
+  final double dailyWage;
+  final double monthlyAllowances;
+
+  const WorkplaceProfile({
+    required this.id,
+    required this.name,
+    required this.workMode,
+    required this.baseNetSalary,
+    required this.dailyWage,
+    this.monthlyAllowances = 0.0,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'name': name,
+        'workMode': workMode.name,
+        'baseNetSalary': baseNetSalary,
+        'dailyWage': dailyWage,
+        'monthlyAllowances': monthlyAllowances,
+      };
+
+  factory WorkplaceProfile.fromJson(Map<String, dynamic> json) {
+    return WorkplaceProfile(
+      id: (json['id'] as String?) ?? 'main',
+      name: (json['name'] as String?) ?? 'Ana İş Yerim',
+      workMode: WorkMode.values.firstWhere(
+        (w) => w.name == json['workMode'],
+        orElse: () => WorkMode.shiftWorker,
+      ),
+      baseNetSalary: (json['baseNetSalary'] as num?)?.toDouble() ?? 44500.0,
+      dailyWage: (json['dailyWage'] as num?)?.toDouble() ?? 1850.0,
+      monthlyAllowances:
+          (json['monthlyAllowances'] as num?)?.toDouble() ?? 4200.0,
+    );
+  }
 }
 
 class DayWorkEntry {
   final String dateKey; // YYYY-MM-DD
+  final String workplaceId;
   final ShiftType shift;
   final double overtimeHours;
   final double multiplier; // 1.25, 1.5, 2.0, 2.5
@@ -167,6 +240,7 @@ class DayWorkEntry {
 
   const DayWorkEntry({
     required this.dateKey,
+    this.workplaceId = 'main',
     this.shift = ShiftType.none,
     this.overtimeHours = 0.0,
     this.multiplier = 1.5,
@@ -175,7 +249,15 @@ class DayWorkEntry {
     this.holidayWorked = false,
   });
 
+  bool get hasAnyActivity =>
+      shift != ShiftType.none ||
+      overtimeHours > 0 ||
+      bonusAmount > 0 ||
+      holidayWorked ||
+      note.isNotEmpty;
+
   DayWorkEntry copyWith({
+    String? workplaceId,
     ShiftType? shift,
     double? overtimeHours,
     double? multiplier,
@@ -185,6 +267,7 @@ class DayWorkEntry {
   }) {
     return DayWorkEntry(
       dateKey: dateKey,
+      workplaceId: workplaceId ?? this.workplaceId,
       shift: shift ?? this.shift,
       overtimeHours: overtimeHours ?? this.overtimeHours,
       multiplier: multiplier ?? this.multiplier,
@@ -196,6 +279,7 @@ class DayWorkEntry {
 
   Map<String, dynamic> toJson() => {
         'dateKey': dateKey,
+        'workplaceId': workplaceId,
         'shift': shift.name,
         'overtimeHours': overtimeHours,
         'multiplier': multiplier,
@@ -207,6 +291,7 @@ class DayWorkEntry {
   factory DayWorkEntry.fromJson(Map<String, dynamic> json) {
     return DayWorkEntry(
       dateKey: json['dateKey'] as String,
+      workplaceId: (json['workplaceId'] as String?) ?? 'main',
       shift: ShiftType.values.firstWhere(
         (s) => s.name == json['shift'],
         orElse: () => ShiftType.none,
@@ -223,6 +308,8 @@ class DayWorkEntry {
 class UserSettings {
   final String fullName;
   final String jobTitle;
+  final String activeWorkplaceId;
+  final List<WorkplaceProfile> workplaces;
   final WorkMode workMode;
   final double baseNetSalary;
   final double dailyWage;
@@ -237,6 +324,11 @@ class UserSettings {
   final int annualLeaveEntitlement;
   final String goalTitle;
   final double goalTargetAmount;
+  final String workplaceLocationName;
+  final bool smartShiftAlarmEnabled;
+  final int alarmMinutesBeforeShift;
+  final bool geofenceReminderEnabled;
+  final bool hasCompletedOnboarding;
   final String themeId;
   final bool isPro;
   final String? rewardedProUntilIso;
@@ -244,6 +336,17 @@ class UserSettings {
   const UserSettings({
     this.fullName = 'Çalışan Profili',
     this.jobTitle = 'Vardiya & Üretim Uzmanı',
+    this.activeWorkplaceId = 'main',
+    this.workplaces = const [
+      WorkplaceProfile(
+        id: 'main',
+        name: 'Ana İş Yerim',
+        workMode: WorkMode.shiftWorker,
+        baseNetSalary: 44500.0,
+        dailyWage: 1850.0,
+        monthlyAllowances: 4200.0,
+      ),
+    ],
     this.workMode = WorkMode.shiftWorker,
     this.baseNetSalary = 44500.0,
     this.dailyWage = 1850.0,
@@ -258,10 +361,29 @@ class UserSettings {
     this.annualLeaveEntitlement = 14,
     this.goalTitle = 'Yaz Tatili & Yeni Telefon',
     this.goalTargetAmount = 35000.0,
+    this.workplaceLocationName = 'Organize Sanayi / Merkez Kampüs',
+    this.smartShiftAlarmEnabled = true,
+    this.alarmMinutesBeforeShift = 60,
+    this.geofenceReminderEnabled = false,
+    this.hasCompletedOnboarding = false,
     this.themeId = 'obsidian_neon',
     this.isPro = false,
     this.rewardedProUntilIso,
   });
+
+  WorkplaceProfile get activeWorkplace {
+    return workplaces.firstWhere(
+      (w) => w.id == activeWorkplaceId,
+      orElse: () => WorkplaceProfile(
+        id: 'main',
+        name: 'Ana İş Yerim',
+        workMode: workMode,
+        baseNetSalary: baseNetSalary,
+        dailyWage: dailyWage,
+        monthlyAllowances: monthlyAllowances,
+      ),
+    );
+  }
 
   bool get hasActivePro {
     if (isPro) return true;
@@ -282,6 +404,8 @@ class UserSettings {
   UserSettings copyWith({
     String? fullName,
     String? jobTitle,
+    String? activeWorkplaceId,
+    List<WorkplaceProfile>? workplaces,
     WorkMode? workMode,
     double? baseNetSalary,
     double? dailyWage,
@@ -296,6 +420,11 @@ class UserSettings {
     int? annualLeaveEntitlement,
     String? goalTitle,
     double? goalTargetAmount,
+    String? workplaceLocationName,
+    bool? smartShiftAlarmEnabled,
+    int? alarmMinutesBeforeShift,
+    bool? geofenceReminderEnabled,
+    bool? hasCompletedOnboarding,
     String? themeId,
     bool? isPro,
     String? rewardedProUntilIso,
@@ -303,6 +432,8 @@ class UserSettings {
     return UserSettings(
       fullName: fullName ?? this.fullName,
       jobTitle: jobTitle ?? this.jobTitle,
+      activeWorkplaceId: activeWorkplaceId ?? this.activeWorkplaceId,
+      workplaces: workplaces ?? this.workplaces,
       workMode: workMode ?? this.workMode,
       baseNetSalary: baseNetSalary ?? this.baseNetSalary,
       dailyWage: dailyWage ?? this.dailyWage,
@@ -319,6 +450,16 @@ class UserSettings {
           annualLeaveEntitlement ?? this.annualLeaveEntitlement,
       goalTitle: goalTitle ?? this.goalTitle,
       goalTargetAmount: goalTargetAmount ?? this.goalTargetAmount,
+      workplaceLocationName:
+          workplaceLocationName ?? this.workplaceLocationName,
+      smartShiftAlarmEnabled:
+          smartShiftAlarmEnabled ?? this.smartShiftAlarmEnabled,
+      alarmMinutesBeforeShift:
+          alarmMinutesBeforeShift ?? this.alarmMinutesBeforeShift,
+      geofenceReminderEnabled:
+          geofenceReminderEnabled ?? this.geofenceReminderEnabled,
+      hasCompletedOnboarding:
+          hasCompletedOnboarding ?? this.hasCompletedOnboarding,
       themeId: themeId ?? this.themeId,
       isPro: isPro ?? this.isPro,
       rewardedProUntilIso: rewardedProUntilIso ?? this.rewardedProUntilIso,
@@ -328,6 +469,8 @@ class UserSettings {
   Map<String, dynamic> toJson() => {
         'fullName': fullName,
         'jobTitle': jobTitle,
+        'activeWorkplaceId': activeWorkplaceId,
+        'workplaces': workplaces.map((w) => w.toJson()).toList(),
         'workMode': workMode.name,
         'baseNetSalary': baseNetSalary,
         'dailyWage': dailyWage,
@@ -342,15 +485,38 @@ class UserSettings {
         'annualLeaveEntitlement': annualLeaveEntitlement,
         'goalTitle': goalTitle,
         'goalTargetAmount': goalTargetAmount,
+        'workplaceLocationName': workplaceLocationName,
+        'smartShiftAlarmEnabled': smartShiftAlarmEnabled,
+        'alarmMinutesBeforeShift': alarmMinutesBeforeShift,
+        'geofenceReminderEnabled': geofenceReminderEnabled,
+        'hasCompletedOnboarding': hasCompletedOnboarding,
         'themeId': themeId,
         'isPro': isPro,
         'rewardedProUntilIso': rewardedProUntilIso,
       };
 
   factory UserSettings.fromJson(Map<String, dynamic> json) {
+    final rawWorkplaces = json['workplaces'] as List<dynamic>?;
+    final parsedWorkplaces = rawWorkplaces != null && rawWorkplaces.isNotEmpty
+        ? rawWorkplaces
+            .map((e) => WorkplaceProfile.fromJson(e as Map<String, dynamic>))
+            .toList()
+        : const [
+            WorkplaceProfile(
+              id: 'main',
+              name: 'Ana İş Yerim',
+              workMode: WorkMode.shiftWorker,
+              baseNetSalary: 44500.0,
+              dailyWage: 1850.0,
+              monthlyAllowances: 4200.0,
+            ),
+          ];
+
     return UserSettings(
       fullName: (json['fullName'] as String?) ?? 'Çalışan Profili',
       jobTitle: (json['jobTitle'] as String?) ?? 'Vardiya & Üretim Uzmanı',
+      activeWorkplaceId: (json['activeWorkplaceId'] as String?) ?? 'main',
+      workplaces: parsedWorkplaces,
       workMode: WorkMode.values.firstWhere(
         (m) => m.name == json['workMode'],
         orElse: () => WorkMode.shiftWorker,
@@ -375,6 +541,16 @@ class UserSettings {
       goalTitle: (json['goalTitle'] as String?) ?? 'Yaz Tatili & Yeni Telefon',
       goalTargetAmount:
           (json['goalTargetAmount'] as num?)?.toDouble() ?? 35000.0,
+      workplaceLocationName: (json['workplaceLocationName'] as String?) ??
+          'Organize Sanayi / Merkez Kampüs',
+      smartShiftAlarmEnabled:
+          (json['smartShiftAlarmEnabled'] as bool?) ?? true,
+      alarmMinutesBeforeShift:
+          (json['alarmMinutesBeforeShift'] as int?) ?? 60,
+      geofenceReminderEnabled:
+          (json['geofenceReminderEnabled'] as bool?) ?? false,
+      hasCompletedOnboarding:
+          (json['hasCompletedOnboarding'] as bool?) ?? false,
       themeId: (json['themeId'] as String?) ?? 'obsidian_neon',
       isPro: (json['isPro'] as bool?) ?? false,
       rewardedProUntilIso: json['rewardedProUntilIso'] as String?,

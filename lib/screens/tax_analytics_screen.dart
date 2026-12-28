@@ -1,5 +1,6 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:share_plus/share_plus.dart';
 import '../services/payroll_engine_2027.dart';
 import '../state/app_controller.dart';
 import '../theme/app_themes.dart';
@@ -21,11 +22,19 @@ class TaxAnalyticsScreen extends StatefulWidget {
 
 class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
   int _selectedInspectMonth = 1;
+  final TextEditingController _bankDepositCtrl = TextEditingController();
+  PayslipAuditResult? _auditResult;
 
   @override
   void initState() {
     super.initState();
     _selectedInspectMonth = widget.controller.selectedMonth;
+  }
+
+  @override
+  void dispose() {
+    _bankDepositCtrl.dispose();
+    super.dispose();
   }
 
   @override
@@ -47,6 +56,8 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 100),
       children: [
+        _buildSmartPayslipAuditorCard(context, theme, summary),
+        const SizedBox(height: 16),
         StyledCard(
           theme: theme,
           gradient: theme.heroGradient,
@@ -184,8 +195,11 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
                 ),
               ),
               const SizedBox(height: 10),
-              _kvRow('Çalışılan Gün / Gece Vardiyası',
-                  '${summary.workedDays} Gün / ${summary.nightShiftCount} Gece', theme),
+              _kvRow('Aktif İş Yeri', ctrl.settings.activeWorkplace.name, theme),
+              _kvRow(
+                  'Çalışılan Gün / Gece Vardiyası',
+                  '${summary.workedDays} Gün / ${summary.nightShiftCount} Gece',
+                  theme),
               _kvRow('Ana Maaş / Yevmiye Kazancı',
                   formatTL(summary.baseEarnings), theme),
               _kvRow(
@@ -196,7 +210,8 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
               _kvRow('Resmi Tatil (UBGT) Ek Kazancı',
                   '+${formatTL(summary.holidayExtraPay)}', theme,
                   valueColor: theme.secondary),
-              _kvRow('Gece Vardiyası & Ek Primler',
+              _kvRow(
+                  'Gece Vardiyası & Ek Primler',
                   '+${formatTL(summary.nightShiftBonusPay + summary.totalBonuses)}',
                   theme,
                   valueColor: theme.secondary),
@@ -219,7 +234,6 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
         ),
         if (!ctrl.settings.hasActivePro) ...[
           const SizedBox(height: 14),
-          // Kullanıcıyı rahatsız etmeyen Native Reklam / Pro Tanıtım Kartı
           StyledCard(
             theme: theme,
             onTap: widget.onOpenPaywall,
@@ -249,7 +263,7 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
                         ),
                       ),
                       Text(
-                        'Reklamsız kullanım, filigransız İK PDF raporu ve tüm Pro temaları aç!',
+                        'Reklamsız kullanım, filigransız İK PDF/Excel raporu ve tüm Pro temaları aç!',
                         style: TextStyle(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
@@ -266,6 +280,189 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
           ),
         ],
       ],
+    );
+  }
+
+  Widget _buildSmartPayslipAuditorCard(
+    BuildContext context,
+    AppThemePreset theme,
+    MonthlySummary summary,
+  ) {
+    final ctrl = widget.controller;
+    return StyledCard(
+      theme: theme,
+      borderColor: theme.primary.withValues(alpha: 0.45),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: theme.primary.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(Icons.fact_check_rounded,
+                    color: theme.primary, size: 20),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Akıllı Bordro & Eksik Mesai Dedektörü',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 15,
+                        color: theme.textPrimary,
+                      ),
+                    ),
+                    Text(
+                      'Bankaya yatan maaşı yaz; fark vergi diliminden mi yoksa eksik yatmış mesaiden mi anında bul!',
+                      style:
+                          TextStyle(fontSize: 11.5, color: theme.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _bankDepositCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: InputDecoration(
+                    labelText: 'Bankaya Yatan Net Tutar (₺)',
+                    hintText:
+                        'Örn: ${(summary.netTakeHome - 1850).clamp(0, 999999).toStringAsFixed(0)}',
+                    border: const OutlineInputBorder(),
+                    isDense: true,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              FilledButton.icon(
+                onPressed: () {
+                  HapticFeedback.mediumImpact();
+                  final raw = _bankDepositCtrl.text
+                      .trim()
+                      .replaceAll('.', '')
+                      .replaceAll(',', '.');
+                  final deposited = double.tryParse(raw);
+                  if (deposited == null || deposited <= 0) {
+                    // Hızlı örnek denetim (kullanıcı boş basarsa örnek eksik ödeme senaryosunu gösterir)
+                    final sampleDeposit =
+                        (summary.netTakeHome - 1450).clamp(1000.0, 9999999.0);
+                    _bankDepositCtrl.text = sampleDeposit.toStringAsFixed(0);
+                    setState(() {
+                      _auditResult = PayrollEngine2027.auditBankDepositVsApp(
+                        month: ctrl.selectedMonth,
+                        year: ctrl.selectedYear,
+                        summary: summary,
+                        settings: ctrl.settings,
+                        bankDepositedAmount: sampleDeposit,
+                      );
+                    });
+                    return;
+                  }
+                  setState(() {
+                    _auditResult = PayrollEngine2027.auditBankDepositVsApp(
+                      month: ctrl.selectedMonth,
+                      year: ctrl.selectedYear,
+                      summary: summary,
+                      settings: ctrl.settings,
+                      bankDepositedAmount: deposited,
+                    );
+                  });
+                },
+                icon: const Icon(Icons.troubleshoot_rounded, size: 18),
+                label: const Text(
+                  'Denetle',
+                  style: TextStyle(fontWeight: FontWeight.w800),
+                ),
+              ),
+            ],
+          ),
+          if (_auditResult != null) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(13),
+              decoration: BoxDecoration(
+                color: (_auditResult!.hasUnderpayment
+                        ? theme.danger
+                        : theme.primary)
+                    .withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: _auditResult!.hasUnderpayment
+                      ? theme.danger
+                      : theme.primary,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _auditResult!.verdictTitle,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 13.5,
+                      color: _auditResult!.hasUnderpayment
+                          ? theme.danger
+                          : theme.primary,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    _auditResult!.verdictDetail,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: theme.textPrimary,
+                    ),
+                  ),
+                  if (_auditResult!.hasUnderpayment &&
+                      _auditResult!.hrObjectionDraft.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: FilledButton.tonalIcon(
+                            onPressed: () {
+                              Clipboard.setData(ClipboardData(
+                                  text: _auditResult!.hrObjectionDraft));
+                              SharePlus.instance.share(
+                                ShareParams(
+                                    text: _auditResult!.hrObjectionDraft),
+                              );
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text(
+                                      'İK / Muhasebe bilgi dilekçesi kopyalandı! 📋'),
+                                ),
+                              );
+                            },
+                            icon: const Icon(Icons.send_rounded, size: 16),
+                            label: const Text(
+                              'Hazır İK İtiraz Metnini Kopyala & Gönder',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w800, fontSize: 12),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 

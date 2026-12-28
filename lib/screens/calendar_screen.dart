@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import '../models/work_models.dart';
 import '../services/payroll_engine_2027.dart';
 import '../state/app_controller.dart';
@@ -34,7 +34,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final month = ctrl.selectedMonth;
     final firstDay = DateTime(year, month, 1);
     final daysInMonth = DateTime(year, month + 1, 0).day;
-    final leadingEmpty = firstDay.weekday - 1; // Pazartesi = 0
+    final leadingEmpty = firstDay.weekday - 1;
 
     final monthHolidays = <PublicHolidayInfo>[];
     for (int d = 1; d <= daysInMonth; d++) {
@@ -42,6 +42,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
           DateTime(year, month, d), ctrl.remoteHolidays);
       if (h != null) monthHolidays.add(h);
     }
+
+    final prefix = '$year-${month.toString().padLeft(2, '0')}-';
+    final activeMonthLogs = ctrl.entries.values
+        .where((e) =>
+            e.dateKey.startsWith(prefix) &&
+            (e.overtimeHours > 0 || e.bonusAmount > 0 || e.note.isNotEmpty))
+        .toList()
+      ..sort((a, b) => a.dateKey.compareTo(b.dateKey));
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 100),
@@ -105,77 +113,283 @@ class _CalendarScreenState extends State<CalendarScreen> {
             ],
           ),
         ),
+        const SizedBox(height: 14),
+        _buildMonthActivityTimelineCard(context, theme, activeMonthLogs),
         if (monthHolidays.isNotEmpty) ...[
           const SizedBox(height: 14),
-          StyledCard(
-            theme: theme,
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(Icons.flag_rounded, color: theme.danger, size: 18),
-                    const SizedBox(width: 6),
-                    Text(
-                      'Bu Ayın Resmi Tatilleri (4857 UBGT Zamlı)',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 13.5,
-                        color: theme.textPrimary,
-                      ),
-                    ),
-                  ],
+          _buildMonthHolidaysCard(theme, monthHolidays),
+        ],
+        const SizedBox(height: 14),
+        _buildBridgeHolidayPlannerCard(theme),
+      ],
+    );
+  }
+
+  Widget _buildMonthActivityTimelineCard(
+    BuildContext context,
+    AppThemePreset theme,
+    List<DayWorkEntry> logs,
+  ) {
+    final hourly = widget.controller.settings.hourlyNetRate;
+    return StyledCard(
+      theme: theme,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.history_edu_rounded, color: theme.primary, size: 19),
+              const SizedBox(width: 7),
+              Expanded(
+                child: Text(
+                  'Bu Ayın Mesai & Prim Hareketleri (${logs.length} Kayıt)',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 14,
+                    color: theme.textPrimary,
+                  ),
                 ),
-                const SizedBox(height: 8),
-                for (final h in monthHolidays)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 3),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          if (logs.isEmpty)
+            Text(
+              'Bu ay henüz fazla mesai veya prim kaydı yok. Yukarıdan bir güne dokunarak ekleyebilirsin.',
+              style: TextStyle(fontSize: 12, color: theme.textSecondary),
+            )
+          else
+            for (final log in logs)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () {
+                    final parsed = DateTime.tryParse(log.dateKey);
+                    if (parsed != null) _openDayEditSheet(context, parsed);
+                  },
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 11, vertical: 9),
+                    decoration: BoxDecoration(
+                      color: theme.surfaceAlt,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                     child: Row(
                       children: [
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 7, vertical: 2),
+                              horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
-                            color: theme.danger.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(6),
+                            color: log.shift.badgeColor.withValues(alpha: 0.2),
+                            borderRadius: BorderRadius.circular(8),
                           ),
                           child: Text(
-                            h.dateKey.substring(8),
+                            log.dateKey.substring(8),
                             style: TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 11.5,
-                              color: theme.danger,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            h.name,
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 12,
                               color: theme.textPrimary,
                             ),
                           ),
                         ),
-                        Text(
-                          h.isHalfDay ? 'Yarım Gün Arife' : '+1 Gün Yevmiye',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: theme.secondary,
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${log.shift.label} ${log.overtimeHours > 0 ? "• +${log.overtimeHours.toStringAsFixed(1)}s (${log.multiplier}x)" : ""}',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 12.5,
+                                  color: theme.textPrimary,
+                                ),
+                              ),
+                              if (log.note.isNotEmpty || log.bonusAmount > 0)
+                                Text(
+                                  '${log.note}${log.bonusAmount > 0 ? " (+${formatTL(log.bonusAmount, decimals: 0)} Prim)" : ""}',
+                                  style: TextStyle(
+                                      fontSize: 11,
+                                      color: theme.textSecondary),
+                                ),
+                            ],
                           ),
+                        ),
+                        Text(
+                          '+${formatTL(log.overtimeHours * hourly * log.multiplier + log.bonusAmount, decimals: 0)}',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 13,
+                            color: theme.primary,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          tooltip: 'Kaydı Sil',
+                          icon: Icon(Icons.delete_outline_rounded,
+                              size: 17, color: theme.danger),
+                          onPressed: () => widget.controller
+                              .deleteEntryByDateKey(log.dateKey),
                         ),
                       ],
                     ),
                   ),
-              ],
-            ),
-          ),
+                ),
+              ),
         ],
-      ],
+      ),
+    );
+  }
+
+  Widget _buildMonthHolidaysCard(
+      AppThemePreset theme, List<PublicHolidayInfo> monthHolidays) {
+    return StyledCard(
+      theme: theme,
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.flag_rounded, color: theme.danger, size: 18),
+              const SizedBox(width: 6),
+              Text(
+                'Bu Ayın Resmi Tatilleri (4857 UBGT Zamlı)',
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 13.5,
+                  color: theme.textPrimary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          for (final h in monthHolidays)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 3),
+              child: Row(
+                children: [
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: theme.danger.withValues(alpha: 0.15),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      h.dateKey.substring(8),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 11.5,
+                        color: theme.danger,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      h.name,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: theme.textPrimary,
+                      ),
+                    ),
+                  ),
+                  Text(
+                    h.isHalfDay ? 'Yarım Gün Arife' : '+1 Gün Yevmiye',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: theme.secondary,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBridgeHolidayPlannerCard(AppThemePreset theme) {
+    return StyledCard(
+      theme: theme,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.flight_takeoff_rounded,
+                  color: theme.secondary, size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '2027 Köprü İzin Rehberi (5 Gün İzinle 29 Gün Tatil!)',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 14,
+                    color: theme.textPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          for (final b in PayrollEngine2027.bridgeOpportunities2027)
+            Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.all(11),
+              decoration: BoxDecoration(
+                color: theme.surfaceAlt,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          b.title,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 12.5,
+                            color: theme.textPrimary,
+                          ),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: theme.primary.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          '${b.annualLeaveNeededDays} Gün İzin → ${b.totalVacationDays} Gün Tatil',
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w900,
+                            color: theme.primary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    '${b.dateRange} • ${b.tip}',
+                    style:
+                        TextStyle(fontSize: 11.5, color: theme.textSecondary),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -264,6 +478,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   ShiftType.watch24,
                   ShiftType.off,
                   ShiftType.annualLeave,
+                  ShiftType.sickLeave,
                 ])
                   _brushChip(
                     label: s.label,
@@ -381,7 +596,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
         } else if (_brushKind == _BrushKind.overtime4h) {
           ctrl.quickPaintOvertimeOnDate(date, 4.0);
         } else if (_brushKind == _BrushKind.clear) {
-          ctrl.upsertEntry(DayWorkEntry(dateKey: key));
+          ctrl.deleteEntryByDateKey(key);
         }
       },
       onLongPress: () {

@@ -5,6 +5,7 @@ import 'package:share_plus/share_plus.dart';
 import '../models/work_models.dart';
 import '../state/app_controller.dart';
 import '../theme/app_themes.dart';
+import '../widgets/onboarding_sheet.dart';
 
 class SettingsAndProScreen extends StatefulWidget {
   final AppController controller;
@@ -22,10 +23,15 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
   late TextEditingController _deductionCtrl;
   late TextEditingController _goalTitleCtrl;
   late TextEditingController _goalAmountCtrl;
+  late TextEditingController _locationCtrl;
 
   @override
   void initState() {
     super.initState();
+    _syncControllersFromSettings();
+  }
+
+  void _syncControllersFromSettings() {
     final s = widget.controller.settings;
     _nameCtrl = TextEditingController(text: s.fullName);
     _salaryCtrl =
@@ -39,6 +45,7 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
     _goalTitleCtrl = TextEditingController(text: s.goalTitle);
     _goalAmountCtrl =
         TextEditingController(text: s.goalTargetAmount.toStringAsFixed(0));
+    _locationCtrl = TextEditingController(text: s.workplaceLocationName);
   }
 
   @override
@@ -50,6 +57,7 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
     _deductionCtrl.dispose();
     _goalTitleCtrl.dispose();
     _goalAmountCtrl.dispose();
+    _locationCtrl.dispose();
     super.dispose();
   }
 
@@ -63,21 +71,52 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 100),
       children: [
         _buildProBannerCard(context, theme, s),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
+        StyledCard(
+          theme: theme,
+          onTap: () => showQuickOnboardingSheet(context, ctrl),
+          child: Row(
+            children: [
+              Icon(Icons.rocket_launch_rounded, color: theme.primary),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Hızlı Kurulum Sihirbazını Tekrar Aç',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: theme.textPrimary,
+                      ),
+                    ),
+                    Text(
+                      '2027 asgari ücret veya yeni vardiya düzenini 20 saniyede baştan kur.',
+                      style:
+                          TextStyle(fontSize: 11.5, color: theme.textSecondary),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right_rounded, color: theme.textSecondary),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
         StyledCard(
           theme: theme,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Çalışma Modeli (Arayüzü Kişiselleştirir)',
+                'Çalışma Modeli (${s.activeWorkplace.name})',
                 style: TextStyle(
                   fontWeight: FontWeight.w900,
                   fontSize: 15,
                   color: theme.textPrimary,
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 8),
               for (final mode in WorkMode.values)
                 ListTile(
                   contentPadding: EdgeInsets.zero,
@@ -114,7 +153,7 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Maaş, Katsayı & Hesap Kesim Günü Ayarları',
+                'Maaş, Katsayı, İzin & Hesap Kesim Günü',
                 style: TextStyle(
                   fontWeight: FontWeight.w900,
                   fontSize: 15,
@@ -125,7 +164,7 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
               TextField(
                 controller: _nameCtrl,
                 decoration: const InputDecoration(
-                  labelText: 'Ad Soyad (PDF Puantajda Görünür)',
+                  labelText: 'Ad Soyad (PDF & İK Dilekçesinde Görünür)',
                   border: OutlineInputBorder(),
                   isDense: true,
                 ),
@@ -188,20 +227,43 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
               ),
               const SizedBox(height: 12),
               Text(
-                'Maaş Hesap Kesim Günü (Örn: Ayın 15\'i - 15\'i çalışanlar için)',
+                'Yıllık Ücretli İzin Hakkın (4857 Kıdeme Göre: 14 / 20 / 26 Gün)',
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                   color: theme.textSecondary,
                 ),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final days in [14, 20, 26, 30])
+                    ChoiceChip(
+                      label: Text('$days Gün'),
+                      selected: s.annualLeaveEntitlement == days,
+                      onSelected: (_) => ctrl.updateSettings(
+                          s.copyWith(annualLeaveEntitlement: days)),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Maaş Hesap Kesim Günü (Ayın 15\'i - 15\'i çalışanlar için)',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: theme.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 6),
               Wrap(
                 spacing: 8,
                 children: [
                   for (final day in [1, 5, 10, 15, 20])
                     ChoiceChip(
-                      label: Text(day == 1 ? 'Ayın 1\'i (Standart)' : 'Ayın $day\'i'),
+                      label:
+                          Text(day == 1 ? 'Ayın 1\'i (Standart)' : 'Ayın $day\'i'),
                       selected: s.payCutoffDay == day,
                       onSelected: (_) =>
                           ctrl.updateSettings(s.copyWith(payCutoffDay: day)),
@@ -245,10 +307,10 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                         fullName: _nameCtrl.text.trim().isEmpty
                             ? s.fullName
                             : _nameCtrl.text.trim(),
-                        baseNetSalary:
-                            double.tryParse(_salaryCtrl.text) ?? s.baseNetSalary,
-                        dailyWage:
-                            double.tryParse(_dailyWageCtrl.text) ?? s.dailyWage,
+                        baseNetSalary: double.tryParse(_salaryCtrl.text) ??
+                            s.baseNetSalary,
+                        dailyWage: double.tryParse(_dailyWageCtrl.text) ??
+                            s.dailyWage,
                         monthlyAllowances:
                             double.tryParse(_allowanceCtrl.text) ??
                                 s.monthlyAllowances,
@@ -261,6 +323,11 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                         goalTargetAmount:
                             double.tryParse(_goalAmountCtrl.text) ??
                                 s.goalTargetAmount,
+                        workplaceLocationName:
+                            _locationCtrl.text.trim().isEmpty
+                                ? s.workplaceLocationName
+                                : _locationCtrl.text.trim(),
+                        hasCompletedOnboarding: true,
                       ),
                     );
                     ScaffoldMessenger.of(context).showSnackBar(
@@ -275,6 +342,82 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                     'Ayarları Kaydet',
                     style: TextStyle(fontWeight: FontWeight.w800),
                   ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        StyledCard(
+          theme: theme,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Akıllı Vardiya Alarmı & İş Yeri GPS Konum Radarı',
+                style: TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 15,
+                  color: theme.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  'Vardiyaya Göre Otomatik Hatırlatıcı Alarm',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                    color: theme.textPrimary,
+                  ),
+                ),
+                subtitle: Text(
+                  'Vardiya saatinden ${s.alarmMinutesBeforeShift} dk önce otomatik uyarı verir',
+                  style: TextStyle(fontSize: 11.5, color: theme.textSecondary),
+                ),
+                value: s.smartShiftAlarmEnabled,
+                onChanged: (v) =>
+                    ctrl.updateSettings(s.copyWith(smartShiftAlarmEnabled: v)),
+              ),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final mins in [30, 45, 60, 90])
+                    ChoiceChip(
+                      label: Text('$mins dk önce'),
+                      selected: s.alarmMinutesBeforeShift == mins,
+                      onSelected: (_) => ctrl.updateSettings(
+                          s.copyWith(alarmMinutesBeforeShift: mins)),
+                    ),
+                ],
+              ),
+              const Divider(height: 22),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  'İş Yeri Konum Radarı (GPS Mesai Hatırlatıcı)',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                    color: theme.textPrimary,
+                  ),
+                ),
+                subtitle: Text(
+                  'İş yeri bölgesine giriş/çıkışta canlı sayacı başlatmayı hatırlatır',
+                  style: TextStyle(fontSize: 11.5, color: theme.textSecondary),
+                ),
+                value: s.geofenceReminderEnabled,
+                onChanged: (v) =>
+                    ctrl.updateSettings(s.copyWith(geofenceReminderEnabled: v)),
+              ),
+              TextField(
+                controller: _locationCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'İş Yeri Bölge Etiketi',
+                  prefixIcon: Icon(Icons.location_on_outlined),
+                  border: OutlineInputBorder(),
+                  isDense: true,
                 ),
               ),
             ],
@@ -319,8 +462,7 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                           fontSize: 11.5, color: theme.textSecondary),
                     ),
                     trailing: s.themeId == preset.id
-                        ? Icon(Icons.check_circle_rounded,
-                            color: theme.primary)
+                        ? Icon(Icons.check_circle_rounded, color: theme.primary)
                         : null,
                     onTap: () => ctrl.setTheme(preset.id),
                   ),
@@ -331,41 +473,115 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
         const SizedBox(height: 16),
         StyledCard(
           theme: theme,
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.cloud_download_rounded, color: theme.primary),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Sıfır Veri Kaybı JSON Yedekleme',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        color: theme.textPrimary,
-                      ),
+              Row(
+                children: [
+                  Icon(Icons.security_rounded, color: theme.primary),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Sıfır Veri Kaybı: Yedek Al & Geri Yükle',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            color: theme.textPrimary,
+                          ),
+                        ),
+                        Text(
+                          'Telefon değiştirirken tüm mesai geçmişini JSON yedeğiyle koru.',
+                          style: TextStyle(
+                              fontSize: 11.5, color: theme.textSecondary),
+                        ),
+                      ],
                     ),
-                    Text(
-                      'Tüm vardiya ve mesai kayıtlarını tek tıkla dışa aktar.',
-                      style:
-                          TextStyle(fontSize: 11.5, color: theme.textSecondary),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              FilledButton.tonal(
-                onPressed: () {
-                  final json = ctrl.exportBackupJson();
-                  Clipboard.setData(ClipboardData(text: json));
-                  SharePlus.instance.share(ShareParams(text: json));
-                },
-                child: const Text('Yedek Al'),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.tonalIcon(
+                      onPressed: () {
+                        final json = ctrl.exportBackupJson();
+                        Clipboard.setData(ClipboardData(text: json));
+                        SharePlus.instance.share(ShareParams(text: json));
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content:
+                                Text('Yedek panoya kopyalandı ve paylaşıldı!'),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.upload_file_rounded, size: 18),
+                      label: const Text('Yedek Dışa Aktar'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () => _showRestoreBackupDialog(context),
+                      icon: const Icon(Icons.restore_rounded, size: 18),
+                      label: const Text('Yedek Geri Yükle'),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
         ),
       ],
+    );
+  }
+
+  void _showRestoreBackupDialog(BuildContext context) {
+    final theme = widget.controller.currentTheme;
+    final pasteCtrl = TextEditingController();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: theme.surface,
+        title: Text(
+          'JSON Yedeğini Geri Yükle',
+          style:
+              TextStyle(fontWeight: FontWeight.w900, color: theme.textPrimary),
+        ),
+        content: TextField(
+          controller: pasteCtrl,
+          maxLines: 6,
+          decoration: const InputDecoration(
+            hintText: 'Daha önce aldığın JSON yedek metnini buraya yapıştır...',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('İptal'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final ok =
+                  widget.controller.importBackupJson(pasteCtrl.text.trim());
+              Navigator.pop(ctx);
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    ok
+                        ? 'Tüm verilerin başarıyla geri yüklendi! 🎉'
+                        : 'Geçersiz yedek formatı, lütfen JSON metnini kontrol et.',
+                  ),
+                ),
+              );
+            },
+            child: const Text('Geri Yükle'),
+          ),
+        ],
+      ),
     );
   }
 
@@ -376,7 +592,11 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
   ) {
     return StyledCard(
       theme: theme,
-      gradient: const [Color(0xFF1E1B4B), Color(0xFF311042), Color(0xFF064E3B)],
+      gradient: const [
+        Color(0xFF1E1B4B),
+        Color(0xFF311042),
+        Color(0xFF064E3B)
+      ],
       borderColor: const Color(0xFFFFB300),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -403,8 +623,8 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
           const SizedBox(height: 6),
           Text(
             s.hasActivePro
-                ? 'Tüm reklamlar kaldırıldı, filigransız İK PDF raporu ve tüm temalar açık.'
-                : 'Reklamsız deneyim, filigransız resmi PDF puantaj, otomatik bulut yedek ve tüm özel temalar.',
+                ? 'Tüm reklamlar kaldırıldı, filigransız İK PDF/Excel raporu ve tüm temalar açık.'
+                : 'Reklamsız deneyim, filigransız resmi PDF puantaj, çoklu iş yeri, otomatik bulut yedek ve tüm özel temalar.',
             style: TextStyle(
               color: Colors.white.withValues(alpha: 0.85),
               fontSize: 12.5,
@@ -525,7 +745,7 @@ Future<void> _simulateRewardedAdUnlock(
 
 void showProPaywallModal(BuildContext context, AppController controller) {
   final theme = controller.currentTheme;
-  int selectedPlan = 1; // 0: Aylık, 1: Yıllık (Önerilen), 2: Ömür Boyu
+  int selectedPlan = 1;
 
   showModalBottomSheet(
     context: context,
@@ -583,10 +803,10 @@ void showProPaywallModal(BuildContext context, AppController controller) {
                   ),
                   const SizedBox(height: 6),
                   for (final feat in [
-                    'Filigransız İK\'ya hazır resmi PDF puantaj çıktısı',
-                    '12 Aylık 2027 Vergi Dilimi Radarı & tam bordro analizi',
-                    'Sıfır reklam + tüm özel Neon/Banka temaları',
-                    'Otomatik bulut yedekleme & sınırsız vardiya döngüsü',
+                    'Filigransız İK\'ya hazır resmi Türkçe PDF & Excel puantaj',
+                    'Akıllı Bordro Fark Dedektörü & hazır İK itiraz dilekçesi',
+                    'Sınırsız Çoklu İş Yeri / Ek Gelir takibi & tüm Neon temalar',
+                    'Sıfır reklam + tam veri yedekleme ve 2027 Vergi Radarı',
                   ])
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 3),

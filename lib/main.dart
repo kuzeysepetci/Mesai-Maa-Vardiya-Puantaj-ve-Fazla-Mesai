@@ -6,6 +6,7 @@ import 'screens/tax_analytics_screen.dart';
 import 'screens/tools_and_wrapped_screen.dart';
 import 'state/app_controller.dart';
 import 'widgets/animated_effects.dart';
+import 'widgets/onboarding_sheet.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -56,6 +57,7 @@ class _MainShellPageState extends State<MainShellPage> {
         key: const ValueKey('tab_dashboard'),
         controller: ctrl,
         onOpenCalendar: () => setState(() => _tabIndex = 1),
+        onOpenAuditor: () => setState(() => _tabIndex = 2),
         onOpenPaywall: () => showProPaywallModal(context, ctrl),
         onOpenWrapped: () => setState(() => _tabIndex = 3),
       ),
@@ -104,29 +106,41 @@ class _MainShellPageState extends State<MainShellPage> {
                 ),
               ),
               const SizedBox(width: 10),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Mesai & Maaş',
-                    style: TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w900,
-                      color: theme.textPrimary,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Mesai & Maaş',
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w900,
+                        color: theme.textPrimary,
+                      ),
                     ),
-                  ),
-                  Text(
-                    'Vardiya • Puantaj • 2027 Vergi Radarı',
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w600,
-                      color: theme.textSecondary,
+                    Text(
+                      '${ctrl.settings.activeWorkplace.name} • 2027 Bordro & Vardiya',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                        color: theme.textSecondary,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ],
           ),
+          actions: [
+            IconButton(
+              tooltip: 'Hızlı Maaş & Vardiya Kurulumu',
+              onPressed: () => showQuickOnboardingSheet(context, ctrl),
+              icon: Icon(Icons.rocket_launch_outlined,
+                  color: theme.primary, size: 20),
+            ),
+            const SizedBox(width: 4),
+          ],
         ),
         body: AnimatedSwitcher(
           duration: const Duration(milliseconds: 260),
@@ -149,9 +163,9 @@ class _MainShellPageState extends State<MainShellPage> {
               label: '2027 Takvim',
             ),
             NavigationDestination(
-              icon: Icon(Icons.bar_chart_outlined),
-              selectedIcon: Icon(Icons.bar_chart_rounded),
-              label: 'Vergi & Bordro',
+              icon: Icon(Icons.fact_check_outlined),
+              selectedIcon: Icon(Icons.fact_check_rounded),
+              label: 'Bordro & Vergi',
             ),
             NavigationDestination(
               icon: Icon(Icons.auto_awesome_outlined),

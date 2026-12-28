@@ -12,6 +12,48 @@ class PublicHolidayInfo {
   });
 }
 
+class BridgeHolidayOpportunity {
+  final String title;
+  final String dateRange;
+  final double annualLeaveNeededDays;
+  final int totalVacationDays;
+  final String tip;
+
+  const BridgeHolidayOpportunity({
+    required this.title,
+    required this.dateRange,
+    required this.annualLeaveNeededDays,
+    required this.totalVacationDays,
+    required this.tip,
+  });
+}
+
+class PayslipAuditResult {
+  final double expectedNet;
+  final double bankDepositedNet;
+  final double rawDifference; // pozitifse eksik yatmış
+  final double estimatedTaxBracketDrop;
+  final double unexplainedShortfall;
+  final double missingOvertimeHoursEquivalent;
+  final String verdictTitle;
+  final String verdictDetail;
+  final String hrObjectionDraft;
+  final bool hasUnderpayment;
+
+  const PayslipAuditResult({
+    required this.expectedNet,
+    required this.bankDepositedNet,
+    required this.rawDifference,
+    required this.estimatedTaxBracketDrop,
+    required this.unexplainedShortfall,
+    required this.missingOvertimeHoursEquivalent,
+    required this.verdictTitle,
+    required this.verdictDetail,
+    required this.hrObjectionDraft,
+    required this.hasUnderpayment,
+  });
+}
+
 class MonthlySummary {
   final DateTime periodStart;
   final DateTime periodEnd;
@@ -104,6 +146,45 @@ class PayrollEngine2027 {
     'Ekim',
     'Kasım',
     'Aralık',
+  ];
+
+  // 2027 Köprü İzin Fırsatları (Az izinle uzun tatil rehberi - viral içerik!)
+  static const List<BridgeHolidayOpportunity> bridgeOpportunities2027 = [
+    BridgeHolidayOpportunity(
+      title: 'Ramazan Bayramı 9 Günlük Süper Köprü',
+      dateRange: '6 Mart Cmt – 14 Mart Paz',
+      annualLeaveNeededDays: 1.5,
+      totalVacationDays: 9,
+      tip: '8 Mart Pazartesi öğleden sonra arife! Sadece 8 Mart yarım gün + 12 Mart Cuma izin alarak 9 gün tatil yapabilirsin.',
+    ),
+    BridgeHolidayOpportunity(
+      title: '23 Nisan Bahar Kaçamağı',
+      dateRange: '23 Nisan Cum – 25 Nisan Paz',
+      annualLeaveNeededDays: 0,
+      totalVacationDays: 3,
+      tip: '23 Nisan Cuma gününe denk geliyor; sıfır izin harcayarak 3 gün kesintisiz tatil!',
+    ),
+    BridgeHolidayOpportunity(
+      title: 'Kurban Bayramı + 19 Mayıs 9 Gün Fırsatı',
+      dateRange: '15 Mayıs Cmt – 23 Mayıs Paz',
+      annualLeaveNeededDays: 2.0,
+      totalVacationDays: 9,
+      tip: '20-21 Mayıs (Perşembe-Cuma) 2 gün izin bağlayarak tüm haftayı 9 güne tamamlayabilirsin.',
+    ),
+    BridgeHolidayOpportunity(
+      title: '15 Temmuz Yaz Köprüsü',
+      dateRange: '15 Temmuz Per – 18 Temmuz Paz',
+      annualLeaveNeededDays: 1.0,
+      totalVacationDays: 4,
+      tip: '16 Temmuz Cuma günü 1 gün yıllık izinle 4 günlük yaz molası.',
+    ),
+    BridgeHolidayOpportunity(
+      title: '29 Ekim Cumhuriyet Bayramı',
+      dateRange: '28 Ekim Per (Öğle) – 31 Ekim Paz',
+      annualLeaveNeededDays: 0.5,
+      totalVacationDays: 4,
+      tip: '28 Ekim Perşembe sabah yarım gün izinle 4 tam gün sonbahar tatili.',
+    ),
   ];
 
   // 2026 Sonu + 2027 Resmi Tatiller (13 Tam + 3 Yarım Gün Arife)
@@ -212,11 +293,8 @@ class PayrollEngine2027 {
           workedDays++;
         }
 
-        if (entry.shift == ShiftType.night) {
-          nightShiftCount++;
-          nightShiftBonusPay +=
-              dailyNet * (settings.nightShiftBonusPercent / 100.0);
-        } else if (entry.shift == ShiftType.watch24) {
+        if (entry.shift == ShiftType.night ||
+            entry.shift == ShiftType.watch24) {
           nightShiftCount++;
           nightShiftBonusPay +=
               dailyNet * (settings.nightShiftBonusPercent / 100.0);
@@ -232,7 +310,6 @@ class PayrollEngine2027 {
         }
 
         if (entry.holidayWorked && holiday != null) {
-          // 4857 m.47 UBGT: çalışılan resmi tatilde +1 günlük (arife yarım gün +0.5) ilave yevmiye
           final factor = holiday.isHalfDay ? 0.5 : 1.0;
           holidayExtraPay +=
               dailyNet * factor * (settings.holidayMultiplier - 1.0);
@@ -269,6 +346,22 @@ class PayrollEngine2027 {
       annualLeaveUsed: annualLeaveUsed,
       sickDays: sickDays,
     );
+  }
+
+  static ({int annualUsed, int sickUsed}) calculateYearLeaveStats(
+    int year,
+    Map<String, DayWorkEntry> entries,
+  ) {
+    final prefix = '$year-';
+    int annual = 0;
+    int sick = 0;
+    for (final e in entries.entries) {
+      if (e.key.startsWith(prefix)) {
+        if (e.value.shift == ShiftType.annualLeave) annual++;
+        if (e.value.shift == ShiftType.sickLeave) sick++;
+      }
+    }
+    return (annualUsed: annual, sickUsed: sick);
   }
 
   static double calculateYearTotalOvertime(
@@ -399,6 +492,142 @@ class PayrollEngine2027 {
     return result;
   }
 
+  // FAZ 2 SÜPER SİLAHI: Akıllı Bordro & Maaş Fark Dedektörü
+  static PayslipAuditResult auditBankDepositVsApp({
+    required int month,
+    required int year,
+    required MonthlySummary summary,
+    required UserSettings settings,
+    required double bankDepositedAmount,
+  }) {
+    final expected = summary.netTakeHome;
+    final rawDiff = expected - bankDepositedAmount;
+
+    final estGross = estimateGrossFromNetJanuary(settings.baseNetSalary);
+    final projections =
+        simulate12MonthTaxRadar(estimatedMonthlyGross: estGross);
+    final janNet = projections.first.netTakeHome;
+    final monthProj = projections[(month - 1).clamp(0, 11)];
+    final taxDrop = (janNet - monthProj.netTakeHome).clamp(0.0, double.infinity);
+
+    final unexplained = (rawDiff - taxDrop).clamp(0.0, double.infinity);
+    final otHourly =
+        (settings.hourlyNetRate * settings.weekdayMultiplier).clamp(1.0, 1e9);
+    final missingHoursEq = unexplained / otHourly;
+    final monthName = turkishMonths[(month - 1).clamp(0, 11)];
+
+    if (rawDiff <= 100) {
+      return PayslipAuditResult(
+        expectedNet: expected,
+        bankDepositedNet: bankDepositedAmount,
+        rawDifference: rawDiff,
+        estimatedTaxBracketDrop: taxDrop,
+        unexplainedShortfall: 0,
+        missingOvertimeHoursEquivalent: 0,
+        verdictTitle: 'Bordronuz Tam & Uyumlu Görünüyor ✅',
+        verdictDetail:
+            'Bankaya yatan tutar, kaydettiğiniz +${summary.overtimeHours.toStringAsFixed(1)} saat fazla mesai ve yan haklarınızla uyumlu.',
+        hrObjectionDraft: '',
+        hasUnderpayment: false,
+      );
+    }
+
+    if (unexplained <= 150 && taxDrop > 100) {
+      return PayslipAuditResult(
+        expectedNet: expected,
+        bankDepositedNet: bankDepositedAmount,
+        rawDifference: rawDiff,
+        estimatedTaxBracketDrop: taxDrop,
+        unexplainedShortfall: unexplained,
+        missingOvertimeHoursEquivalent: 0,
+        verdictTitle: 'Farkın Nedeni: 2027 Vergi Dilimi Geçişi ⚠️',
+        verdictDetail:
+            'Hesabınıza Ocak bazına göre ${rawDiff.toStringAsFixed(0)} ₺ az yatmış ancak bunun yaklaşık ${taxDrop.toStringAsFixed(0)} ₺ kadarı %${monthProj.bracketPercent} gelir vergisi dilimine girmenizden kaynaklanıyor.',
+        hrObjectionDraft: '',
+        hasUnderpayment: false,
+      );
+    }
+
+    final draft =
+        'Sayın İnsan Kaynakları / Muhasebe Yetkilisi,\n\n'
+        '$monthName $year dönemine ait maaş ödememde bireysel puantaj kayıtlarıma göre '
+        'toplam +${summary.overtimeHours.toStringAsFixed(1)} saat fazla mesai ve resmi tatil/vardiya çalışmalarım bulunmaktadır. '
+        'Vergi dilimi etkisi düşüldükten sonra dahi yaklaşık ${unexplained.toStringAsFixed(2)} TL '
+        '(≈ ${missingHoursEq.toStringAsFixed(1)} saat fazla mesai karşılığı) eksik tahakkuk görünmektedir. '
+        'İlgili dönem puantaj ve bordro kalemlerimin kontrol edilmesini rica ederim.\n\n'
+        'Saygılarımla,\n${settings.fullName}';
+
+    return PayslipAuditResult(
+      expectedNet: expected,
+      bankDepositedNet: bankDepositedAmount,
+      rawDifference: rawDiff,
+      estimatedTaxBracketDrop: taxDrop,
+      unexplainedShortfall: unexplained,
+      missingOvertimeHoursEquivalent: missingHoursEq,
+      verdictTitle:
+          'Eksik Ödeme Şüphesi: -${unexplained.toStringAsFixed(0)} ₺ (≈ ${missingHoursEq.toStringAsFixed(1)}s Mesai) 🚨',
+      verdictDetail:
+          'Vergi dilimi kesintisi (${taxDrop.toStringAsFixed(0)} ₺) düşüldükten sonra bile ${unexplained.toStringAsFixed(0)} ₺ açıklanamayan fark bulundu! Aşağıdaki hazır İK dilekçesini tek tuşla gönderebilirsiniz.',
+      hrObjectionDraft: draft,
+      hasUnderpayment: true,
+    );
+  }
+
+  // 2027 İşsizlik Maaşı Hesaplayıcı (ASO trafik aracı)
+  static ({
+    double monthlyBenefitNet,
+    int durationMonths,
+    double totalPayout,
+  }) calculateUnemploymentBenefit2027({
+    required double monthlyGross,
+    required int insuredDaysLast3Years,
+  }) {
+    // Günlük brüt kazancın %40'ı; aylık brüt asgari ücretin %80'ini geçemez!
+    final rawMonthly = monthlyGross * 0.40;
+    final cap = minWageGross2027 * 0.80;
+    final cappedGross = rawMonthly > cap ? cap : rawMonthly;
+    final net = cappedGross * (1.0 - 0.00759); // Sadece damga vergisi kesilir
+
+    int months = 6;
+    if (insuredDaysLast3Years >= 1080) {
+      months = 10;
+    } else if (insuredDaysLast3Years >= 900) {
+      months = 8;
+    } else if (insuredDaysLast3Years >= 600) {
+      months = 6;
+    } else {
+      months = 0;
+    }
+
+    return (
+      monthlyBenefitNet: months == 0 ? 0 : net,
+      durationMonths: months,
+      totalPayout: months * net,
+    );
+  }
+
+  // 2027 SGK Rapor Parası (İş Göremezlik Ödeneği - Ayakta 2/3, Yatarak 1/2, İlk 2 gün kesintili)
+  static ({
+    int payableDays,
+    double totalAllowance,
+    double salaryDeductionEstimate,
+  }) calculateSickLeavePay2027({
+    required double monthlyGross,
+    required int reportDays,
+    required bool isInpatient,
+  }) {
+    final payable = (reportDays - 2).clamp(0, 365);
+    final dailyGross = monthlyGross / 30.0;
+    final factor = isInpatient ? 0.5 : (2.0 / 3.0);
+    final allowance = payable * dailyGross * factor;
+    final estNetLoss = reportDays * ((monthlyGross * 0.80) / 30.0);
+    return (
+      payableDays: payable,
+      totalAllowance: allowance,
+      salaryDeductionEstimate: estNetLoss,
+    );
+  }
+
   static ({
     double severanceGross,
     double severanceStampTax,
@@ -409,7 +638,6 @@ class PayrollEngine2027 {
     required double monthlyGross,
     required double yearsWorked,
   }) {
-    // 2027 tahmini kıdem tazminatı tavanı korumalı hesap
     const double severanceCeiling2027 = 64500.0;
     final effectiveBase = monthlyGross > severanceCeiling2027
         ? severanceCeiling2027

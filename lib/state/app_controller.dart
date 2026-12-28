@@ -8,21 +8,20 @@ import '../services/payroll_engine_2027.dart';
 import '../theme/app_themes.dart';
 
 class AppController extends ChangeNotifier {
-  static const String _kSettingsKey = 'mesai_2027_settings_v1';
-  static const String _kEntriesKey = 'mesai_2027_entries_v1';
-  static const String _kMarketKey = 'mesai_2027_market_v1';
+  static const String _kSettingsKey = 'mesai_2027_settings_v2';
+  static const String _kEntriesKey = 'mesai_2027_entries_v2';
+  static const String _kMarketKey = 'mesai_2027_market_v2';
 
   UserSettings _settings = const UserSettings();
-  final Map<String, DayWorkEntry> _entries = {};
+  final Map<String, DayWorkEntry> _allEntries = {};
   LiveMarketSnapshot _market = LiveMarketSnapshot.fallback();
   Map<String, PublicHolidayInfo> _remoteHolidays = {};
   bool _isSyncingLive = false;
 
-  // Seçili ay/yıl (2027 Ocak ile veya bugünün ayıyla başlar)
   int _selectedYear = 2027;
   int _selectedMonth = 1;
 
-  // Canlı Mesai Kronometresi (Live Earning Ticker)
+  // Canlı Mesai Kronometresi
   Timer? _liveTimer;
   bool _isClockRunning = false;
   DateTime? _clockStartedAt;
@@ -33,7 +32,19 @@ class AppController extends ChangeNotifier {
   int _celebrationSignal = 0;
 
   UserSettings get settings => _settings;
-  Map<String, DayWorkEntry> get entries => Map.unmodifiable(_entries);
+
+  // Aktif iş yerine ait kayıtları tarih anahtarıyla döndürür
+  Map<String, DayWorkEntry> get entries {
+    final wpId = _settings.activeWorkplaceId;
+    final filtered = <String, DayWorkEntry>{};
+    _allEntries.forEach((_, entry) {
+      if (entry.workplaceId == wpId) {
+        filtered[entry.dateKey] = entry;
+      }
+    });
+    return Map.unmodifiable(filtered);
+  }
+
   LiveMarketSnapshot get market => _market;
   Map<String, PublicHolidayInfo> get remoteHolidays => _remoteHolidays;
   bool get isSyncingLive => _isSyncingLive;
@@ -62,34 +73,72 @@ class AppController extends ChangeNotifier {
         year: _selectedYear,
         month: _selectedMonth,
         settings: _settings,
-        entries: _entries,
+        entries: entries,
         remoteHolidays: _remoteHolidays,
       );
 
+  // Tüm iş yerlerinin birleşik aylık kazancı (Ana iş + Ek iş toplamı!)
+  double get combinedAllWorkplacesNetTakeHome {
+    double sum = 0;
+    for (final wp in _settings.workplaces) {
+      final wpEntries = <String, DayWorkEntry>{};
+      _allEntries.forEach((_, entry) {
+        if (entry.workplaceId == wp.id) {
+          wpEntries[entry.dateKey] = entry;
+        }
+      });
+      final wpSettings = _settings.copyWith(
+        workMode: wp.workMode,
+        baseNetSalary: wp.baseNetSalary,
+        dailyWage: wp.dailyWage,
+        monthlyAllowances: wp.monthlyAllowances,
+        monthlyDeductions:
+            wp.id == _settings.activeWorkplaceId ? _settings.monthlyDeductions : 0,
+      );
+      final s = PayrollEngine2027.calculatePeriodSummary(
+        year: _selectedYear,
+        month: _selectedMonth,
+        settings: wpSettings,
+        entries: wpEntries,
+        remoteHolidays: _remoteHolidays,
+      );
+      sum += s.netTakeHome;
+    }
+    return sum;
+  }
+
   double get currentYearTotalOvertime =>
-      PayrollEngine2027.calculateYearTotalOvertime(_selectedYear, _entries);
+      PayrollEngine2027.calculateYearTotalOvertime(_selectedYear, entries);
+
+  ({int annualUsed, int sickUsed}) get currentYearLeaveStats =>
+      PayrollEngine2027.calculateYearLeaveStats(_selectedYear, entries);
+
+  String _storageKey(String wpId, String dateKey) => '$wpId|$dateKey';
 
   Future<void> initialize() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final rawSettings = prefs.getString(_kSettingsKey);
+      final rawSettings =
+          prefs.getString(_kSettingsKey) ?? prefs.getString('mesai_2027_settings_v1');
       if (rawSettings != null) {
         _settings = UserSettings.decode(rawSettings);
       }
 
-      final rawEntries = prefs.getString(_kEntriesKey);
+      final rawEntries =
+          prefs.getString(_kEntriesKey) ?? prefs.getString('mesai_2027_entries_v1');
       if (rawEntries != null) {
         final decoded = jsonDecode(rawEntries) as Map<String, dynamic>;
-        _entries.clear();
+        _allEntries.clear();
         decoded.forEach((key, value) {
-          _entries[key] =
-              DayWorkEntry.fromJson(value as Map<String, dynamic>);
+          final entry = DayWorkEntry.fromJson(value as Map<String, dynamic>);
+          _allEntries[_storageKey(entry.workplaceId, entry.dateKey)] = entry;
         });
       } else {
         _seedDemoDataFor2027();
       }
 
-      final rawMarket = prefs.getString(_kMarketKey);
+      final rawMarket =
+          prefs.getString(_kMarketKey) ?? prefs.getString('mesai_2027_market_v1');
       if (rawMarket != null) {
         _market = LiveMarketSnapshot.fromJson(
           jsonDecode(rawMarket) as Map<String, dynamic>,
@@ -103,52 +152,60 @@ class AppController extends ChangeNotifier {
   }
 
   void _seedDemoDataFor2027() {
-    // İlk açılışta uygulamanın grafik ve kartlarının dolu & canlı görünmesi için örnek Ocak 2027 verisi
-    _entries['2027-01-01'] = const DayWorkEntry(
-      dateKey: '2027-01-01',
-      shift: ShiftType.morning,
-      overtimeHours: 3.0,
-      multiplier: 2.0,
-      holidayWorked: true,
-      note: 'Yılbaşı resmi tatil mesaisi',
-    );
-    _entries['2027-01-04'] = const DayWorkEntry(
-      dateKey: '2027-01-04',
-      shift: ShiftType.morning,
-      overtimeHours: 2.5,
-      multiplier: 1.5,
-      note: 'Üretim ek vardiya',
-    );
-    _entries['2027-01-05'] = const DayWorkEntry(
-      dateKey: '2027-01-05',
-      shift: ShiftType.morning,
-      overtimeHours: 2.0,
-      multiplier: 1.5,
-    );
-    _entries['2027-01-06'] = const DayWorkEntry(
-      dateKey: '2027-01-06',
-      shift: ShiftType.night,
-      overtimeHours: 1.5,
-      multiplier: 1.5,
-    );
-    _entries['2027-01-07'] = const DayWorkEntry(
-      dateKey: '2027-01-07',
-      shift: ShiftType.night,
-      overtimeHours: 0.0,
-      multiplier: 1.5,
-    );
-    _entries['2027-01-08'] = const DayWorkEntry(
-      dateKey: '2027-01-08',
-      shift: ShiftType.off,
-    );
-    _entries['2027-01-09'] = const DayWorkEntry(
-      dateKey: '2027-01-09',
-      shift: ShiftType.off,
-      overtimeHours: 4.0,
-      multiplier: 2.0,
-      bonusAmount: 750.0,
-      note: 'Cumartesi ek çağrı + prim',
-    );
+    final samples = [
+      const DayWorkEntry(
+        dateKey: '2027-01-01',
+        shift: ShiftType.morning,
+        overtimeHours: 3.0,
+        multiplier: 2.0,
+        holidayWorked: true,
+        note: 'Yılbaşı resmi tatil mesaisi',
+      ),
+      const DayWorkEntry(
+        dateKey: '2027-01-04',
+        shift: ShiftType.morning,
+        overtimeHours: 2.5,
+        multiplier: 1.5,
+        note: 'Üretim ek vardiya',
+      ),
+      const DayWorkEntry(
+        dateKey: '2027-01-05',
+        shift: ShiftType.morning,
+        overtimeHours: 2.0,
+        multiplier: 1.5,
+      ),
+      const DayWorkEntry(
+        dateKey: '2027-01-06',
+        shift: ShiftType.night,
+        overtimeHours: 1.5,
+        multiplier: 1.5,
+        note: 'Gece vardiyası devir',
+      ),
+      const DayWorkEntry(
+        dateKey: '2027-01-07',
+        shift: ShiftType.night,
+      ),
+      const DayWorkEntry(
+        dateKey: '2027-01-08',
+        shift: ShiftType.off,
+      ),
+      const DayWorkEntry(
+        dateKey: '2027-01-09',
+        shift: ShiftType.off,
+        overtimeHours: 4.0,
+        multiplier: 2.0,
+        bonusAmount: 750.0,
+        note: 'Cumartesi ek çağrı + prim',
+      ),
+      const DayWorkEntry(
+        dateKey: '2027-01-14',
+        shift: ShiftType.annualLeave,
+        note: 'Yıllık izin kullanımı',
+      ),
+    ];
+    for (final s in samples) {
+      _allEntries[_storageKey(s.workplaceId, s.dateKey)] = s;
+    }
   }
 
   Future<void> refreshLiveInternetData() async {
@@ -180,7 +237,7 @@ class AppController extends ChangeNotifier {
   Future<void> _persistEntries() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final map = _entries.map((k, v) => MapEntry(k, v.toJson()));
+      final map = _allEntries.map((k, v) => MapEntry(k, v.toJson()));
       await prefs.setString(_kEntriesKey, jsonEncode(map));
     } catch (_) {}
   }
@@ -200,9 +257,85 @@ class AppController extends ChangeNotifier {
   }
 
   void updateSettings(UserSettings next) {
-    _settings = next;
+    // Aktif iş yeri profilini de senkronize tut
+    final updatedWorkplaces = next.workplaces.map((wp) {
+      if (wp.id == next.activeWorkplaceId) {
+        return WorkplaceProfile(
+          id: wp.id,
+          name: wp.name,
+          workMode: next.workMode,
+          baseNetSalary: next.baseNetSalary,
+          dailyWage: next.dailyWage,
+          monthlyAllowances: next.monthlyAllowances,
+        );
+      }
+      return wp;
+    }).toList();
+
+    _settings = next.copyWith(workplaces: updatedWorkplaces);
     notifyListeners();
     unawaited(_persistSettings());
+  }
+
+  void switchWorkplace(String workplaceId) {
+    final target = _settings.workplaces.firstWhere(
+      (w) => w.id == workplaceId,
+      orElse: () => _settings.workplaces.first,
+    );
+    _settings = _settings.copyWith(
+      activeWorkplaceId: target.id,
+      workMode: target.workMode,
+      baseNetSalary: target.baseNetSalary,
+      dailyWage: target.dailyWage,
+      monthlyAllowances: target.monthlyAllowances,
+    );
+    notifyListeners();
+    unawaited(_persistSettings());
+  }
+
+  void addWorkplaceProfile(WorkplaceProfile profile) {
+    final list = [..._settings.workplaces, profile];
+    _settings = _settings.copyWith(
+      workplaces: list,
+      activeWorkplaceId: profile.id,
+      workMode: profile.workMode,
+      baseNetSalary: profile.baseNetSalary,
+      dailyWage: profile.dailyWage,
+      monthlyAllowances: profile.monthlyAllowances,
+    );
+    _celebrationSignal++;
+    notifyListeners();
+    unawaited(_persistSettings());
+  }
+
+  void completeQuickOnboarding({
+    required String fullName,
+    required WorkMode workMode,
+    required double baseNetSalary,
+    required double dailyWage,
+    required int payCutoffDay,
+    List<ShiftType>? initialRotationPattern,
+  }) {
+    updateSettings(
+      _settings.copyWith(
+        fullName: fullName.trim().isEmpty ? _settings.fullName : fullName.trim(),
+        workMode: workMode,
+        baseNetSalary: baseNetSalary,
+        dailyWage: dailyWage,
+        payCutoffDay: payCutoffDay,
+        hasCompletedOnboarding: true,
+      ),
+    );
+    if (initialRotationPattern != null && initialRotationPattern.isNotEmpty) {
+      applyShiftRotationPattern(
+        startDate: DateTime(_selectedYear, _selectedMonth, 1),
+        pattern: initialRotationPattern,
+        daysToFill: 90,
+      );
+    } else {
+      _celebrationSignal++;
+      notifyListeners();
+    }
   }
 
   void setTheme(String themeId) {
@@ -234,9 +367,11 @@ class AppController extends ChangeNotifier {
 
   DayWorkEntry entryForDate(DateTime date) {
     final key = PayrollEngine2027.formatDateKey(date);
-    return _entries[key] ??
+    final wpId = _settings.activeWorkplaceId;
+    return _allEntries[_storageKey(wpId, key)] ??
         DayWorkEntry(
           dateKey: key,
+          workplaceId: wpId,
           multiplier: date.weekday >= DateTime.saturday
               ? _settings.weekendMultiplier
               : _settings.weekdayMultiplier,
@@ -244,10 +379,17 @@ class AppController extends ChangeNotifier {
   }
 
   void upsertEntry(DayWorkEntry entry, {bool celebrate = false}) {
-    _entries[entry.dateKey] = entry;
+    final wpEntry = entry.copyWith(workplaceId: _settings.activeWorkplaceId);
+    _allEntries[_storageKey(wpEntry.workplaceId, wpEntry.dateKey)] = wpEntry;
     if (celebrate) {
       _celebrationSignal++;
     }
+    notifyListeners();
+    unawaited(_persistEntries());
+  }
+
+  void deleteEntryByDateKey(String dateKey) {
+    _allEntries.remove(_storageKey(_settings.activeWorkplaceId, dateKey));
     notifyListeners();
     unawaited(_persistEntries());
   }
@@ -280,12 +422,14 @@ class AppController extends ChangeNotifier {
     required int daysToFill,
   }) {
     if (pattern.isEmpty) return;
+    final wpId = _settings.activeWorkplaceId;
     for (int i = 0; i < daysToFill; i++) {
       final d = startDate.add(Duration(days: i));
       final shift = pattern[i % pattern.length];
       final existing = entryForDate(d);
-      _entries[PayrollEngine2027.formatDateKey(d)] =
-          existing.copyWith(shift: shift);
+      final dateKey = PayrollEngine2027.formatDateKey(d);
+      _allEntries[_storageKey(wpId, dateKey)] =
+          existing.copyWith(workplaceId: wpId, shift: shift);
     }
     _celebrationSignal++;
     notifyListeners();
@@ -293,8 +437,9 @@ class AppController extends ChangeNotifier {
   }
 
   void clearMonthEntries(int year, int month) {
-    final prefix = '$year-${month.toString().padLeft(2, '0')}-';
-    _entries.removeWhere((k, _) => k.startsWith(prefix));
+    final wpId = _settings.activeWorkplaceId;
+    final prefix = '$wpId|$year-${month.toString().padLeft(2, '0')}-';
+    _allEntries.removeWhere((k, _) => k.startsWith(prefix));
     notifyListeners();
     unawaited(_persistEntries());
   }
@@ -332,7 +477,6 @@ class AppController extends ChangeNotifier {
 
   double finishAndSaveLiveClockToSelectedDate(DateTime targetDate) {
     final secs = liveElapsedSeconds;
-    // Demo kolaylığı: çok kısa testlerde bile en az 0.5 saat olarak kaydedebilme seçeneği veya gerçek saat
     final hours = secs < 180 ? 1.0 : ((secs / 3600.0) * 4).round() / 4.0;
     final existing = entryForDate(targetDate);
     upsertEntry(
@@ -349,13 +493,76 @@ class AppController extends ChangeNotifier {
     return hours;
   }
 
+  // Excel Uyumlu UTF-8 CSV Puantaj Çıktısı (Muhasebe ve İK için birebir!)
+  String exportPeriodCsvForExcel() {
+    final summary = currentSummary;
+    final hourly = _settings.hourlyNetRate;
+    final buffer = StringBuffer();
+    // UTF-8 BOM + Noktalı virgül ayırıcı (Türkiye Excel standardı!)
+    buffer.write('\uFEFF');
+    buffer.writeln(
+        'Tarih;İş Yeri;Vardiya;Fazla Mesai (Saat);Katsayı;Mesai Tutarı (TL);Ek Prim (TL);Resmi Tatil;Not');
+
+    DateTime cursor = summary.periodStart;
+    while (!cursor.isAfter(summary.periodEnd)) {
+      final key = PayrollEngine2027.formatDateKey(cursor);
+      final e = entries[key];
+      final holiday = PayrollEngine2027.getHoliday(cursor, _remoteHolidays);
+      if (e != null && e.hasAnyActivity) {
+        final otPay = e.overtimeHours * hourly * e.multiplier;
+        final cleanNote = e.note.replaceAll(';', ',');
+        buffer.writeln(
+          '$key;${_settings.activeWorkplace.name};${e.shift.label};'
+          '${e.overtimeHours.toStringAsFixed(2)};${e.multiplier.toStringAsFixed(2)};'
+          '${otPay.toStringAsFixed(2)};${e.bonusAmount.toStringAsFixed(2)};'
+          '${holiday != null && e.holidayWorked ? holiday.name : "-"};$cleanNote',
+        );
+      }
+      cursor = cursor.add(const Duration(days: 1));
+    }
+
+    buffer.writeln('');
+    buffer.writeln(
+        'ÖZET;${_settings.fullName};Çalışılan: ${summary.workedDays} Gün;'
+        'Toplam Mesai: ${summary.overtimeHours.toStringAsFixed(1)}s;;'
+        'Ek Kazanç: ${summary.totalExtraEarnings.toStringAsFixed(2)} TL;'
+        'Net Ele Geçen: ${summary.netTakeHome.toStringAsFixed(2)} TL;;');
+    return buffer.toString();
+  }
+
   String exportBackupJson() {
     return const JsonEncoder.withIndent('  ').convert({
       'app': 'Mesai & Maaş 2027',
+      'version': 2,
       'exportedAt': DateTime.now().toIso8601String(),
       'settings': _settings.toJson(),
-      'entries': _entries.map((k, v) => MapEntry(k, v.toJson())),
+      'entries': _allEntries.map((k, v) => MapEntry(k, v.toJson())),
     });
+  }
+
+  bool importBackupJson(String rawJson) {
+    try {
+      final decoded = jsonDecode(rawJson) as Map<String, dynamic>;
+      if (decoded['settings'] != null) {
+        _settings =
+            UserSettings.fromJson(decoded['settings'] as Map<String, dynamic>);
+      }
+      if (decoded['entries'] != null) {
+        final map = decoded['entries'] as Map<String, dynamic>;
+        _allEntries.clear();
+        map.forEach((_, value) {
+          final e = DayWorkEntry.fromJson(value as Map<String, dynamic>);
+          _allEntries[_storageKey(e.workplaceId, e.dateKey)] = e;
+        });
+      }
+      _celebrationSignal++;
+      notifyListeners();
+      unawaited(_persistSettings());
+      unawaited(_persistEntries());
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   @override
