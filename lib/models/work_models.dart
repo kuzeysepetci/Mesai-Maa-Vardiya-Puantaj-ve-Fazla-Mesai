@@ -100,19 +100,19 @@ extension ShiftTypeExt on ShiftType {
       case ShiftType.none:
         return const Color(0xFF64748B);
       case ShiftType.morning:
-        return const Color(0xFF38BDF8);
+        return const Color(0xFF0284C7);
       case ShiftType.evening:
-        return const Color(0xFFFB923C);
+        return const Color(0xFFEA580C);
       case ShiftType.night:
-        return const Color(0xFF8B5CF6);
+        return const Color(0xFF7C3AED);
       case ShiftType.watch24:
-        return const Color(0xFFEC4899);
+        return const Color(0xFFDB2777);
       case ShiftType.off:
-        return const Color(0xFF10B981);
+        return const Color(0xFF059669);
       case ShiftType.annualLeave:
-        return const Color(0xFF14B8A6);
+        return const Color(0xFF0D9488);
       case ShiftType.sickLeave:
-        return const Color(0xFFEF4444);
+        return const Color(0xFFDC2626);
     }
   }
 
@@ -186,6 +186,156 @@ extension WorkModeExt on WorkMode {
   }
 }
 
+enum OccupationType {
+  factory,
+  healthcare,
+  security,
+  publicWorker4D,
+  retail,
+  whiteCollar,
+  dailyContractor,
+}
+
+extension OccupationTypeExt on OccupationType {
+  String get label {
+    switch (this) {
+      case OccupationType.factory:
+        return 'Fabrika & Sanayi';
+      case OccupationType.healthcare:
+        return 'Sağlık & Hemşire';
+      case OccupationType.security:
+        return 'Özel Güvenlik (5188)';
+      case OccupationType.publicWorker4D:
+        return 'Kamu İşçisi (4/D)';
+      case OccupationType.retail:
+        return 'Perakende & Market';
+      case OccupationType.whiteCollar:
+        return 'Beyaz Yaka & Ofis';
+      case OccupationType.dailyContractor:
+        return 'Şantiye & Kurye';
+    }
+  }
+
+  String get shortRuleNote {
+    switch (this) {
+      case OccupationType.factory:
+        return '225s baz • 1.5x/2.0x mesai • +%10 gece • 30dk mola';
+      case OccupationType.healthcare:
+        return '24/48 nöbet • Ayın 15\'i kesim • +%15 gece • 45dk mola';
+      case OccupationType.security:
+        return '5188 nöbet/vardiya • UBGT çift yevmiye • 30dk mola';
+      case OccupationType.publicWorker4D:
+        return 'Ayın 15\'i kesim • TİS 1.6x mesai • +%20 gece • Tediye';
+      case OccupationType.retail:
+        return 'Esnek vardiya • Resmi tatil 2.0x • 30dk mola';
+      case OccupationType.whiteCollar:
+        return '195s (40s/hafta) baz • 1.5x mesai • 60dk öğle molası';
+      case OccupationType.dailyContractor:
+        return 'Günlük yevmiye × fiili gün + saatlik mesai hesabı';
+    }
+  }
+
+  IconData get icon {
+    switch (this) {
+      case OccupationType.factory:
+        return Icons.precision_manufacturing_rounded;
+      case OccupationType.healthcare:
+        return Icons.local_hospital_rounded;
+      case OccupationType.security:
+        return Icons.shield_outlined;
+      case OccupationType.publicWorker4D:
+        return Icons.account_balance_rounded;
+      case OccupationType.retail:
+        return Icons.storefront_rounded;
+      case OccupationType.whiteCollar:
+        return Icons.business_center_outlined;
+      case OccupationType.dailyContractor:
+        return Icons.engineering_rounded;
+    }
+  }
+
+  WorkMode get defaultWorkMode {
+    switch (this) {
+      case OccupationType.whiteCollar:
+        return WorkMode.monthlySalary;
+      case OccupationType.dailyContractor:
+        return WorkMode.dailyWage;
+      default:
+        return WorkMode.shiftWorker;
+    }
+  }
+
+  int get defaultCutoffDay {
+    if (this == OccupationType.publicWorker4D ||
+        this == OccupationType.healthcare) {
+      return 15;
+    }
+    return 1;
+  }
+
+  int get defaultMonthlyHours =>
+      this == OccupationType.whiteCollar ? 195 : 225;
+
+  double get defaultWeekdayMult =>
+      this == OccupationType.publicWorker4D ? 1.6 : 1.5;
+
+  double get defaultNightBonusPercent {
+    switch (this) {
+      case OccupationType.publicWorker4D:
+        return 20.0;
+      case OccupationType.healthcare:
+        return 15.0;
+      case OccupationType.whiteCollar:
+      case OccupationType.dailyContractor:
+        return 0.0;
+      default:
+        return 10.0;
+    }
+  }
+
+  int get suggestedBreakMinutes {
+    switch (this) {
+      case OccupationType.whiteCollar:
+        return 60;
+      case OccupationType.healthcare:
+        return 45;
+      default:
+        return 30;
+    }
+  }
+}
+
+class CustomPayrollItem {
+  final String id;
+  final String title;
+  final double amount;
+  final bool isDeduction;
+
+  const CustomPayrollItem({
+    required this.id,
+    required this.title,
+    required this.amount,
+    this.isDeduction = false,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'title': title,
+        'amount': amount,
+        'isDeduction': isDeduction,
+      };
+
+  factory CustomPayrollItem.fromJson(Map<String, dynamic> json) {
+    return CustomPayrollItem(
+      id: (json['id'] as String?) ??
+          'item_${DateTime.now().microsecondsSinceEpoch}',
+      title: (json['title'] as String?) ?? 'Özel Kalem',
+      amount: (json['amount'] as num?)?.toDouble() ?? 0.0,
+      isDeduction: (json['isDeduction'] as bool?) ?? false,
+    );
+  }
+}
+
 class WorkplaceProfile {
   final String id;
   final String name;
@@ -233,7 +383,7 @@ class DayWorkEntry {
   final String workplaceId;
   final ShiftType shift;
   final double overtimeHours;
-  final double multiplier; // 1.25, 1.5, 2.0, 2.5
+  final double multiplier; // 1.25, 1.5, 1.6, 2.0, 2.5
   final double bonusAmount; // Prim / Bahşiş / Ek kazanç
   final String note;
   final bool holidayWorked;
@@ -306,8 +456,18 @@ class DayWorkEntry {
 }
 
 class UserSettings {
+  static const List<String> defaultDashboardWidgets = [
+    'payday_bar',
+    'chronometer',
+    'week_strip',
+    'gauges',
+    'advisor',
+    'operations',
+  ];
+
   final String fullName;
   final String jobTitle;
+  final OccupationType occupation;
   final String activeWorkplaceId;
   final List<WorkplaceProfile> workplaces;
   final WorkMode workMode;
@@ -319,8 +479,14 @@ class UserSettings {
   final double weekendMultiplier;
   final double holidayMultiplier;
   final double nightShiftBonusPercent;
-  final double monthlyAllowances; // Yol + Yemek
-  final double monthlyDeductions; // Avans + BES + Sendika
+  final double monthlyAllowances; // Sabit Yol + Yemek
+  final double monthlyDeductions; // Sabit Avans / Kesinti
+  final List<CustomPayrollItem> customItems; // Kullanıcının eklediği özel kalemler
+  final int autoDeductBreakMinutes; // 0, 30, 45, 60 dk otomatik mola düşümü
+  final bool autoBesDeduction; // 2027 OKS %3 BES otomatik kesintisi
+  final int unpaidLeaveDays; // Ücretsiz izin gün sayısı
+  final Map<String, double> monthlySalaryHistory; // YYYY-MM -> Kilitli maaş geçmişi
+  final List<String> enabledDashboardWidgets; // Özet ekranı widget tercihleri
   final int annualLeaveEntitlement;
   final String goalTitle;
   final double goalTargetAmount;
@@ -332,12 +498,14 @@ class UserSettings {
   final bool hideBalances;
   final String languageCode;
   final String themeId;
+  final int uiThemeMigrationVersion;
   final bool isPro;
   final String? rewardedProUntilIso;
 
   const UserSettings({
     this.fullName = 'Çalışan Profili',
     this.jobTitle = 'Vardiya & Üretim Uzmanı',
+    this.occupation = OccupationType.factory,
     this.activeWorkplaceId = 'main',
     this.workplaces = const [
       WorkplaceProfile(
@@ -360,6 +528,12 @@ class UserSettings {
     this.nightShiftBonusPercent = 10.0,
     this.monthlyAllowances = 4200.0,
     this.monthlyDeductions = 0.0,
+    this.customItems = const [],
+    this.autoDeductBreakMinutes = 0,
+    this.autoBesDeduction = false,
+    this.unpaidLeaveDays = 0,
+    this.monthlySalaryHistory = const {},
+    this.enabledDashboardWidgets = defaultDashboardWidgets,
     this.annualLeaveEntitlement = 14,
     this.goalTitle = 'Yaz Tatili & Yeni Telefon',
     this.goalTargetAmount = 35000.0,
@@ -370,7 +544,8 @@ class UserSettings {
     this.hasCompletedOnboarding = false,
     this.hideBalances = false,
     this.languageCode = 'tr',
-    this.themeId = 'private_banking_dark',
+    this.themeId = 'corporate_bank_light',
+    this.uiThemeMigrationVersion = 6,
     this.isPro = false,
     this.rewardedProUntilIso,
   });
@@ -397,17 +572,27 @@ class UserSettings {
     return until.isAfter(DateTime.now());
   }
 
-  double get hourlyNetRate {
+  double effectiveBaseSalaryForMonth(int year, int month) {
+    final key = '$year-${month.toString().padLeft(2, '0')}';
+    return monthlySalaryHistory[key] ?? baseNetSalary;
+  }
+
+  double hourlyNetRateForSalary(double salary) {
     if (workMode == WorkMode.dailyWage) {
       return dailyWage / 7.5;
     }
-    return baseNetSalary /
-        (monthlyStandardHours <= 0 ? 225 : monthlyStandardHours);
+    return salary / (monthlyStandardHours <= 0 ? 225 : monthlyStandardHours);
   }
+
+  double get hourlyNetRate => hourlyNetRateForSalary(baseNetSalary);
+
+  bool isWidgetEnabled(String widgetId) =>
+      enabledDashboardWidgets.contains(widgetId);
 
   UserSettings copyWith({
     String? fullName,
     String? jobTitle,
+    OccupationType? occupation,
     String? activeWorkplaceId,
     List<WorkplaceProfile>? workplaces,
     WorkMode? workMode,
@@ -421,6 +606,12 @@ class UserSettings {
     double? nightShiftBonusPercent,
     double? monthlyAllowances,
     double? monthlyDeductions,
+    List<CustomPayrollItem>? customItems,
+    int? autoDeductBreakMinutes,
+    bool? autoBesDeduction,
+    int? unpaidLeaveDays,
+    Map<String, double>? monthlySalaryHistory,
+    List<String>? enabledDashboardWidgets,
     int? annualLeaveEntitlement,
     String? goalTitle,
     double? goalTargetAmount,
@@ -432,12 +623,14 @@ class UserSettings {
     bool? hideBalances,
     String? languageCode,
     String? themeId,
+    int? uiThemeMigrationVersion,
     bool? isPro,
     String? rewardedProUntilIso,
   }) {
     return UserSettings(
       fullName: fullName ?? this.fullName,
       jobTitle: jobTitle ?? this.jobTitle,
+      occupation: occupation ?? this.occupation,
       activeWorkplaceId: activeWorkplaceId ?? this.activeWorkplaceId,
       workplaces: workplaces ?? this.workplaces,
       workMode: workMode ?? this.workMode,
@@ -452,6 +645,14 @@ class UserSettings {
           nightShiftBonusPercent ?? this.nightShiftBonusPercent,
       monthlyAllowances: monthlyAllowances ?? this.monthlyAllowances,
       monthlyDeductions: monthlyDeductions ?? this.monthlyDeductions,
+      customItems: customItems ?? this.customItems,
+      autoDeductBreakMinutes:
+          autoDeductBreakMinutes ?? this.autoDeductBreakMinutes,
+      autoBesDeduction: autoBesDeduction ?? this.autoBesDeduction,
+      unpaidLeaveDays: unpaidLeaveDays ?? this.unpaidLeaveDays,
+      monthlySalaryHistory: monthlySalaryHistory ?? this.monthlySalaryHistory,
+      enabledDashboardWidgets:
+          enabledDashboardWidgets ?? this.enabledDashboardWidgets,
       annualLeaveEntitlement:
           annualLeaveEntitlement ?? this.annualLeaveEntitlement,
       goalTitle: goalTitle ?? this.goalTitle,
@@ -469,6 +670,8 @@ class UserSettings {
       hideBalances: hideBalances ?? this.hideBalances,
       languageCode: languageCode ?? this.languageCode,
       themeId: themeId ?? this.themeId,
+      uiThemeMigrationVersion:
+          uiThemeMigrationVersion ?? this.uiThemeMigrationVersion,
       isPro: isPro ?? this.isPro,
       rewardedProUntilIso: rewardedProUntilIso ?? this.rewardedProUntilIso,
     );
@@ -477,6 +680,7 @@ class UserSettings {
   Map<String, dynamic> toJson() => {
         'fullName': fullName,
         'jobTitle': jobTitle,
+        'occupation': occupation.name,
         'activeWorkplaceId': activeWorkplaceId,
         'workplaces': workplaces.map((w) => w.toJson()).toList(),
         'workMode': workMode.name,
@@ -490,6 +694,12 @@ class UserSettings {
         'nightShiftBonusPercent': nightShiftBonusPercent,
         'monthlyAllowances': monthlyAllowances,
         'monthlyDeductions': monthlyDeductions,
+        'customItems': customItems.map((c) => c.toJson()).toList(),
+        'autoDeductBreakMinutes': autoDeductBreakMinutes,
+        'autoBesDeduction': autoBesDeduction,
+        'unpaidLeaveDays': unpaidLeaveDays,
+        'monthlySalaryHistory': monthlySalaryHistory,
+        'enabledDashboardWidgets': enabledDashboardWidgets,
         'annualLeaveEntitlement': annualLeaveEntitlement,
         'goalTitle': goalTitle,
         'goalTargetAmount': goalTargetAmount,
@@ -501,6 +711,7 @@ class UserSettings {
         'hideBalances': hideBalances,
         'languageCode': languageCode,
         'themeId': themeId,
+        'uiThemeMigrationVersion': uiThemeMigrationVersion,
         'isPro': isPro,
         'rewardedProUntilIso': rewardedProUntilIso,
       };
@@ -522,9 +733,36 @@ class UserSettings {
             ),
           ];
 
+    final rawCustom = json['customItems'] as List<dynamic>?;
+    final parsedCustom = rawCustom != null
+        ? rawCustom
+            .map((e) => CustomPayrollItem.fromJson(e as Map<String, dynamic>))
+            .toList()
+        : const <CustomPayrollItem>[];
+
+    final rawHist = json['monthlySalaryHistory'] as Map<String, dynamic>?;
+    final parsedHist = <String, double>{};
+    rawHist?.forEach((k, v) {
+      if (v is num) parsedHist[k] = v.toDouble();
+    });
+
+    final rawWidgets = json['enabledDashboardWidgets'] as List<dynamic>?;
+    final parsedWidgets = rawWidgets != null && rawWidgets.isNotEmpty
+        ? rawWidgets.map((e) => e.toString()).toList()
+        : defaultDashboardWidgets;
+
+    final storedMigration = (json['uiThemeMigrationVersion'] as int?) ?? 0;
+    final resolvedTheme = storedMigration < 6
+        ? 'corporate_bank_light'
+        : ((json['themeId'] as String?) ?? 'corporate_bank_light');
+
     return UserSettings(
       fullName: (json['fullName'] as String?) ?? 'Çalışan Profili',
       jobTitle: (json['jobTitle'] as String?) ?? 'Vardiya & Üretim Uzmanı',
+      occupation: OccupationType.values.firstWhere(
+        (o) => o.name == json['occupation'],
+        orElse: () => OccupationType.factory,
+      ),
       activeWorkplaceId: (json['activeWorkplaceId'] as String?) ?? 'main',
       workplaces: parsedWorkplaces,
       workMode: WorkMode.values.firstWhere(
@@ -547,6 +785,13 @@ class UserSettings {
           (json['monthlyAllowances'] as num?)?.toDouble() ?? 4200.0,
       monthlyDeductions:
           (json['monthlyDeductions'] as num?)?.toDouble() ?? 0.0,
+      customItems: parsedCustom,
+      autoDeductBreakMinutes:
+          (json['autoDeductBreakMinutes'] as int?) ?? 0,
+      autoBesDeduction: (json['autoBesDeduction'] as bool?) ?? false,
+      unpaidLeaveDays: (json['unpaidLeaveDays'] as int?) ?? 0,
+      monthlySalaryHistory: parsedHist,
+      enabledDashboardWidgets: parsedWidgets,
       annualLeaveEntitlement: (json['annualLeaveEntitlement'] as int?) ?? 14,
       goalTitle: (json['goalTitle'] as String?) ?? 'Yaz Tatili & Yeni Telefon',
       goalTargetAmount:
@@ -563,7 +808,8 @@ class UserSettings {
           (json['hasCompletedOnboarding'] as bool?) ?? false,
       hideBalances: (json['hideBalances'] as bool?) ?? false,
       languageCode: (json['languageCode'] as String?) ?? 'tr',
-      themeId: (json['themeId'] as String?) ?? 'private_banking_dark',
+      themeId: resolvedTheme,
+      uiThemeMigrationVersion: 6,
       isPro: (json['isPro'] as bool?) ?? false,
       rewardedProUntilIso: json['rewardedProUntilIso'] as String?,
     );

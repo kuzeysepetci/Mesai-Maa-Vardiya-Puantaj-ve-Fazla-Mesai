@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
+import '../models/work_models.dart';
 import '../services/payroll_engine_2027.dart';
 import '../state/app_controller.dart';
 import '../theme/app_themes.dart';
@@ -64,60 +65,103 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
           children: [
-        _buildSmartPayslipAuditorCard(context, theme, summary, isPro),
+        StaggeredReveal(
+          index: 0,
+          child: _buildSmartPayslipAuditorCard(context, theme, summary, isPro),
+        ),
         const SizedBox(height: 14),
-        StyledCard(
-          theme: theme,
-          gradient: theme.heroGradient,
-          borderColor: theme.secondary.withValues(alpha: 0.35),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Icon(Icons.account_balance_rounded,
-                      color: Color(0xFFD4AF37), size: 20),
-                  const SizedBox(width: 8),
-                  const Expanded(
-                    child: Text(
-                      '2027 Kümülatif Gelir Vergisi Projeksiyonu',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15.5,
+        StaggeredReveal(
+          index: 1,
+          child: Metallic3DHeroCard(
+            gradientColors: theme.heroGradient,
+            borderColor: const Color(0xFF10E898).withValues(alpha: 0.42),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const MetallicBankChipIcon(),
+                    const SizedBox(width: 10),
+                    const Expanded(
+                      child: Text(
+                        '2027 Kümülatif Gelir Vergisi & İstisna Radarı',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 15.5,
+                        ),
                       ),
                     ),
-                  ),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: Text(
-                      'Brüt ≈ ${formatTL(estMonthlyGross, decimals: 0, masked: masked)}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 9, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        'Brüt ≈ ${formatTL(estMonthlyGross, decimals: 0, masked: masked)}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                yearEndTaxErosion <= 50
-                    ? 'Asgari ücret gelir ve damga vergisi istisnası korumasındasınız. Yıl içinde vergi dilimi kaynaklı net maaş azalması öngörülmemektedir.'
-                    : 'Projeksiyon Notu: Kümülatif matrah artışı sebebiyle yılın son çeyreğinde Ocak ayına kıyasla aylık yaklaşık ${formatTL(yearEndTaxErosion, decimals: 0, masked: masked)} ek gelir vergisi kesintisi oluşacaktır.',
-                style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.82),
-                  fontSize: 12,
-                  height: 1.35,
+                  ],
                 ),
-              ),
-            ],
+                const SizedBox(height: 10),
+                Text(
+                  yearEndTaxErosion <= 50
+                      ? '2027 asgari ücret gelir ve damga vergisi istisnası korumasındasınız. Yıl içinde vergi dilimi kaynaklı net ana maaş azalması öngörülmemektedir.'
+                      : 'Projeksiyon Notu: Kümülatif matrah artışı sebebiyle yılın son çeyreğinde Ocak ayına kıyasla aylık yaklaşık ${formatTL(yearEndTaxErosion, decimals: 0, masked: masked)} ek gelir vergisi kesintisi oluşacaktır.',
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.85),
+                    fontSize: 12,
+                    height: 1.38,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 9, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.24),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        '2027 Yemek İstisnası: ${PayrollEngine2027.dailyMealTaxExemption2027.toStringAsFixed(0)} ₺/gün + KDV',
+                        style: const TextStyle(
+                          color: Color(0xFF6EE7B7),
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 9, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.24),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        '2027 Kıdem Tavanı: ${formatTL(PayrollEngine2027.severanceCeiling2027, decimals: 0)}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: 14),
@@ -280,8 +324,12 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
                 ),
               ),
               const SizedBox(height: 10),
-              _kvRow('Aktif Hesap / İş Yeri',
-                  ctrl.settings.activeWorkplace.name, theme),
+              _kvRow('Aktif Hesap / Meslek Grubu',
+                  '${ctrl.settings.activeWorkplace.name} • ${ctrl.settings.occupation.label}', theme),
+              if (summary.usesHistoricalSalaryLock)
+                _kvRow('Zam Geçmişi Koruması',
+                    'Bu dönem eski maaşla sabitlendi (Korumalı)', theme,
+                    valueColor: theme.accent),
               _kvRow(
                   'Fiili Çalışma / Gece Vardiyası',
                   '${summary.workedDays} Gün / ${summary.nightShiftCount} Gece',
@@ -291,7 +339,7 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
                   formatTL(summary.baseEarnings, masked: masked),
                   theme),
               _kvRow(
-                  'Fazla Çalışma (+${summary.overtimeHours.toStringAsFixed(1)} saat)',
+                  'Fazla Çalışma (+${summary.overtimeHours.toStringAsFixed(1)}s${summary.breakDeductedHours > 0 ? " • -${summary.breakDeductedHours.toStringAsFixed(1)}s Mola" : ""})',
                   '+${formatTL(summary.overtimePay, masked: masked)}',
                   theme,
                   valueColor: theme.primary),
@@ -306,13 +354,25 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
                   theme,
                   valueColor: theme.secondary),
               _kvRow(
-                  'Yol & Yemek Yan Hakları',
+                  'Yol, Yemek & Özel Ek Kalemler',
                   '+${formatTL(summary.allowances, masked: masked)}',
                   theme),
-              if (summary.deductions > 0)
+              if (summary.besDeductionAmount > 0)
                 _kvRow(
-                    'Avans / BES / Kesintiler',
-                    '-${formatTL(summary.deductions, masked: masked)}',
+                    '2027 Otomatik BES (%3 OKS)',
+                    '-${formatTL(summary.besDeductionAmount, masked: masked)}',
+                    theme,
+                    valueColor: theme.danger),
+              if (summary.unpaidLeaveDeductionAmount > 0)
+                _kvRow(
+                    'Ücretsiz İzin Kesintisi (${ctrl.settings.unpaidLeaveDays} Gün)',
+                    '-${formatTL(summary.unpaidLeaveDeductionAmount, masked: masked)}',
+                    theme,
+                    valueColor: theme.danger),
+              if (summary.deductions - summary.besDeductionAmount - summary.unpaidLeaveDeductionAmount > 0)
+                _kvRow(
+                    'Avans & Özel Kesintiler',
+                    '-${formatTL(summary.deductions - summary.besDeductionAmount - summary.unpaidLeaveDeductionAmount, masked: masked)}',
                     theme,
                     valueColor: theme.danger),
               const Divider(height: 20),

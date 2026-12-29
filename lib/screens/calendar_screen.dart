@@ -6,6 +6,7 @@ import '../services/payroll_engine_2027.dart';
 import '../state/app_controller.dart';
 import '../theme/app_themes.dart';
 import '../widgets/animated_effects.dart';
+import '../widgets/photo_roster_ocr_sheet.dart';
 
 enum _BrushKind {
   inspect,
@@ -578,47 +579,72 @@ class _CalendarScreenState extends State<CalendarScreen> {
     int month,
   ) {
     final ctrl = widget.controller;
-    return Row(
+    return Wrap(
+      spacing: 6,
+      runSpacing: 8,
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        IconButton(
-          onPressed: () => ctrl.setSelectedMonth(year, month - 1),
-          icon: const Icon(Icons.chevron_left_rounded),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              onPressed: () => ctrl.setSelectedMonth(year, month - 1),
+              icon: const Icon(Icons.chevron_left_rounded),
+            ),
+            Text(
+              '${PayrollEngine2027.turkishMonths[month - 1]} $year',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w900,
+                color: theme.textPrimary,
+              ),
+            ),
+            IconButton(
+              onPressed: () => ctrl.setSelectedMonth(year, month + 1),
+              icon: const Icon(Icons.chevron_right_rounded),
+            ),
+          ],
         ),
-        Text(
-          '${PayrollEngine2027.turkishMonths[month - 1]} $year',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.w900,
-            color: theme.textPrimary,
-          ),
-        ),
-        IconButton(
-          onPressed: () => ctrl.setSelectedMonth(year, month + 1),
-          icon: const Icon(Icons.chevron_right_rounded),
-        ),
-        const Spacer(),
-        IconButton(
-          tooltip: ctrl.trEn('Aile Vardiya Paylaş', 'Share Family Roster'),
-          onPressed: () {
-            final txt = ctrl.buildFamilyScheduleShareText();
-            Clipboard.setData(ClipboardData(text: txt));
-            SharePlus.instance.share(ShareParams(text: txt));
-            ctrl.dispatchRealNotification(
-              title: ctrl.trEn('Vardiya Çizelgesi Hazır', 'Roster Copied'),
-              body: ctrl.trEn(
-                  'Panoya kopyalandı, WhatsApp\'ta paylaşabilirsiniz.',
-                  'Copied to clipboard for family/team sharing.'),
-            );
-          },
-          icon: Icon(Icons.share_outlined, color: theme.primary, size: 20),
-        ),
-        FilledButton.icon(
-          onPressed: () => _openRotationWizardSheet(context),
-          icon: const Icon(Icons.auto_fix_high_rounded, size: 16),
-          label: Text(
-            ctrl.trEn('Döngü Sihirbazı', 'Cycle Wizard'),
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
-          ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            OutlinedButton.icon(
+              onPressed: () => showPhotoRosterOcrSheet(context, ctrl),
+              icon: Icon(Icons.document_scanner_outlined,
+                  size: 15, color: theme.primary),
+              label: Text(
+                ctrl.trEn('Fotoğraftan Oku', 'Photo OCR'),
+                style:
+                    const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+              ),
+            ),
+            const SizedBox(width: 6),
+            IconButton(
+              tooltip: ctrl.trEn('Aile Vardiya Paylaş', 'Share Family Roster'),
+              onPressed: () {
+                final txt = ctrl.buildFamilyScheduleShareText();
+                Clipboard.setData(ClipboardData(text: txt));
+                SharePlus.instance.share(ShareParams(text: txt));
+                ctrl.dispatchRealNotification(
+                  title: ctrl.trEn('Vardiya Çizelgesi Hazır', 'Roster Copied'),
+                  body: ctrl.trEn(
+                      'Panoya kopyalandı, WhatsApp\'ta paylaşabilirsiniz.',
+                      'Copied to clipboard for family/team sharing.'),
+                );
+              },
+              icon: Icon(Icons.share_outlined, color: theme.primary, size: 20),
+            ),
+            FilledButton.icon(
+              onPressed: () => _openRotationWizardSheet(context),
+              icon: const Icon(Icons.auto_fix_high_rounded, size: 16),
+              label: Text(
+                ctrl.trEn('Döngü Sihirbazı', 'Cycle Wizard'),
+                style:
+                    const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+              ),
+            ),
+          ],
         ),
       ],
     );

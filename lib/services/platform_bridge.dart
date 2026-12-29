@@ -2,6 +2,20 @@ import 'dart:typed_data';
 import 'platform_bridge_stub.dart'
     if (dart.library.js_interop) 'platform_bridge_web.dart' as impl;
 
+class PickedScheduleImageResult {
+  final String fileName;
+  final Uint8List bytes;
+  final String recognizedText;
+  final bool usedLiveOcrEngine;
+
+  const PickedScheduleImageResult({
+    required this.fileName,
+    required this.bytes,
+    required this.recognizedText,
+    required this.usedLiveOcrEngine,
+  });
+}
+
 class PlatformBridge {
   static bool get supportsSystemNotifications =>
       impl.supportsSystemNotifications;
@@ -37,4 +51,14 @@ class PlatformBridge {
       );
 
   static Future<String?> pickJsonFileContent() => impl.pickJsonFileContent();
+
+  static Future<({
+    String fileName,
+    Uint8List bytes,
+    String recognizedText,
+    bool usedLiveOcrEngine,
+  })?> pickImageAndRunScheduleOcr() => impl.pickImageAndRunScheduleOcr();
+
+  static Future<bool> triggerPwaHomeScreenInstall() =>
+      impl.triggerPwaHomeScreenInstall();
 }

@@ -59,12 +59,18 @@ class MonthlySummary {
   final DateTime periodEnd;
   final double baseEarnings;
   final double overtimeHours;
+  final double breakDeductedHours;
   final double overtimePay;
   final double holidayExtraPay;
   final double nightShiftBonusPay;
   final double totalBonuses;
   final double allowances;
   final double deductions;
+  final double customAdditionsTotal;
+  final double customDeductionsTotal;
+  final double besDeductionAmount;
+  final double unpaidLeaveDeductionAmount;
+  final bool usesHistoricalSalaryLock;
   final int workedDays;
   final int nightShiftCount;
   final int annualLeaveUsed;
@@ -75,12 +81,18 @@ class MonthlySummary {
     required this.periodEnd,
     required this.baseEarnings,
     required this.overtimeHours,
+    this.breakDeductedHours = 0.0,
     required this.overtimePay,
     required this.holidayExtraPay,
     required this.nightShiftBonusPay,
     required this.totalBonuses,
     required this.allowances,
     required this.deductions,
+    this.customAdditionsTotal = 0.0,
+    this.customDeductionsTotal = 0.0,
+    this.besDeductionAmount = 0.0,
+    this.unpaidLeaveDeductionAmount = 0.0,
+    this.usesHistoricalSalaryLock = false,
     required this.workedDays,
     required this.nightShiftCount,
     required this.annualLeaveUsed,
@@ -117,12 +129,14 @@ class TaxMonthProjection {
 }
 
 class PayrollEngine2027 {
-  // 2027 Resmi Veriler
+  // 2027 Resmi Veriler & İstisnalar
   static const double minWageGross2027 = 42966.00;
   static const double minWageNet2027 = 36521.10;
   static const double minWageDailyGross2027 = 1432.20;
   static const double minWageHourlyGross2027 = 190.96;
   static const double legalAnnualOvertimeLimit = 270.0;
+  static const double severanceCeiling2027 = 79500.0;
+  static const double dailyMealTaxExemption2027 = 382.0; // + %10 KDV vergiden müstesna
 
   // 2027 Ücret Gelir Vergisi Dilimleri (TL)
   static const List<(double limit, double rate)> taxBrackets2027 = [
@@ -265,12 +279,20 @@ class PayrollEngine2027 {
     Map<String, PublicHolidayInfo>? remoteHolidays,
   }) {
     final (start, end) = getPayPeriod(year, month, settings.payCutoffDay);
-    final hourlyRate = settings.hourlyNetRate;
+    final monthKey = '$year-${month.toString().padLeft(2, '0')}';
+    final hasLockedSalary = settings.monthlySalaryHistory.containsKey(monthKey);
+    final effectiveBaseSalary =
+        settings.effectiveBaseSalaryForMonth(year, month);
+    final hourlyRate = settings.hourlyNetRateForSalary(effectiveBaseSalary);
     final dailyNet = settings.workMode == WorkMode.dailyWage
         ? settings.dailyWage
-        : settings.baseNetSalary / 30.0;
+        : effectiveBaseSalary / 30.0;
+    final breakDeductHoursPerShift = settings.autoDeductBreakMinutes > 0
+        ? settings.autoDeductBreakMinutes / 60.0
+        : 0.0;
 
     double overtimeHours = 0;
+    double breakDeductedTotal = 0;
     double overtimePay = 0;
     double holidayExtraPay = 0;
     double nightShiftBonusPay = 0;
@@ -305,8 +327,16 @@ class PayrollEngine2027 {
         }
 
         if (entry.overtimeHours > 0) {
-          overtimeHours += entry.overtimeHours;
-          overtimePay += entry.overtimeHours * hourlyRate * entry.multiplier;
+          // 4857 m.68 Ara Dinlenmesi Otomatik Mola Düşümü (3+ saat mesailerde aktifse uygulanır)
+          final deducted =
+              (breakDeductHoursPerShift > 0 && entry.overtimeHours >= 3.0)
+                  ? breakDeductHoursPerShift
+                  : 0.0;
+          final netOt =
+              (entry.overtimeHours - deducted).clamp(0.0, 24.0);
+          breakDeductedTotal += deducted;
+          overtimeHours += netOt;
+          overtimePay += netOt * hourlyRate * entry.multiplier;
         }
 
         if (entry.holidayWorked && holiday != null) {
@@ -328,19 +358,42 @@ class PayrollEngine2027 {
 
     final baseEarnings = settings.workMode == WorkMode.dailyWage
         ? workedDays * settings.dailyWage
-        : settings.baseNetSalary;
+        : effectiveBaseSalary;
+
+    double customAdd = 0;
+    double customDed = 0;
+    for (final item in settings.customItems) {
+      if (item.isDeduction) {
+        customDed += item.amount;
+      } else {
+        customAdd += item.amount;
+      }
+    }
+
+    final besDed = settings.autoBesDeduction
+        ? estimateGrossFromNetJanuary(effectiveBaseSalary) * 0.03
+        : 0.0;
+    final unpaidDed = settings.unpaidLeaveDays > 0
+        ? settings.unpaidLeaveDays * dailyNet
+        : 0.0;
 
     return MonthlySummary(
       periodStart: start,
       periodEnd: end,
       baseEarnings: baseEarnings,
       overtimeHours: overtimeHours,
+      breakDeductedHours: breakDeductedTotal,
       overtimePay: overtimePay,
       holidayExtraPay: holidayExtraPay,
       nightShiftBonusPay: nightShiftBonusPay,
       totalBonuses: totalBonuses,
-      allowances: settings.monthlyAllowances,
-      deductions: settings.monthlyDeductions,
+      allowances: settings.monthlyAllowances + customAdd,
+      deductions: settings.monthlyDeductions + customDed + besDed + unpaidDed,
+      customAdditionsTotal: customAdd,
+      customDeductionsTotal: customDed,
+      besDeductionAmount: besDed,
+      unpaidLeaveDeductionAmount: unpaidDed,
+      usesHistoricalSalaryLock: hasLockedSalary,
       workedDays: workedDays,
       nightShiftCount: nightShiftCount,
       annualLeaveUsed: annualLeaveUsed,
@@ -638,7 +691,6 @@ class PayrollEngine2027 {
     required double monthlyGross,
     required double yearsWorked,
   }) {
-    const double severanceCeiling2027 = 64500.0;
     final effectiveBase = monthlyGross > severanceCeiling2027
         ? severanceCeiling2027
         : monthlyGross;

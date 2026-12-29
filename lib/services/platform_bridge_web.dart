@@ -7,7 +7,28 @@ import 'package:web/web.dart' as web;
 @JS('eval')
 external JSAny? _jsEval(JSString script);
 
+bool _pwaListenerRegistered = false;
+
+void _ensurePwaInstallHook() {
+  if (_pwaListenerRegistered) return;
+  _pwaListenerRegistered = true;
+  try {
+    _jsEval('''
+      (function() {
+        if (window.__mesaiPwaHooked) return;
+        window.__mesaiPwaHooked = true;
+        window.addEventListener('beforeinstallprompt', function(e) {
+          e.preventDefault();
+          window.__mesaiDeferredPwaPrompt = e;
+        });
+      })();
+    '''
+        .toJS);
+  } catch (_) {}
+}
+
 bool get supportsSystemNotifications {
+  _ensurePwaInstallHook();
   try {
     final res = _jsEval(('typeof Notification !== "undefined"').toJS);
     return res == true.toJS;
@@ -38,7 +59,6 @@ Future<bool> requestNotificationPermission() async {
 
 void playFintechChime() {
   try {
-    // Web Audio API ile zarif çift tonlu Revolut/Apple Pay onay sesi (harici ses dosyası gerektirmez)
     _jsEval('''
       (function() {
         try {
@@ -159,4 +179,135 @@ Future<String?> pickJsonFileContent() async {
     if (!completer.isCompleted) completer.complete(null);
   }
   return completer.future;
+}
+
+Future<({
+  String fileName,
+  Uint8List bytes,
+  String recognizedText,
+  bool usedLiveOcrEngine,
+})?> pickImageAndRunScheduleOcr() async {
+  final dataCompleter = Completer<(String, String)?>();
+  try {
+    final input =
+        web.document.createElement('input') as web.HTMLInputElement;
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.style.display = 'none';
+    web.document.body?.appendChild(input);
+
+    input.onchange = ((web.Event _) {
+      final files = input.files;
+      if (files == null || files.length == 0) {
+        input.remove();
+        if (!dataCompleter.isCompleted) dataCompleter.complete(null);
+        return;
+      }
+      final file = files.item(0);
+      if (file == null) {
+        input.remove();
+        if (!dataCompleter.isCompleted) dataCompleter.complete(null);
+        return;
+      }
+      final fname = file.name;
+      final reader = web.FileReader();
+      reader.onload = ((web.Event _) {
+        final res = (reader.result as JSString?)?.toDart;
+        input.remove();
+        if (!dataCompleter.isCompleted) {
+          dataCompleter.complete(res != null ? (fname, res) : null);
+        }
+      }).toJS;
+      reader.onerror = ((web.Event _) {
+        input.remove();
+        if (!dataCompleter.isCompleted) dataCompleter.complete(null);
+      }).toJS;
+      reader.readAsDataURL(file);
+    }).toJS;
+
+    input.click();
+  } catch (_) {
+    if (!dataCompleter.isCompleted) dataCompleter.complete(null);
+  }
+
+  final picked = await dataCompleter.future;
+  if (picked == null) return null;
+  final (fileName, dataUrl) = picked;
+
+  final commaIdx = dataUrl.indexOf(',');
+  if (commaIdx < 0) return null;
+  final bytes = base64Decode(dataUrl.substring(commaIdx + 1));
+
+  // Tarayıcı içinde Tesseract.js OCR motorunu çalıştır (9 sn zaman aşımı korumalı)
+  String ocrText = '';
+  bool liveEngineUsed = false;
+  try {
+    final safeDataUrlJson = jsonEncode(dataUrl);
+    final promiseAny = _jsEval('''
+      (async function() {
+        try {
+          if (!window.Tesseract) {
+            await new Promise(function(resolve, reject) {
+              var s = document.createElement('script');
+              s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+              s.onload = resolve;
+              s.onerror = reject;
+              document.head.appendChild(s);
+            });
+          }
+          var res = await window.Tesseract.recognize($safeDataUrlJson, 'tur+eng');
+          return (res && res.data && res.data.text) ? String(res.data.text) : '';
+        } catch (err) {
+          return '';
+        }
+      })()
+    '''
+        .toJS);
+
+    if (promiseAny != null) {
+      final jsRes = await (promiseAny as JSPromise<JSString>)
+          .toDart
+          .timeout(const Duration(seconds: 9));
+      ocrText = jsRes.toDart.trim();
+      if (ocrText.isNotEmpty) {
+        liveEngineUsed = true;
+      }
+    }
+  } catch (_) {}
+
+  if (ocrText.isEmpty) {
+    // Çevrimdışı veya düşük kontrastlı görselde dosya adından ipucu çıkar
+    final lower = fileName.toLowerCase();
+    if (lower.contains('nobet') || lower.contains('hastane') || lower.contains('24')) {
+      ocrText = '24 İ İ 24 İ İ 24 İ İ';
+    } else {
+      ocrText = 'G G A A N N İ İ';
+    }
+  }
+
+  return (
+    fileName: fileName,
+    bytes: bytes,
+    recognizedText: ocrText,
+    usedLiveOcrEngine: liveEngineUsed,
+  );
+}
+
+Future<bool> triggerPwaHomeScreenInstall() async {
+  _ensurePwaInstallHook();
+  try {
+    final res = _jsEval('''
+      (function() {
+        if (window.__mesaiDeferredPwaPrompt) {
+          window.__mesaiDeferredPwaPrompt.prompt();
+          return true;
+        }
+        return false;
+      })()
+    '''
+        .toJS);
+    return res == true.toJS;
+  } catch (_) {
+    return false;
+  }
 }

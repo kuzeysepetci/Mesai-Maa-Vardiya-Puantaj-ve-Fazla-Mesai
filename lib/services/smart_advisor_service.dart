@@ -8,6 +8,8 @@ class SmartInsightItem {
   final String body;
   final String actionLabel;
   final int targetTabIndex;
+  final String? quickActionId;
+  final String? quickActionLabel;
 
   const SmartInsightItem({
     required this.category,
@@ -15,6 +17,8 @@ class SmartInsightItem {
     required this.body,
     required this.actionLabel,
     required this.targetTabIndex,
+    this.quickActionId,
+    this.quickActionLabel,
   });
 }
 
@@ -32,6 +36,54 @@ class SmartAdvisorService {
 
     final insights = <SmartInsightItem>[];
 
+    // 1) Meslek Grubuna Özel Otomatik Kesim Günü / Parametre Önerisi
+    if ((settings.occupation == OccupationType.publicWorker4D ||
+            settings.occupation == OccupationType.healthcare) &&
+        settings.payCutoffDay != 15) {
+      insights.add(
+        SmartInsightItem(
+          category: trEn('MESLEK KURALI (${settings.occupation.label.toUpperCase()})',
+              'SECTOR RULE (${settings.occupation.label.toUpperCase()})'),
+          title: trEn(
+            '${settings.occupation.label} bordroları genelde ayın 15\'inde kesilir',
+            '${settings.occupation.label} payroll periods typically close on the 15th',
+          ),
+          body: trEn(
+            'Hesap kesim gününüz şu an ayın ${settings.payCutoffDay}\'i görünüyor. Tek dokunuşla 15\'i – 14\'ü dönemine geçerek gerçek bordronuzla birebir eşitleyin.',
+            'Switch your cutoff day to the 15th with one tap so overtime periods match your official slip.',
+          ),
+          actionLabel: trEn('Ayarları Gör', 'View Settings'),
+          targetTabIndex: 4,
+          quickActionId: 'set_cutoff_15',
+          quickActionLabel:
+              trEn('Oto-Uygula: Ayın 15\'i Yap', 'Auto-Set 15th Cutoff'),
+        ),
+      );
+    }
+
+    // 2) 4857 m.68 Otomatik Ara Dinlenmesi (Mola) Önerisi
+    if (summary.overtimeHours >= 8 && settings.autoDeductBreakMinutes == 0) {
+      insights.add(
+        SmartInsightItem(
+          category: trEn('4857 M.68 OTOMATİK MOLA', 'AUTO BREAK RULE'),
+          title: trEn(
+            'Muhasebe 3+ saatlik mesailerde ara dinlenmesi (mola) düşüyor mu?',
+            'Does your employer deduct break minutes on 3h+ overtime shifts?',
+          ),
+          body: trEn(
+            'Birçok işletme uzun mesailerde 30 dk yemek/çay molasını otomatik düşer. Bordroyla kuruşu kuruşuna uyum için otomatik mola düşümünü açabilirsiniz.',
+            'Enable automatic 30-minute break deduction on 3h+ shifts to match strict HR timesheet rules.',
+          ),
+          actionLabel: trEn('Parametreler', 'Payroll Rules'),
+          targetTabIndex: 4,
+          quickActionId: 'enable_break_30',
+          quickActionLabel:
+              trEn('30dk Oto-Mola Aç', 'Enable 30m Auto-Break'),
+        ),
+      );
+    }
+
+    // 3) 2027 Vergi Dilimi Radarı
     final estGross =
         PayrollEngine2027.estimateGrossFromNetJanuary(settings.baseNetSalary);
     final radar = PayrollEngine2027.simulate12MonthTaxRadar(
@@ -44,13 +96,13 @@ class SmartAdvisorService {
         settings.baseNetSalary > PayrollEngine2027.minWageNet2027 + 1500) {
       insights.add(
         SmartInsightItem(
-          category: trEn('VERGİ PROJEKSİYONU', 'TAX PROJECTION'),
+          category: trEn('2027 VERGİ PROJEKSİYONU', '2027 TAX PROJECTION'),
           title: trEn(
             '${first27.monthName} ayında %27 vergi dilimine geçiş öngörülüyor',
             '27% income tax bracket projected starting ${first27.monthName}',
           ),
           body: trEn(
-            'Yılın ikinci yarısında nakit mesai yerine 4857 m.41 kapsamında 1,5 kat serbest zaman (ücretli izin) talep etmek vergi kaybına karşı daha avantajlı olabilir.',
+            'Yılın ikinci yarısında nakit mesai yerine 4857 m.41 kapsamında 1,5 kat serbest zaman (ücretli izin) talep etmek vergi kaybına karşı daha avantajlıdır.',
             'Requesting 1.5x compensatory paid leave instead of taxed overtime cash in H2 preserves more net value.',
           ),
           actionLabel: trEn('Vergi Tablosunu İncele', 'Inspect Tax Radar'),
@@ -61,14 +113,14 @@ class SmartAdvisorService {
         settings.baseNetSalary > PayrollEngine2027.minWageNet2027 + 500) {
       insights.add(
         SmartInsightItem(
-          category: trEn('VERGİ ÖNGÖRÜSÜ', 'TAX FORECAST'),
+          category: trEn('2027 VERGİ ÖNGÖRÜSÜ', '2027 TAX FORECAST'),
           title: trEn(
             '${first20.monthName} itibarıyla %20 gelir vergisi dilimi başlıyor',
             '20% progressive tax bracket starts in ${first20.monthName}',
           ),
           body: trEn(
-            'Asgari ücret vergi istisnası ana maaşınızı korusa da yüksek fazla mesai yapılan aylarda net kesinti artacaktır. Bordro denetçisiyle farkı kontrol edin.',
-            'Minimum wage tax exemption shields base pay, but heavy overtime months incur higher withholding. Verify with the Payslip Auditor.',
+            'Asgari ücret vergi istisnası ana maaşınızı korusa da yoğun mesai aylarında kesinti artar. Bordro denetçisiyle farkı kontrol edin.',
+            'Minimum wage tax exemption shields base pay, but heavy overtime months incur higher withholding.',
           ),
           actionLabel: trEn('Bordro Denetçisi', 'Open Payslip Auditor'),
           targetTabIndex: 2,
@@ -76,6 +128,52 @@ class SmartAdvisorService {
       );
     }
 
+    // 4) 2027 Günlük Yemek Bedeli Vergi İstisnası (382 TL + KDV)
+    if (settings.customItems.isEmpty && settings.monthlyAllowances < 3000) {
+      insights.add(
+        SmartInsightItem(
+          category: trEn('2027 YEMEK VERGİ İSTİSNASI', '2027 MEAL EXEMPTION'),
+          title: trEn(
+            '2027 günlük vergiden muaf yemek istisnası 382 ₺ + KDV (≈9.932 ₺/ay)',
+            '2027 daily tax-exempt meal allowance is 382 ₺ + VAT (~9,932 ₺/mo)',
+          ),
+          body: trEn(
+            'Yemek kartı veya nakit yemek desteğinizi özel kalem olarak ekleyerek aylık toplam gerçek paketinizi takip edebilirsiniz.',
+            'Add your monthly tax-exempt meal card allowance as a custom item to track total compensation.',
+          ),
+          actionLabel: trEn('Kalemleri Düzenle', 'Edit Items'),
+          targetTabIndex: 0,
+          quickActionId: 'add_meal_exemption',
+          quickActionLabel:
+              trEn('+ Yemek Kartı Kalemi Ekle', '+ Add Meal Allowance'),
+        ),
+      );
+    }
+
+    // 5) Ara Zam / Geçmiş Maaş Koruma Kilidi (Yevmiye 365 Koruması)
+    final monthKey = '$year-${month.toString().padLeft(2, '0')}';
+    if (!settings.monthlySalaryHistory.containsKey(monthKey)) {
+      insights.add(
+        SmartInsightItem(
+          category: trEn('ZAM GEÇMİŞİ KORUMASI', 'RAISE HISTORY SHIELD'),
+          title: trEn(
+            'Temmuz veya yıl içi zamda geçmiş ayların hesabı bozulmasın',
+            'Lock this month\'s base salary against future mid-year raises',
+          ),
+          body: trEn(
+            'Bu dönemin ana maaşını arşivlerseniz ileride maaşınıza zam geldiğinde önceki ayların puantaj ve saatlik mesai kayıtları sabit kalır.',
+            'Locking this period preserves historical hourly rates when you update your salary after a raise.',
+          ),
+          actionLabel: trEn('Bordro Özeti', 'Payroll Summary'),
+          targetTabIndex: 2,
+          quickActionId: 'lock_month_salary',
+          quickActionLabel:
+              trEn('Bu Ayın Maaşını Sabitle', 'Lock Month Salary'),
+        ),
+      );
+    }
+
+    // 6) Altın & Döviz Alım Gücü
     if (summary.totalExtraEarnings >= 1500 && market.gramGoldTry > 0) {
       final goldGrams = summary.totalExtraEarnings / market.gramGoldTry;
       final usdVal = summary.totalExtraEarnings / market.usdTry;
@@ -87,8 +185,8 @@ class SmartAdvisorService {
             'Your extra overtime equals ${goldGrams.toStringAsFixed(2)}g Gold (\$${usdVal.toStringAsFixed(0)} USD)',
           ),
           body: trEn(
-            'Ana maaşınıza dokunmadan yalnızca bu ayın fazla mesai farkını birikime yönlendirerek "${settings.goalTitle}" hedefinize planlanandan daha erken ulaşabilirsiniz.',
-            'Routing only your overtime surplus directly into savings accelerates your "${settings.goalTitle}" target without touching base pay.',
+            'Ana maaşınıza dokunmadan yalnızca bu ayın fazla mesai farkını birikime yönlendirerek "${settings.goalTitle}" hedefinize daha erken ulaşabilirsiniz.',
+            'Routing only your overtime surplus directly into savings accelerates your "${settings.goalTitle}" target.',
           ),
           actionLabel: trEn('Hesap Ekstresi Al', 'View Statement'),
           targetTabIndex: 3,
@@ -96,25 +194,7 @@ class SmartAdvisorService {
       );
     }
 
-    if (summary.overtimeHours >= 12) {
-      final freeDays = (summary.overtimeHours * 1.5) / 7.5;
-      insights.add(
-        SmartInsightItem(
-          category: trEn('4857 İŞ KANUNU HAKKI', 'COMPENSATORY LEAVE'),
-          title: trEn(
-            '+${summary.overtimeHours.toStringAsFixed(1)} saat mesai = ${freeDays.toStringAsFixed(1)} iş günü serbest zaman hakkı',
-            '+${summary.overtimeHours.toStringAsFixed(1)}h overtime = ${freeDays.toStringAsFixed(1)} paid leave days',
-          ),
-          body: trEn(
-            'İş Kanunu m.41 uyarınca fazla çalışma ücretini nakit almak yerine 6 ay içinde zamlı serbest zaman olarak kullanma hakkınız saklıdır.',
-            'Under Labor Law Art. 41, you may convert overtime hours into 1.5x paid time-off within 6 months.',
-          ),
-          actionLabel: trEn('Araçları Gör', 'Open Calculators'),
-          targetTabIndex: 3,
-        ),
-      );
-    }
-
+    // 7) 2027 Köprü İzin Fırsatı
     insights.add(
       SmartInsightItem(
         category: trEn('İZİN OPTİMİZASYONU', 'BRIDGE HOLIDAYS'),
@@ -123,7 +203,7 @@ class SmartAdvisorService {
           'Turn 5 annual leave days into 29 total rest days in 2027',
         ),
         body: trEn(
-          'Ramazan ve Kurban Bayramı arifelerini yıllık izin bakiyenizle birleştirerek en düşük izin harcamasıyla maksimum dinlenme planı oluşturabilirsiniz.',
+          'Ramazan ve Kurban Bayramı arifelerini yıllık izin bakiyenizle birleştirerek en düşük izin harcamasıyla maksimum dinlenme planı oluşturun.',
           'Combine half-day eves and public holidays on your roster to maximize consecutive vacation blocks.',
         ),
         actionLabel: trEn('Köprü Takvimine Git', 'View Bridge Planner'),

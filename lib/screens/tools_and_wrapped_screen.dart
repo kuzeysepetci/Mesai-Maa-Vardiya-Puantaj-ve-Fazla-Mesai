@@ -109,146 +109,180 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
     final gold = ctrl.market.gramGoldTry > 0
         ? summary.netTakeHome / ctrl.market.gramGoldTry
         : 0.0;
+    final sparkPoints = ctrl.currentPeriodSparkline;
 
-    return Column(
-      children: [
-        RepaintBoundary(
-          key: _statementCardBoundaryKey,
-          child: Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [
-                  Color(0xFF0B1320),
-                  Color(0xFF122033),
-                  Color(0xFF0E2321),
-                ],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(
-                color: const Color(0xFFD4AF37).withValues(alpha: 0.45),
-                width: 1.15,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.30),
-                  blurRadius: 18,
-                  offset: const Offset(0, 8),
-                ),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const BrandLogoMark(
-                      size: 32,
-                      primary: Color(0xFF10B981),
-                      secondary: Color(0xFFD4AF37),
-                    ),
-                    const SizedBox(width: 10),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'AYLIK HAKEDİŞ & PUANTAJ EKSTRESİ',
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.90),
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: 0.7,
-                          ),
-                        ),
-                        Text(
-                          '$monthName ${ctrl.selectedYear}  •  ${ctrl.settings.activeWorkplace.name}',
-                          style: const TextStyle(
-                            color: Color(0xFFD4AF37),
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const Spacer(),
-                    Text(
-                      'KUZEY STUDIO',
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.55),
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.8,
+    return StaggeredReveal(
+      index: 0,
+      child: Column(
+        children: [
+          RepaintBoundary(
+            key: _statementCardBoundaryKey,
+            child: Metallic3DHeroCard(
+              gradientColors: theme.heroGradient,
+              borderColor: const Color(0xFF10E898).withValues(alpha: 0.45),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const MetallicBankChipIcon(),
+                      const SizedBox(width: 10),
+                      const BrandLogoMark(
+                        size: 32,
+                        primary: Color(0xFF10E898),
+                        secondary: Color(0xFF38BDF8),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'Toplam Net Hakediş',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.68),
-                    fontSize: 11.5,
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'AYLIK HAKEDİŞ & PUANTAJ EKSTRESİ',
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.92),
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 0.8,
+                              ),
+                            ),
+                            Text(
+                              '$monthName ${ctrl.selectedYear}  •  ${ctrl.settings.activeWorkplace.name}  •  ${ctrl.settings.occupation.label}',
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Color(0xFF6EE7B7),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Text(
+                          'KUZEY STUDIO',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 9,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 0.8,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  formatTL(summary.netTakeHome, masked: masked),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 28,
-                    fontWeight: FontWeight.w800,
-                    fontFeatures: [FontFeature.tabularFigures()],
+                  const SizedBox(height: 18),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(
+                        flex: 3,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Toplam Net Hakediş',
+                              style: TextStyle(
+                                color: Colors.white.withValues(alpha: 0.74),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            RollingCurrencyText(
+                              value: summary.netTakeHome,
+                              masked: masked,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 31,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: -0.6,
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        flex: 2,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              '30G Akış',
+                              style: TextStyle(
+                                color: const Color(0xFF6EE7B7)
+                                    .withValues(alpha: 0.9),
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            EarningsSparklineChart(
+                              points: sparkPoints,
+                              height: 42,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(height: 14),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    _statementMetricBox('Fazla Çalışma',
-                        '+${summary.overtimeHours.toStringAsFixed(1)} Saat'),
-                    _statementMetricBox(
-                        'Ek Mesai & UBGT',
-                        '+${formatTL(summary.totalExtraEarnings, decimals: 0, masked: masked)}'),
-                    _statementMetricBox(
-                        'Döviz Karşılığı',
-                        masked ? '••••' : '\$${usd.toStringAsFixed(0)} USD'),
-                    _statementMetricBox(
-                        'Altın Karşılığı',
-                        masked ? '•••' : '${gold.toStringAsFixed(1)} Gr'),
-                  ],
-                ),
-              ],
+                  const SizedBox(height: 16),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      _statementMetricBox('Fazla Çalışma',
+                          '+${summary.overtimeHours.toStringAsFixed(1)} Saat'),
+                      _statementMetricBox(
+                          'Ek Mesai & UBGT',
+                          '+${formatTL(summary.totalExtraEarnings, decimals: 0, masked: masked)}'),
+                      _statementMetricBox(
+                          'Döviz Karşılığı',
+                          masked ? '••••' : '\$${usd.toStringAsFixed(0)} USD'),
+                      _statementMetricBox(
+                          'Altın Karşılığı',
+                          masked ? '•••' : '${gold.toStringAsFixed(1)} Gr'),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: 10),
-        SizedBox(
-          width: double.infinity,
-          child: FilledButton.tonalIcon(
-            onPressed: _isCapturingStatement
-                ? null
-                : () => _shareStatementAsPngImage(
-                      context,
-                      summary: summary,
-                      monthName: monthName,
-                    ),
-            icon: _isCapturingStatement
-                ? const SizedBox(
-                    width: 15,
-                    height: 15,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.ios_share_rounded, size: 17),
-            label: const Text(
-              'Aylık Hesap Özeti Kartını (PNG) İndir / Paylaş',
-              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.tonalIcon(
+              onPressed: _isCapturingStatement
+                  ? null
+                  : () => _shareStatementAsPngImage(
+                        context,
+                        summary: summary,
+                        monthName: monthName,
+                      ),
+              icon: _isCapturingStatement
+                  ? const SizedBox(
+                      width: 15,
+                      height: 15,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.ios_share_rounded, size: 17),
+              label: const Text(
+                'Aylık Hesap Özeti Kartını (PNG) İndir / Paylaş',
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5),
+              ),
             ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 
@@ -308,11 +342,11 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
 
   Widget _statementMetricBox(String title, String val) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.07),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+        color: Colors.black.withValues(alpha: 0.24),
+        borderRadius: BorderRadius.circular(11),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -572,7 +606,7 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            '2027 Kıdem & İhbar Tazminatı Hesaplama',
+            '2027 Kıdem & İhbar Tazminatı (Tavan: ${formatTL(PayrollEngine2027.severanceCeiling2027, decimals: 0)})',
             style: TextStyle(
               fontWeight: FontWeight.w800,
               fontSize: 14.5,

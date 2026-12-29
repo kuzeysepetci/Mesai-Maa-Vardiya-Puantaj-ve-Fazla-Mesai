@@ -14,7 +14,7 @@ Future<bool> sendSystemNotification({
   if (playChime) {
     SystemSound.play(SystemSoundType.alert);
   }
-  return false; // Yerel masaüstü/test ortamında uygulama içi Dynamic Island bildirimi devreye girer
+  return false;
 }
 
 void playFintechChime() {
@@ -30,3 +30,12 @@ bool downloadBytesAsFile({
 }
 
 Future<String?> pickJsonFileContent() async => null;
+
+Future<({
+  String fileName,
+  Uint8List bytes,
+  String recognizedText,
+  bool usedLiveOcrEngine,
+})?> pickImageAndRunScheduleOcr() async => null;
+
+Future<bool> triggerPwaHomeScreenInstall() async => false;

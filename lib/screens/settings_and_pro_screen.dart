@@ -6,6 +6,7 @@ import '../models/work_models.dart';
 import '../services/platform_bridge.dart';
 import '../state/app_controller.dart';
 import '../theme/app_themes.dart';
+import '../widgets/animated_effects.dart';
 import '../widgets/brand_logo.dart';
 import '../widgets/onboarding_sheet.dart';
 
@@ -76,9 +77,20 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
           children: [
-        _buildProBannerCard(context, theme, s),
+        StaggeredReveal(
+          index: 0,
+          child: _buildProBannerCard(context, theme, s),
+        ),
         const SizedBox(height: 14),
-        _buildRealNotificationCenterCard(context, theme, ctrl),
+        StaggeredReveal(
+          index: 1,
+          child: _buildOccupationAndAutomationCard(context, theme, ctrl, s),
+        ),
+        const SizedBox(height: 14),
+        StaggeredReveal(
+          index: 2,
+          child: _buildRealNotificationCenterCard(context, theme, ctrl),
+        ),
         const SizedBox(height: 14),
         StyledCard(
           theme: theme,
@@ -704,28 +716,133 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
     );
   }
 
-  Widget _buildProBannerCard(
+  Widget _buildOccupationAndAutomationCard(
     BuildContext context,
     AppThemePreset theme,
+    AppController ctrl,
     UserSettings s,
   ) {
+    final t = ctrl.trEn;
     return StyledCard(
       theme: theme,
-      gradient: const [
-        Color(0xFF0C1524),
-        Color(0xFF142236),
-        Color(0xFF0E2321)
-      ],
-      borderColor: const Color(0xFFD4AF37).withValues(alpha: 0.6),
+      borderColor: theme.primary.withValues(alpha: 0.35),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
+              Icon(s.occupation.icon, color: theme.primary, size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  t('Meslek Grubu & Otomatik Bordro Kuralları',
+                      'Occupation Presets & Payroll Automations'),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 14.5,
+                    color: theme.textPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            s.occupation.shortRuleNote,
+            style: TextStyle(fontSize: 11.5, color: theme.textSecondary),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 7,
+            runSpacing: 7,
+            children: [
+              for (final occ in OccupationType.values)
+                ChoiceChip(
+                  avatar: Icon(occ.icon, size: 15),
+                  label: Text(occ.label, style: const TextStyle(fontSize: 11.5)),
+                  selected: s.occupation == occ,
+                  onSelected: (_) => ctrl.applyOccupationPreset(occ),
+                ),
+            ],
+          ),
+          const Divider(height: 22),
+          Text(
+            t('4857 m.68 Otomatik Mola Düşümü (3+ Saat Mesailerde)',
+                'Auto Break Deduction on 3h+ Overtime Shifts'),
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+              color: theme.textPrimary,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final (mins, lbl) in [
+                (0, t('Kapalı (0 dk)', 'Off')),
+                (30, '30 dk'),
+                (45, '45 dk'),
+                (60, '60 dk'),
+              ])
+                ChoiceChip(
+                  label: Text(lbl, style: const TextStyle(fontSize: 11.5)),
+                  selected: s.autoDeductBreakMinutes == mins,
+                  onSelected: (_) => ctrl.updateSettings(
+                    s.copyWith(autoDeductBreakMinutes: mins),
+                    protectHistoryOnRaise: false,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            title: Text(
+              t('2027 Otomatik BES (%3 OKS) Kesintisi',
+                  '2027 Auto Pension (3% BES) Deduction'),
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 12.5,
+                color: theme.textPrimary,
+              ),
+            ),
+            subtitle: Text(
+              t('Brüt maaş üzerinden %3 zorunlu BES kesintisini otomatik düşer.',
+                  'Automatically deducts 3% statutory pension contribution.'),
+              style: TextStyle(fontSize: 11, color: theme.textSecondary),
+            ),
+            value: s.autoBesDeduction,
+            onChanged: (v) => ctrl.updateSettings(
+              s.copyWith(autoBesDeduction: v),
+              protectHistoryOnRaise: false,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildProBannerCard(
+    BuildContext context,
+    AppThemePreset theme,
+    UserSettings s,
+  ) {
+    return Metallic3DHeroCard(
+      gradientColors: theme.heroGradient,
+      borderColor: const Color(0xFF10E898).withValues(alpha: 0.45),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const MetallicBankChipIcon(),
+              const SizedBox(width: 10),
               const BrandLogoMark(
-                size: 34,
-                primary: Color(0xFF10B981),
-                secondary: Color(0xFFD4AF37),
+                size: 32,
+                primary: Color(0xFF10E898),
+                secondary: Color(0xFF38BDF8),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -734,13 +851,13 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                   children: [
                     Text(
                       s.hasActivePro
-                          ? 'KUZEY STUDIO • PRO HESAP AKTİF'
-                          : 'KUZEY STUDIO • 2027 LANSMAN İNDİRİMİ (%60)',
+                          ? 'KUZEY STUDIO  •  PRO METAL AKTİF'
+                          : 'KUZEY STUDIO  •  2027 LANSMAN AVANTAJI',
                       style: const TextStyle(
-                        color: Color(0xFFD4AF37),
+                        color: Color(0xFF6EE7B7),
                         fontWeight: FontWeight.w900,
                         fontSize: 10.5,
-                        letterSpacing: 0.6,
+                        letterSpacing: 0.9,
                       ),
                     ),
                     Text(
@@ -749,54 +866,92 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                           : 'Mesai & Maaş PRO Kurumsal Paket',
                       style: const TextStyle(
                         color: Colors.white,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15.5,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 16.5,
+                        letterSpacing: -0.2,
                       ),
                     ),
                   ],
                 ),
               ),
+              if (!s.hasActivePro)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF10E898).withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(9),
+                    border: Border.all(
+                      color: const Color(0xFF10E898).withValues(alpha: 0.55),
+                    ),
+                  ),
+                  child: const Text(
+                    '%60 İNDİRİM',
+                    style: TextStyle(
+                      color: Color(0xFF6EE7B7),
+                      fontSize: 10,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Text(
             s.hasActivePro
-                ? 'Reklamsız kullanım, Excel muhasebe çıktısı, İK inceleme dilekçesi ve çoklu iş yeri hesapları aktif.'
-                : 'Yıllık PRO pakette kısa süreli 399,99 ₺ yerine 159,99 ₺/yıl (aylık 13,30 ₺) avantajıyla Excel çıktısı, tam vergi projeksiyonu ve resmi İK dilekçesini açın.',
+                ? 'Reklamsız kullanım, muhasebe Excel çıktısı, resmi İK inceleme dilekçesi ve çoklu iş yeri kasası aktif.'
+                : 'Yıllık pakette 399,99 ₺ yerine 159,99 ₺/yıl (aylık 13,30 ₺) ile Excel muhasebe tablosu, tam vergi projeksiyonu ve İK itiraz dilekçesini açın.',
             style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.82),
-              fontSize: 12,
-              height: 1.35,
+              color: Colors.white.withValues(alpha: 0.86),
+              fontSize: 12.5,
+              height: 1.38,
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           if (!s.hasActivePro)
             Row(
               children: [
                 Expanded(
-                  child: FilledButton(
+                  child: FilledButton.icon(
                     style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFFD4AF37),
-                      foregroundColor: Colors.black,
+                      backgroundColor: Colors.white,
+                      foregroundColor: const Color(0xFF08203E),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(13),
+                      ),
                     ),
                     onPressed: () =>
                         showProPaywallModal(context, widget.controller),
-                    child: const Text(
+                    icon: const Icon(Icons.workspace_premium_rounded,
+                        size: 17, color: Color(0xFF0B4F9F)),
+                    label: const Text(
                       'İndirimli Paketleri İncele',
-                      style:
-                          TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 12.5,
+                      ),
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
-                OutlinedButton(
+                const SizedBox(width: 10),
+                OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
                     foregroundColor: Colors.white,
-                    side: const BorderSide(color: Colors.white38),
+                    backgroundColor: Colors.white.withValues(alpha: 0.10),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 12),
+                    side: BorderSide(
+                        color: Colors.white.withValues(alpha: 0.35)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(13),
+                    ),
                   ),
                   onPressed: () =>
                       _simulateRewardedAdUnlock(context, widget.controller),
-                  child: const Text(
+                  icon: const Icon(Icons.play_circle_outline_rounded,
+                      size: 16, color: Color(0xFF6EE7B7)),
+                  label: const Text(
                     '24s Ücretsiz Dene',
                     style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
                   ),

@@ -7,6 +7,7 @@ import '../widgets/animated_effects.dart';
 
 void showQuickOnboardingSheet(BuildContext context, AppController controller) {
   final theme = controller.currentTheme;
+  OccupationType selectedOcc = controller.settings.occupation;
   WorkMode selectedMode = controller.settings.workMode;
   int cutoffDay = controller.settings.payCutoffDay;
   int selectedRotationIdx = 0;
@@ -105,9 +106,37 @@ void showQuickOnboardingSheet(BuildContext context, AppController controller) {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
                   Text(
-                    '1. Çalışma Düzenin',
+                    '1. Meslek Grubun (Kuralları Otomatik Tanımlar)',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13,
+                      color: theme.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 7),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final occ in OccupationType.values)
+                        ChoiceChip(
+                          avatar: Icon(occ.icon, size: 15),
+                          label: Text(occ.label,
+                              style: const TextStyle(fontSize: 11.5)),
+                          selected: selectedOcc == occ,
+                          onSelected: (_) => setSheetState(() {
+                            selectedOcc = occ;
+                            selectedMode = occ.defaultWorkMode;
+                            cutoffDay = occ.defaultCutoffDay;
+                          }),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    '2. Çalışma Düzenin',
                     style: TextStyle(
                       fontWeight: FontWeight.w800,
                       fontSize: 13,
@@ -295,6 +324,7 @@ void showQuickOnboardingSheet(BuildContext context, AppController controller) {
                       ),
                       onPressed: () {
                         HapticFeedback.heavyImpact();
+                        controller.applyOccupationPreset(selectedOcc);
                         controller.completeQuickOnboarding(
                           fullName: nameCtrl.text,
                           workMode: selectedMode,

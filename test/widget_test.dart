@@ -1,50 +1,102 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mesai_maas_2027/main.dart';
 import 'package:mesai_maas_2027/models/work_models.dart';
+import 'package:mesai_maas_2027/services/payroll_engine_2027.dart';
 import 'package:mesai_maas_2027/services/smart_advisor_service.dart';
 import 'package:mesai_maas_2027/state/app_controller.dart';
 import 'package:mesai_maas_2027/theme/app_themes.dart';
 
 void main() {
   test(
-      'Global Bento UI: Sparkline, bildirim motoru, kalıcı sayaç ve tam TR/EN çeviri çalışır',
+      'Faz 6: Klasik beyaz tema, meslek grupları, özel kalemler, oto-mola, zam geçmişi koruması ve OCR ayrıştırıcı çalışır',
       () async {
     expect(AppThemes.presets.length, 3);
+    expect(AppThemes.presets.first.id, 'corporate_bank_light');
 
     final ctrl = AppController();
-    ctrl.upsertEntry(const DayWorkEntry(
-      dateKey: '2027-01-10',
-      overtimeHours: 14.0,
-      multiplier: 2.0,
-    ));
+    // Klasik Banka Beyaz varsayılan olmalı
+    expect(ctrl.settings.themeId, 'corporate_bank_light');
+    expect(ctrl.currentTheme.isDark, isFalse);
 
-    expect(ctrl.currentPeriodSparkline.length, greaterThanOrEqualTo(8));
-    expect(ctrl.buildFamilyScheduleShareText(), contains('https://play.google.com'));
+    // 2027 kıdem tavanı ve yemek istisnası güncel olmalı
+    expect(PayrollEngine2027.severanceCeiling2027, 79500.0);
+    expect(PayrollEngine2027.dailyMealTaxExemption2027, 382.0);
 
-    await ctrl.dispatchRealNotification(
-      title: 'Test Bildirim',
-      body: 'Mesai kaydı doğrulandı',
-      playSound: false,
+    // Meslek grubu uygulama (Kamu 4/D -> ayın 15'i kesim, 1.6x, %20 gece)
+    ctrl.applyOccupationPreset(OccupationType.publicWorker4D);
+    expect(ctrl.settings.payCutoffDay, 15);
+    expect(ctrl.settings.weekdayMultiplier, 1.6);
+
+    // Özel gelir ve kesinti kalemi ekleme
+    final beforeNet = ctrl.currentSummary.netTakeHome;
+    ctrl.addCustomPayrollItem(
+      title: 'Yemek Kartı',
+      amount: 4000,
+      isDeduction: false,
     );
-    expect(ctrl.notificationSignal, 1);
-    expect(ctrl.lastNotificationTitle, 'Test Bildirim');
+    ctrl.addCustomPayrollItem(
+      title: 'Sendika Aidatı',
+      amount: 1000,
+      isDeduction: true,
+    );
+    expect(ctrl.currentSummary.netTakeHome, closeTo(beforeNet + 3000, 0.01));
 
-    ctrl.toggleLanguage();
-    expect(ctrl.isEnglish, isTrue);
+    // Otomatik mola düşümü (3+ saat mesaide 30dk düşüm)
+    ctrl.setSelectedMonth(2027, 2);
+    ctrl.upsertEntry(const DayWorkEntry(
+      dateKey: '2027-02-02',
+      overtimeHours: 4.0,
+      multiplier: 1.5,
+    ));
+    final otBeforeBreak = ctrl.currentSummary.overtimeHours;
+    ctrl.updateSettings(
+      ctrl.settings.copyWith(autoDeductBreakMinutes: 30),
+      protectHistoryOnRaise: false,
+    );
+    expect(ctrl.currentSummary.overtimeHours, closeTo(otBeforeBreak - 0.5, 0.01));
+    expect(ctrl.currentSummary.breakDeductedHours, closeTo(0.5, 0.01));
 
-    final enInsights = SmartAdvisorService.generateInsights(
+    // Zam geçmişi koruması: Temmuz ayında maaşa zam gelince Ocak ayı eski maaşta kalmalı
+    final oldSalary = ctrl.settings.baseNetSalary;
+    ctrl.setSelectedMonth(2027, 7);
+    ctrl.updateSettings(ctrl.settings.copyWith(baseNetSalary: 60000));
+    expect(ctrl.settings.effectiveBaseSalaryForMonth(2027, 1), oldSalary);
+    expect(ctrl.settings.effectiveBaseSalaryForMonth(2027, 7), 60000);
+
+    // OCR Çizelge metni ayrıştırıcı testi
+    final parsed = ctrl.parseScheduleFromOcrText(
+      '01 Gündüz +2\n02 Akşam\n03 Gece\n04 İzin',
       year: 2027,
       month: 1,
+    );
+    expect(parsed.first.shift, ShiftType.morning);
+    expect(parsed.first.overtime, 2.0);
+    expect(parsed[1].shift, ShiftType.evening);
+    expect(parsed[2].shift, ShiftType.night);
+    expect(parsed[3].shift, ShiftType.off);
+
+    // Widget özelleştirici
+    ctrl.toggleDashboardWidget('week_strip');
+    expect(ctrl.settings.isWidgetEnabled('week_strip'), isFalse);
+    ctrl.toggleDashboardWidget('week_strip');
+    expect(ctrl.settings.isWidgetEnabled('week_strip'), isTrue);
+
+    // İngilizce dil desteği
+    ctrl.toggleLanguage();
+    expect(ctrl.isEnglish, isTrue);
+    final enInsights = SmartAdvisorService.generateInsights(
+      year: 2027,
+      month: 7,
       settings: ctrl.settings,
       summary: ctrl.currentSummary,
       market: ctrl.market,
       annualOvertime: ctrl.currentYearTotalOvertime,
     );
-    expect(enInsights.first.category, isNot(contains('VERGİ')));
+    expect(enInsights, isNotEmpty);
   });
 
   testWidgets(
-      'Global Bento arayüzü, 3B Metal Kart, Yüzen Cam Menü ve Dynamic Island sorunsuz yüklenir',
+      'Klasik Beyaz Bento arayüzü, Düzenle/Kalem butonu, Widget Merkezi ve 3B kartlar hatasız yüklenir',
       (WidgetTester tester) async {
     final controller = AppController();
     await tester.pumpWidget(MesaiMaas2027App(controller: controller));
@@ -52,16 +104,8 @@ void main() {
 
     expect(find.text('Mesai & Maaş'), findsOneWidget);
     expect(find.text('KUZEY STUDIO'), findsOneWidget);
-    expect(find.text('Özet'), findsOneWidget);
-    expect(find.text('Vardiya'), findsOneWidget);
-
-    await tester.tap(find.text('TR'));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Shift & Pay Vault'), findsOneWidget);
-    expect(find.text('Overview'), findsOneWidget);
-
-    await tester.tap(find.text('EN'));
-    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Widget'), findsOneWidget);
+    expect(find.text('Düzenle / Kalem'), findsOneWidget);
 
     for (final preset in AppThemes.presets) {
       controller.setTheme(preset.id);

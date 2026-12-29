@@ -372,7 +372,19 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void updateSettings(UserSettings next) {
+  void updateSettings(UserSettings next, {bool protectHistoryOnRaise = true}) {
+    Map<String, double> updatedHistory = Map<String, double>.from(
+      next.monthlySalaryHistory,
+    );
+    // Maaşa zam geldiğinde veya güncellendiğinde önceki ayların saatlik/baz maaşını koru (Yevmiye 365 standardı)
+    if (protectHistoryOnRaise &&
+        (next.baseNetSalary - _settings.baseNetSalary).abs() >= 1.0) {
+      for (int m = 1; m < _selectedMonth; m++) {
+        final key = '$_selectedYear-${m.toString().padLeft(2, '0')}';
+        updatedHistory.putIfAbsent(key, () => _settings.baseNetSalary);
+      }
+    }
+
     final updatedWorkplaces = next.workplaces.map((wp) {
       if (wp.id == next.activeWorkplaceId) {
         return WorkplaceProfile(
@@ -387,9 +399,351 @@ class AppController extends ChangeNotifier {
       return wp;
     }).toList();
 
-    _settings = next.copyWith(workplaces: updatedWorkplaces);
+    _settings = next.copyWith(
+      workplaces: updatedWorkplaces,
+      monthlySalaryHistory: updatedHistory,
+    );
     notifyListeners();
     unawaited(_persistSettings());
+  }
+
+  void applyOccupationPreset(OccupationType occ, {bool applySuggestedBreak = false}) {
+    updateSettings(
+      _settings.copyWith(
+        occupation: occ,
+        jobTitle: occ.label,
+        workMode: occ.defaultWorkMode,
+        payCutoffDay: occ.defaultCutoffDay,
+        monthlyStandardHours: occ.defaultMonthlyHours,
+        weekdayMultiplier: occ.defaultWeekdayMult,
+        nightShiftBonusPercent: occ.defaultNightBonusPercent,
+        autoDeductBreakMinutes: applySuggestedBreak
+            ? occ.suggestedBreakMinutes
+            : _settings.autoDeductBreakMinutes,
+      ),
+      protectHistoryOnRaise: false,
+    );
+    _celebrationSignal++;
+    notifyListeners();
+    unawaited(dispatchRealNotification(
+      title: trEn(
+        '${occ.label} Profili Uygulandı',
+        '${occ.label} Preset Applied',
+      ),
+      body: occ.shortRuleNote,
+    ));
+  }
+
+  void addCustomPayrollItem({
+    required String title,
+    required double amount,
+    required bool isDeduction,
+  }) {
+    if (title.trim().isEmpty || amount <= 0) return;
+    final item = CustomPayrollItem(
+      id: 'ci_${DateTime.now().microsecondsSinceEpoch}',
+      title: title.trim(),
+      amount: amount,
+      isDeduction: isDeduction,
+    );
+    updateSettings(
+      _settings.copyWith(customItems: [..._settings.customItems, item]),
+      protectHistoryOnRaise: false,
+    );
+  }
+
+  void removeCustomPayrollItem(String id) {
+    updateSettings(
+      _settings.copyWith(
+        customItems:
+            _settings.customItems.where((item) => item.id != id).toList(),
+      ),
+      protectHistoryOnRaise: false,
+    );
+  }
+
+  void lockSelectedMonthSalary() {
+    final key =
+        '$_selectedYear-${_selectedMonth.toString().padLeft(2, '0')}';
+    final updated =
+        Map<String, double>.from(_settings.monthlySalaryHistory);
+    updated[key] = _settings.baseNetSalary;
+    updateSettings(
+      _settings.copyWith(monthlySalaryHistory: updated),
+      protectHistoryOnRaise: false,
+    );
+    unawaited(dispatchRealNotification(
+      title: trEn('Dönem Maaşı Kilitlendi', 'Period Salary Locked'),
+      body: trEn(
+        '$key dönemi ${ _settings.baseNetSalary.toStringAsFixed(0)} ₺ baz maaşla arşivlendi. Gelecek zamlar bu ayı etkilemez.',
+        '$key archived at ${_settings.baseNetSalary.toStringAsFixed(0)} ₺. Future raises won\'t alter this month.',
+      ),
+    ));
+  }
+
+  void toggleDashboardWidget(String widgetId) {
+    final current = List<String>.from(_settings.enabledDashboardWidgets);
+    if (current.contains(widgetId)) {
+      if (current.length <= 1) return;
+      current.remove(widgetId);
+    } else {
+      current.add(widgetId);
+    }
+    updateSettings(
+      _settings.copyWith(enabledDashboardWidgets: current),
+      protectHistoryOnRaise: false,
+    );
+  }
+
+  void executeAdvisorQuickAction(String actionId) {
+    switch (actionId) {
+      case 'set_cutoff_15':
+        updateSettings(
+          _settings.copyWith(payCutoffDay: 15),
+          protectHistoryOnRaise: false,
+        );
+        unawaited(dispatchRealNotification(
+          title: trEn('Kesim Günü Güncellendi', 'Cutoff Day Updated'),
+          body: trEn(
+            'Hesap kesim gününüz Ayın 15\'i olarak otomatik ayarlandı.',
+            'Payroll cutoff automatically set to the 15th of each month.',
+          ),
+        ));
+        break;
+      case 'enable_break_30':
+        updateSettings(
+          _settings.copyWith(autoDeductBreakMinutes: 30),
+          protectHistoryOnRaise: false,
+        );
+        unawaited(dispatchRealNotification(
+          title: trEn('30dk Otomatik Mola Açıldı', '30m Auto-Break Enabled'),
+          body: trEn(
+            '3 saat ve üzeri fazla mesailerde 30 dk ara dinlenmesi otomatik düşülecek.',
+            '30 minutes break will be automatically deducted on 3h+ overtime shifts.',
+          ),
+        ));
+        break;
+      case 'add_meal_exemption':
+        addCustomPayrollItem(
+          title: trEn('Yemek Kartı (2027 İstisna)', 'Meal Card (Tax-Exempt)'),
+          amount: 4500.0,
+          isDeduction: false,
+        );
+        unawaited(dispatchRealNotification(
+          title: trEn('Yemek Desteği Eklendi', 'Meal Allowance Added'),
+          body: trEn(
+            '+4.500 ₺ vergiden muaf yemek kartı kalemi hakedişinize eklendi.',
+            '+4,500 ₺ tax-exempt meal card added to your monthly items.',
+          ),
+        ));
+        break;
+      case 'lock_month_salary':
+        lockSelectedMonthSalary();
+        break;
+    }
+    _celebrationSignal++;
+    notifyListeners();
+  }
+
+  /// Fotoğraftan / OCR metninden gün-gün vardiya çizelgesi ayrıştırıcı (Shift2Cal / WorkLog doğrulama motoru)
+  List<({int day, ShiftType shift, double overtime})> parseScheduleFromOcrText(
+    String rawOcrText, {
+    int? year,
+    int? month,
+  }) {
+    final y = year ?? _selectedYear;
+    final m = month ?? _selectedMonth;
+    final daysInMonth = DateTime(y, m + 1, 0).day;
+    final cleaned = rawOcrText.trim();
+    final parsedByDay = <int, ({ShiftType shift, double overtime})>{};
+
+    String normAscii(String input) {
+      return input
+          .replaceAll('İ', 'I')
+          .replaceAll('ı', 'I')
+          .replaceAll('i', 'I')
+          .replaceAll('ğ', 'G')
+          .replaceAll('Ğ', 'G')
+          .replaceAll('ü', 'U')
+          .replaceAll('Ü', 'U')
+          .replaceAll('ş', 'S')
+          .replaceAll('Ş', 'S')
+          .replaceAll('ö', 'O')
+          .replaceAll('Ö', 'O')
+          .replaceAll('ç', 'C')
+          .replaceAll('Ç', 'C')
+          .toUpperCase();
+    }
+
+    ShiftType? matchShiftToken(String token) {
+      final u = normAscii(token);
+      if (u.contains('24') || u.contains('NOB')) {
+        return ShiftType.watch24;
+      }
+      if (u.contains('YIL') || u == 'YI' || u.contains('ANNUAL')) {
+        return ShiftType.annualLeave;
+      }
+      if (u.contains('RAP') || u == 'RP' || u.contains('SICK')) {
+        return ShiftType.sickLeave;
+      }
+      if (u.contains('IZIN') ||
+          u.contains('OFF') ||
+          u.contains('TAT') ||
+          u.contains('HT') ||
+          u == 'I' ||
+          u == 'IZ' ||
+          u == 'X') {
+        return ShiftType.off;
+      }
+      if (u.contains('GECE') ||
+          u.contains('NIGHT') ||
+          u.contains('00:00') ||
+          u.contains('24:00') ||
+          u.contains('23:00') ||
+          u == 'N' ||
+          u == 'C') {
+        return ShiftType.night;
+      }
+      if (u.contains('AKS') ||
+          u.contains('16:00') ||
+          u.contains('15:00') ||
+          u.contains('14:00') ||
+          u == 'A' ||
+          u == 'B' ||
+          u == 'V2') {
+        return ShiftType.evening;
+      }
+      if (u.contains('GUN') ||
+          u.contains('SAB') ||
+          u.contains('08:00') ||
+          u.contains('07:00') ||
+          u == 'G' ||
+          u == 'S' ||
+          u == 'M' ||
+          u == 'V1') {
+        return ShiftType.morning;
+      }
+      return null;
+    }
+
+    // 1) Satır bazlı "01 Pzt Gündüz +2" veya "1: 08:00-16:00" eşleşmesi
+    final lines = cleaned
+        .split(RegExp(r'[\r\n]+'))
+        .map((l) => l.trim())
+        .where((l) => l.isNotEmpty)
+        .toList();
+    final lineDayRegex = RegExp(r'^(\d{1,2})\b[\s.:\-|/]*(.+)$');
+    for (final line in lines) {
+      final match = lineDayRegex.firstMatch(line);
+      if (match != null) {
+        final d = int.tryParse(match.group(1) ?? '');
+        final rest = match.group(2) ?? '';
+        if (d != null && d >= 1 && d <= daysInMonth) {
+          ShiftType? found;
+          for (final tok in rest.split(RegExp(r'[\s,;|\-]+'))) {
+            if (tok.startsWith('+')) continue;
+            found = matchShiftToken(tok);
+            if (found != null) break;
+          }
+          found ??= matchShiftToken(rest);
+          if (found != null) {
+            final otMatch = RegExp(r'\+(\d+(?:[.,]\d+)?)').firstMatch(rest);
+            final ot = otMatch != null
+                ? (double.tryParse(
+                        otMatch.group(1)!.replaceAll(',', '.')) ??
+                    0.0)
+                : 0.0;
+            parsedByDay[d] = (shift: found, overtime: ot);
+          }
+        }
+      }
+    }
+
+    // 2) Yatay tablo / kısa kod dizisi ("G G A A N N İ İ ...")
+    if (parsedByDay.isEmpty) {
+      final seq = <ShiftType>[];
+      for (final tok in cleaned.split(RegExp(r'[\s,;|\-/]+'))) {
+        if (tok.isEmpty) continue;
+        if (int.tryParse(tok) != null && tok != '24') continue;
+        final s = matchShiftToken(tok);
+        if (s != null) seq.add(s);
+      }
+      if (seq.isNotEmpty) {
+        for (int d = 1; d <= daysInMonth; d++) {
+          parsedByDay[d] = (
+            shift: seq[(d - 1) % seq.length],
+            overtime: 0.0,
+          );
+        }
+      }
+    }
+
+    // 3) Hiç metin okunamadıysa kullanıcının düzenleyebileceği akıllı taslak döngü üret
+    if (parsedByDay.isEmpty) {
+      final fallbackCycle = _settings.occupation == OccupationType.healthcare
+          ? [ShiftType.watch24, ShiftType.off, ShiftType.off]
+          : [
+              ShiftType.morning,
+              ShiftType.morning,
+              ShiftType.evening,
+              ShiftType.evening,
+              ShiftType.night,
+              ShiftType.night,
+              ShiftType.off,
+              ShiftType.off,
+            ];
+      for (int d = 1; d <= daysInMonth; d++) {
+        parsedByDay[d] = (
+          shift: fallbackCycle[(d - 1) % fallbackCycle.length],
+          overtime: 0.0,
+        );
+      }
+    }
+
+    final result = <({int day, ShiftType shift, double overtime})>[];
+    for (int d = 1; d <= daysInMonth; d++) {
+      final item = parsedByDay[d];
+      if (item != null) {
+        result.add((day: d, shift: item.shift, overtime: item.overtime));
+      }
+    }
+    return result;
+  }
+
+  void applyVerifiedOcrSchedule(
+    List<({int day, ShiftType shift, double overtime})> verifiedDays,
+  ) {
+    final wpId = _settings.activeWorkplaceId;
+    for (final item in verifiedDays) {
+      final date = DateTime(_selectedYear, _selectedMonth, item.day);
+      final existing = entryForDate(date);
+      final key = PayrollEngine2027.formatDateKey(date);
+      final holiday = PayrollEngine2027.getHoliday(date, _remoteHolidays);
+      final mult = holiday != null
+          ? _settings.holidayMultiplier
+          : (date.weekday >= DateTime.saturday
+              ? _settings.weekendMultiplier
+              : _settings.weekdayMultiplier);
+      _allEntries[_storageKey(wpId, key)] = existing.copyWith(
+        workplaceId: wpId,
+        shift: item.shift,
+        overtimeHours: item.overtime > 0 ? item.overtime : existing.overtimeHours,
+        multiplier: mult,
+      );
+    }
+    _celebrationSignal++;
+    notifyListeners();
+    unawaited(_persistEntries());
+    unawaited(dispatchRealNotification(
+      title: trEn(
+        'Çizelge Takvime Aktarıldı',
+        'Photo Roster Applied to Calendar',
+      ),
+      body: trEn(
+        '${verifiedDays.length} günlük doğrulanmış vardiya planınız 2027 takvimine işlendi.',
+        '${verifiedDays.length} verified shift entries imported into your calendar.',
+      ),
+    ));
   }
 
   void switchWorkplace(String workplaceId) {
