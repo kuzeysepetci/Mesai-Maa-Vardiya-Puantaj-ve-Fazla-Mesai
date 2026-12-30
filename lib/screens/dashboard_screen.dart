@@ -1344,7 +1344,8 @@ class DashboardScreen extends StatelessWidget {
     );
   }
 
-  /// 4–5. Görsel (My Work Shift Planner) tarzı ferah "Bugün Çalışıyorsun" + 2×2 "Hızlı İşlemler" Kartı
+  /// 2. Görsel (My Work Shift Planner) birebir uyarlaması:
+  /// Ferah "Bugün Çalışıyorsun" (canlı bitiş geri sayımı + 3 sütun ince çizgi) + 2×2 tam oval beyaz kapsül "Hızlı İşlemler"
   Widget _buildGlobalGlanceStatusStrip(
       BuildContext context, AppThemePreset theme) {
     final t = controller.trEn;
@@ -1354,40 +1355,50 @@ class DashboardScreen extends StatelessWidget {
         : controller.settings.baseNetSalary / 30.0;
     final masked = controller.settings.hideBalances;
 
+    // Canlı "Bitişe Kalan" tahmini geri sayım
+    final now = DateTime.now();
+    int endHour = 16;
+    if (glance.todayShift == ShiftType.evening) endHour = 24;
+    if (glance.todayShift == ShiftType.night) endHour = 8;
+    final minsLeft = ((endHour * 60) - (now.hour * 60 + now.minute));
+    final safeMins = minsLeft > 0 ? minsLeft : (minsLeft + 24 * 60);
+    final remH = (safeMins ~/ 60).toString().padLeft(2, '0');
+    final remM = (safeMins % 60).toString().padLeft(2, '0');
+
     Widget quickPillBtn({
       required IconData icon,
       required String label,
       required VoidCallback onTap,
     }) {
       return InkWell(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(999),
         onTap: () {
           HapticFeedback.selectionClick();
           onTap();
         },
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
           decoration: BoxDecoration(
-            color: theme.isDark ? theme.surfaceAlt : Colors.white,
-            borderRadius: BorderRadius.circular(24),
+            color: theme.isDark ? theme.surface : Colors.white,
+            borderRadius: BorderRadius.circular(999),
             border: Border.all(
               color: theme.isDark
                   ? Colors.white.withValues(alpha: 0.08)
-                  : const Color(0xFFE2ECFA),
+                  : Colors.white,
             ),
             boxShadow: [
               BoxShadow(
                 color: const Color(0xFF0F172A)
-                    .withValues(alpha: theme.isDark ? 0.25 : 0.045),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
+                    .withValues(alpha: theme.isDark ? 0.30 : 0.065),
+                blurRadius: 14,
+                offset: const Offset(0, 5),
               ),
             ],
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 17, color: theme.primary),
+              Icon(icon, size: 17.5, color: theme.primary),
               const SizedBox(width: 7),
               Flexible(
                 child: Text(
@@ -1395,7 +1406,7 @@ class DashboardScreen extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.w800,
                     color: theme.textPrimary,
                   ),
@@ -1414,7 +1425,7 @@ class DashboardScreen extends StatelessWidget {
         final workingTodayCard = StyledCard(
           theme: theme,
           onTap: onOpenCalendar,
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(18),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1430,17 +1441,19 @@ class DashboardScreen extends StatelessWidget {
                               ? t('Bugün Çalışıyorsun', 'Working Today')
                               : t('Bugün Dinlenme Günü', 'Day Off Today'),
                           style: TextStyle(
-                            fontSize: 16,
+                            fontSize: 18,
                             fontWeight: FontWeight.w900,
-                            letterSpacing: -0.3,
+                            letterSpacing: -0.4,
                             color: theme.textPrimary,
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${glance.greeting} • ${glance.todayShift.hoursRange}',
+                          glance.todayShift.isWorkingDay
+                              ? '${t("Vardiya saati", "Schedule")}: ${glance.todayShift.hoursRange}'
+                              : '${glance.greeting} • ${t("İyi dinlenmeler", "Enjoy your rest")}',
                           style: TextStyle(
-                            fontSize: 11.5,
+                            fontSize: 12,
                             fontWeight: FontWeight.w600,
                             color: theme.textSecondary,
                           ),
@@ -1452,40 +1465,50 @@ class DashboardScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Text(
-                        t('SIRADAKİ', 'NEXT UP'),
+                        glance.todayShift.isWorkingDay
+                            ? t('BİTİŞE KALAN', 'ENDS IN')
+                            : t('SIRADAKİ', 'NEXT UP'),
                         style: TextStyle(
                           fontSize: 9.5,
                           fontWeight: FontWeight.w800,
-                          letterSpacing: 0.5,
+                          letterSpacing: 0.6,
                           color: theme.textSecondary,
                         ),
                       ),
-                      const SizedBox(height: 2),
+                      Container(
+                        width: 66,
+                        height: 1,
+                        margin: const EdgeInsets.symmetric(vertical: 4),
+                        color: theme.cardBorder,
+                      ),
                       Text(
-                        glance.nextShiftText,
+                        glance.todayShift.isWorkingDay
+                            ? '${remH}s ${remM}dk'
+                            : glance.nextShiftText,
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: 14.5,
                           fontWeight: FontWeight.w900,
-                          color: theme.primary,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                          color: theme.textPrimary,
                         ),
                       ),
                     ],
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               Row(
                 children: [
                   Icon(glance.todayShift.icon,
-                      size: 19, color: glance.todayShift.badgeColor),
-                  const SizedBox(width: 7),
+                      size: 23, color: glance.todayShift.badgeColor),
+                  const SizedBox(width: 9),
                   Expanded(
                     child: Text(
-                      glance.todayShift.label,
+                      '${glance.todayShift.label} ${glance.todayShift.isWorkingDay ? t("Vardiyası", "Shift") : ""}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 13.5,
+                        fontSize: 14.5,
                         fontWeight: FontWeight.w800,
                         color: theme.textPrimary,
                       ),
@@ -1494,11 +1517,11 @@ class DashboardScreen extends StatelessWidget {
                   const SizedBox(width: 6),
                   Flexible(
                     child: Container(
-                      padding:
-                          const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 9, vertical: 3.5),
                       decoration: BoxDecoration(
                         color: const Color(0xFF059669).withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
                         '${t("İzin", "Off")}: ${glance.nextOffText}',
@@ -1514,8 +1537,9 @@ class DashboardScreen extends StatelessWidget {
                   ),
                 ],
               ),
-              Divider(height: 18, color: theme.cardBorder),
+              const SizedBox(height: 14),
               Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
                     flex: 4,
@@ -1531,10 +1555,14 @@ class DashboardScreen extends StatelessWidget {
                             color: theme.textSecondary,
                           ),
                         ),
-                        const SizedBox(height: 3),
+                        Container(
+                          height: 1,
+                          margin: const EdgeInsets.only(top: 4, bottom: 6, right: 10),
+                          color: theme.cardBorder,
+                        ),
                         Text(
                           controller.settings.activeWorkplace.name,
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 12.5,
@@ -1559,7 +1587,11 @@ class DashboardScreen extends StatelessWidget {
                             color: theme.textSecondary,
                           ),
                         ),
-                        const SizedBox(height: 3),
+                        Container(
+                          height: 1,
+                          margin: const EdgeInsets.only(top: 4, bottom: 6, right: 10),
+                          color: theme.cardBorder,
+                        ),
                         Text(
                           glance.todayShift == ShiftType.watch24
                               ? '24.0s'
@@ -1567,7 +1599,7 @@ class DashboardScreen extends StatelessWidget {
                                   ? '7.5s'
                                   : '0s'),
                           style: TextStyle(
-                            fontSize: 13,
+                            fontSize: 14,
                             fontWeight: FontWeight.w900,
                             color: theme.textPrimary,
                           ),
@@ -1578,10 +1610,10 @@ class DashboardScreen extends StatelessWidget {
                   Expanded(
                     flex: 4,
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          t('GÜNLÜK KAZANÇ', 'EST. PAY'),
+                          t('TAHMİNİ KAZANÇ', 'ESTIMATED PAY'),
                           style: TextStyle(
                             fontSize: 9,
                             fontWeight: FontWeight.w800,
@@ -1589,14 +1621,26 @@ class DashboardScreen extends StatelessWidget {
                             color: theme.textSecondary,
                           ),
                         ),
-                        const SizedBox(height: 3),
+                        Container(
+                          height: 1,
+                          margin: const EdgeInsets.only(top: 4, bottom: 6),
+                          color: theme.cardBorder,
+                        ),
                         Text(
                           formatTL(dailyEst, decimals: 0, masked: masked),
                           style: TextStyle(
-                            fontSize: 13.5,
+                            fontSize: 14.5,
                             fontWeight: FontWeight.w900,
                             fontFeatures: const [FontFeature.tabularFigures()],
-                            color: theme.primary,
+                            color: theme.textPrimary,
+                          ),
+                        ),
+                        Text(
+                          'TL / ${t("Gün", "Day")}',
+                          style: TextStyle(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.w700,
+                            color: theme.textSecondary,
                           ),
                         ),
                       ],
@@ -1608,37 +1652,49 @@ class DashboardScreen extends StatelessWidget {
           ),
         );
 
-        final quickActionsCard = StyledCard(
-          theme: theme,
-          padding: const EdgeInsets.all(15),
+        final quickActionsCard = Container(
+          padding: const EdgeInsets.all(17),
+          decoration: BoxDecoration(
+            color: theme.isDark
+                ? theme.surface.withValues(alpha: 0.80)
+                : const Color(0xFFF3F7FE),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+              color: theme.isDark
+                  ? Colors.white.withValues(alpha: 0.08)
+                  : const Color(0xFFE0EBF9),
+            ),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 t('Hızlı İşlemler', 'Quick Actions'),
                 style: TextStyle(
-                  fontSize: 15,
+                  fontSize: 16.5,
                   fontWeight: FontWeight.w900,
+                  letterSpacing: -0.3,
                   color: theme.textPrimary,
                 ),
               ),
+              const SizedBox(height: 2),
               Text(
                 t('Planlayıcın için tek dokunuşlu kısayollar',
-                    'Fast controls for your shift planner'),
-                style: TextStyle(fontSize: 11, color: theme.textSecondary),
+                    'Fast controls for your planner.'),
+                style: TextStyle(fontSize: 11.5, color: theme.textSecondary),
               ),
-              const SizedBox(height: 11),
+              Divider(height: 20, color: theme.cardBorder),
               Row(
                 children: [
                   Expanded(
                     child: quickPillBtn(
                       icon: Icons.add_rounded,
-                      label: t('+2s Mesai Ekle', '+2h Overtime'),
+                      label: t('+2s Mesai Ekle', 'Add Shift'),
                       onTap: () =>
                           controller.quickAddOvertimeToActiveDay(2.0),
                     ),
                   ),
-                  const SizedBox(width: 9),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: quickPillBtn(
                       icon: Icons.document_scanner_outlined,
@@ -1648,17 +1704,17 @@ class DashboardScreen extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 9),
+              const SizedBox(height: 10),
               Row(
                 children: [
                   Expanded(
                     child: quickPillBtn(
                       icon: Icons.swap_horiz_rounded,
-                      label: t('Vardiya Takası', 'Log Swap'),
+                      label: t('Vardiya Takası', 'Rotation / Swap'),
                       onTap: () => showShiftSwapSheet(context, controller),
                     ),
                   ),
-                  const SizedBox(width: 9),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: quickPillBtn(
                       icon: Icons.credit_card_outlined,
@@ -2163,40 +2219,83 @@ class DashboardScreen extends StatelessWidget {
     final dayNames = controller.isEnglish
         ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
         : ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+    final masked = controller.settings.hideBalances;
+    final summary = controller.currentSummary;
+    final weeklyEstPay = summary.netTakeHome / 4.2;
 
-    return StyledCard(
-      theme: theme,
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+    int weekShiftCount = 0;
+    double weekHours = 0;
+    for (int i = 0; i < 7; i++) {
+      final dNum = (startDay + i).clamp(1, daysInMonth);
+      final d = DateTime(controller.selectedYear, controller.selectedMonth, dNum);
+      final e = controller.entryForDate(d);
+      final eff = e.shift != ShiftType.none
+          ? e.shift
+          : (d.weekday >= DateTime.saturday ? ShiftType.off : ShiftType.morning);
+      if (eff.isWorkingDay) {
+        weekShiftCount++;
+        weekHours += (eff == ShiftType.watch24 ? 24.0 : 7.5) + e.overtimeHours;
+      } else {
+        weekHours += e.overtimeHours;
+      }
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: theme.isDark
+            ? theme.surface.withValues(alpha: 0.80)
+            : const Color(0xFFF2F8F4),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: theme.isDark
+              ? Colors.white.withValues(alpha: 0.08)
+              : const Color(0xFFDCECE2),
+        ),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Icons.view_week_rounded, size: 16, color: theme.primary),
-              const SizedBox(width: 6),
               Expanded(
-                child: Text(
-                  t('7 Günlük Vardiya Widget Şeridi (${controller.settings.occupation.label})',
-                      '7-Day Shift Strip (${controller.settings.occupation.label})'),
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w800,
-                    color: theme.textPrimary,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      t('Bu Hafta', 'This Week'),
+                      style: TextStyle(
+                        fontSize: 16.5,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -0.3,
+                        color: theme.textPrimary,
+                      ),
+                    ),
+                    Text(
+                      t('Haftalık vardiya, saat ve kazanç özetin',
+                          'Your current weekly overview.'),
+                      style:
+                          TextStyle(fontSize: 11.5, color: theme.textSecondary),
+                    ),
+                  ],
                 ),
               ),
               InkWell(
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(10),
                 onTap: () => showPhotoRosterOcrSheet(context, controller),
-                child: Padding(
+                child: Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: theme.isDark ? theme.surfaceAlt : Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: theme.cardBorder),
+                  ),
                   child: Row(
                     children: [
                       Icon(Icons.document_scanner_outlined,
                           size: 14, color: theme.primary),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: 5),
                       Text(
                         t('Fotoğraftan Oku', 'Photo OCR'),
                         style: TextStyle(
@@ -2211,7 +2310,89 @@ class DashboardScreen extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
+          // 2. Görsel ("This Week": SHIFTS | HOURS | ESTIMATED PAY) 3 sütun
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      t('VARDİYA', 'SHIFTS'),
+                      style: TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.5,
+                        color: theme.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '$weekShiftCount ${t("Gün", "Days")}',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w900,
+                        color: theme.textPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      t('SAAT', 'HOURS'),
+                      style: TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.5,
+                        color: theme.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${weekHours.toStringAsFixed(1)}s',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w900,
+                        color: theme.textPrimary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      t('TAHMİNİ KAZANÇ', 'ESTIMATED PAY'),
+                      style: TextStyle(
+                        fontSize: 9,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.5,
+                        color: theme.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      formatTL(weeklyEstPay, decimals: 0, masked: masked),
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w900,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        color: theme.accent,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
           Row(
             children: [
               for (int i = 0; i < 7; i++)

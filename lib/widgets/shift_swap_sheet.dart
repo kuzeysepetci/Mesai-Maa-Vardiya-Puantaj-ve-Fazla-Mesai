@@ -54,54 +54,52 @@ void showShiftSwapSheet(BuildContext context, AppController controller) {
                     ),
                   ),
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(ctx),
-                        child: Text(t('İptal', 'Cancel')),
-                      ),
-                      Text(
-                        t('Vardiya Takası Kaydet', 'Log Shift Swap'),
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w900,
-                          color: theme.textPrimary,
-                        ),
-                      ),
-                      TextButton(
-                        onPressed: () {
-                          HapticFeedback.heavyImpact();
-                          final colleague = colleagueCtrl.text.trim().isEmpty
-                              ? t('İş Arkadaşı', 'Colleague')
-                              : colleagueCtrl.text.trim();
-                          final existing = controller.entryForDate(selectedDate);
-                          final swapNote = isSwapMode
-                              ? 'Takas: $colleague ($status)'
-                              : 'Devir: $colleague ($status)';
-                          controller.upsertEntry(
-                            existing.copyWith(
-                              shift: newShiftForYou,
-                              note: swapNote,
+                      const SizedBox(width: 40),
+                      Expanded(
+                        child: Center(
+                          child: Container(
+                            width: 46,
+                            height: 46,
+                            decoration: const BoxDecoration(
+                              color: Color(0xFF1D4ED8),
+                              shape: BoxShape.circle,
                             ),
-                            celebrate: true,
-                          );
-                          Navigator.pop(ctx);
-                          controller.dispatchRealNotification(
-                            title: t('Vardiya Takası İşlendi',
-                                'Shift Swap Saved'),
-                            body:
-                                '${selectedDate.day} $monthName → ${newShiftForYou.label} ($swapNote)',
-                          );
-                        },
-                        child: Text(
-                          t('Kaydet', 'Add'),
-                          style: TextStyle(
-                            fontWeight: FontWeight.w900,
-                            color: theme.primary,
+                            child: const Icon(Icons.swap_horiz_rounded,
+                                color: Colors.white, size: 24),
                           ),
                         ),
                       ),
+                      IconButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        icon: Icon(Icons.close_rounded,
+                            color: theme.textSecondary),
+                      ),
                     ],
+                  ),
+                  const SizedBox(height: 8),
+                  Center(
+                    child: Text(
+                      t('Vardiya Takası & Devir', 'Offer or Swap Shift'),
+                      style: TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -0.3,
+                        color: theme.textPrimary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Center(
+                    child: Text(
+                      t('İş arkadaşıyla değiştirdiğin veya devrettiğin vardiyayı saniyeler içinde takvimine işle.',
+                          'Record a shift trade or cover with a teammate in seconds.'),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: theme.textSecondary,
+                      ),
+                    ),
                   ),
                   const SizedBox(height: 10),
                   Text(
@@ -342,6 +340,62 @@ void showShiftSwapSheet(BuildContext context, AppController controller) {
                           onSelected: (_) => setSheetState(() => status = st),
                         ),
                     ],
+                  ),
+                  const SizedBox(height: 16),
+                  Center(
+                    child: TextButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: Text(
+                        t('Vazgeç', 'Cancel'),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: theme.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: const Color(0xFF0B1324),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 15),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                      onPressed: () {
+                        HapticFeedback.heavyImpact();
+                        final colleague = colleagueCtrl.text.trim().isEmpty
+                            ? t('İş Arkadaşı', 'Colleague')
+                            : colleagueCtrl.text.trim();
+                        final existing = controller.entryForDate(selectedDate);
+                        final swapNote = isSwapMode
+                            ? 'Takas: $colleague ($status)'
+                            : 'Devir: $colleague ($status)';
+                        controller.upsertEntry(
+                          existing.copyWith(
+                            shift: newShiftForYou,
+                            note: swapNote,
+                          ),
+                          celebrate: true,
+                        );
+                        Navigator.pop(ctx);
+                        controller.dispatchRealNotification(
+                          title: t('Vardiya Takası İşlendi',
+                              'Shift Swap Saved'),
+                          body:
+                              '${selectedDate.day} $monthName → ${newShiftForYou.label} ($swapNote)',
+                        );
+                      },
+                      child: Text(
+                        t('Takası Kaydet ve Takvime İşle', 'Save Shift Swap'),
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w900, fontSize: 14),
+                      ),
+                    ),
                   ),
                 ],
               ),
