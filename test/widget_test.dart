@@ -81,6 +81,15 @@ void main() {
     ctrl.toggleDashboardWidget('week_strip');
     expect(ctrl.settings.isWidgetEnabled('week_strip'), isTrue);
 
+    // Güvenlik testi: JSON yedek dosyası elle değiştirilerek bedava PRO açılamamalı!
+    final tamperedJson = ctrl
+        .exportBackupJson()
+        .replaceAll('"isPro": false', '"isPro": true')
+        .replaceAll('"adsRemovedLifetime": false', '"adsRemovedLifetime": true');
+    expect(ctrl.importBackupJson(tamperedJson), isTrue);
+    expect(ctrl.settings.isPro, isFalse);
+    expect(ctrl.settings.adsRemovedLifetime, isFalse);
+
     // İngilizce dil desteği
     ctrl.toggleLanguage();
     expect(ctrl.isEnglish, isTrue);

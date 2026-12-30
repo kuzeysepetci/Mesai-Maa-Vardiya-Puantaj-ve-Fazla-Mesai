@@ -960,7 +960,7 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                 ),
               ],
             )
-          else
+          else if (!MonetizationConfig.isMobilePlatform)
             Align(
               alignment: Alignment.centerRight,
               child: TextButton(
@@ -1330,20 +1330,23 @@ void showProPaywallModal(BuildContext context, AppController controller) {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      TextButton(
-                        onPressed: () {
-                          Navigator.pop(ctx);
-                          _simulateRewardedAdUnlock(context, controller);
-                        },
-                        child: Text(
-                          '24s Ücretsiz PRO Dene',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: theme.primary,
+                      if (!controller.settings.hasActivePro)
+                        TextButton(
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            _simulateRewardedAdUnlock(context, controller);
+                          },
+                          child: Text(
+                            '24s Ücretsiz PRO Dene',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: theme.primary,
+                            ),
                           ),
-                        ),
-                      ),
+                        )
+                      else
+                        const SizedBox.shrink(),
                       TextButton(
                         onPressed: () async {
                           await MonetizationService.instance.restorePurchases();

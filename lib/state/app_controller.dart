@@ -1282,8 +1282,14 @@ class AppController extends ChangeNotifier {
     try {
       final decoded = jsonDecode(rawJson) as Map<String, dynamic>;
       if (decoded['settings'] != null) {
-        _settings =
+        final imported =
             UserSettings.fromJson(decoded['settings'] as Map<String, dynamic>);
+        // GÜVENLİK: Yedek JSON dosyası düzenlenerek bedava PRO / Reklamsız açılmasını engelle!
+        _settings = imported.copyWith(
+          isPro: _settings.isPro,
+          adsRemovedLifetime: _settings.adsRemovedLifetime,
+          rewardedProUntilIso: _settings.rewardedProUntilIso,
+        );
       }
       if (decoded['entries'] != null) {
         final map = decoded['entries'] as Map<String, dynamic>;

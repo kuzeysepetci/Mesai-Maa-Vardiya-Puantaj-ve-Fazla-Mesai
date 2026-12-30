@@ -12,6 +12,7 @@ class MonetizationService {
 
   bool _initialized = false;
   bool _storeAvailable = false;
+  bool _purchaseInProgress = false;
   StreamSubscription<List<PurchaseDetails>>? _purchaseSub;
   final Map<String, ProductDetails> _products = {};
   RewardedAd? _rewardedAd;
@@ -71,7 +72,12 @@ class MonetizationService {
         MonetizationConfig.allProductIds,
       );
       for (final p in response.productDetails) {
-        _products[p.id] = p;
+        final existing = _products[p.id];
+        // Google Play aboneliklerde birden fazla teklif (3g ücretsiz deneme + temel plan)
+        // döndürebilir; kullanıcıya en avantajlı (ücretsiz deneme/düşük ilk fiyat) teklifi koru.
+        if (existing == null || p.rawPrice < existing.rawPrice) {
+          _products[p.id] = p;
+        }
       }
     } catch (e) {
       debugPrint('IAP queryProductDetails error: $e');
@@ -95,6 +101,10 @@ class MonetizationService {
       return true;
     }
 
+    if (_purchaseInProgress) {
+      return true;
+    }
+
     var product = _products[productId];
     if (product == null) {
       await refreshStoreProducts();
@@ -108,8 +118,18 @@ class MonetizationService {
       return true;
     }
 
-    final purchaseParam = PurchaseParam(productDetails: product);
-    await InAppPurchase.instance.buyNonConsumable(purchaseParam: purchaseParam);
+    _purchaseInProgress = true;
+    try {
+      final purchaseParam = PurchaseParam(productDetails: product);
+      await InAppPurchase.instance
+          .buyNonConsumable(purchaseParam: purchaseParam);
+    } catch (e) {
+      _purchaseInProgress = false;
+      _onStatusMessage?.call(
+        'Ödeme penceresi açılamadı. Lütfen tekrar deneyin.',
+      );
+      debugPrint('IAP buyNonConsumable error: $e');
+    }
     return true;
   }
 
@@ -127,6 +147,9 @@ class MonetizationService {
 
   Future<void> _handlePurchaseUpdates(List<PurchaseDetails> purchases) async {
     for (final p in purchases) {
+      if (p.status != PurchaseStatus.pending) {
+        _purchaseInProgress = false;
+      }
       if (p.status == PurchaseStatus.purchased ||
           p.status == PurchaseStatus.restored) {
         if (p.productID == MonetizationConfig.productIdRemoveAds) {
@@ -140,6 +163,8 @@ class MonetizationService {
             'Kuzey Studio Reklamsız + PRO lisansınız doğrulandı.',
           );
         }
+      } else if (p.status == PurchaseStatus.canceled) {
+        _onStatusMessage?.call('Satın alma işlemi iptal edildi.');
       } else if (p.status == PurchaseStatus.error) {
         _onStatusMessage?.call(
           'Ödeme tamamlanamadı: ${p.error?.message ?? "İşlem iptal edildi"}',
@@ -148,7 +173,11 @@ class MonetizationService {
 
       // KRİTİK: Google Play 3 gün içinde completePurchase çağrılmazsa ödemeyi otomatik iade eder!
       if (p.pendingCompletePurchase) {
-        await InAppPurchase.instance.completePurchase(p);
+        try {
+          await InAppPurchase.instance.completePurchase(p);
+        } catch (e) {
+          debugPrint('completePurchase error: $e');
+        }
       }
     }
   }
