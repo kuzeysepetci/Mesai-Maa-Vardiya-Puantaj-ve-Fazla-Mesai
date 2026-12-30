@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
@@ -137,6 +138,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 const SizedBox(height: 10),
                 StaggeredReveal(
                   index: 1,
+                  child: _buildShiftCalendarGlanceHeader(theme),
+                ),
+                const SizedBox(height: 10),
+                StaggeredReveal(
+                  index: 2,
                   child: _buildPaintBrushToolbar(theme),
                 ),
                 const SizedBox(height: 14),
@@ -165,7 +171,77 @@ class _CalendarScreenState extends State<CalendarScreen> {
     );
   }
 
-  /// SuperShift iOS tarzı üst renk şeritli, canlı kapsüllü gün hücresi
+  /// Shift Calendar (Global iOS/Android) tarzı Bugün / Sonraki Vardiya / Sonraki İzin Özeti
+  Widget _buildShiftCalendarGlanceHeader(AppThemePreset theme) {
+    final ctrl = widget.controller;
+    final t = ctrl.trEn;
+    final glance = ctrl.shiftGlanceSummary;
+
+    Widget rowItem(String label, String val, Color dotCol) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3.5),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 118,
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.5,
+                  color: theme.textSecondary,
+                ),
+              ),
+            ),
+            Container(
+              width: 7,
+              height: 7,
+              margin: const EdgeInsets.only(right: 8),
+              decoration: BoxDecoration(color: dotCol, shape: BoxShape.circle),
+            ),
+            Expanded(
+              child: Text(
+                val,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                  color: theme.textPrimary,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return StyledCard(
+      theme: theme,
+      padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
+      child: Column(
+        children: [
+          rowItem(
+            t('BUGÜN', 'TODAY'),
+            glance.todayText,
+            glance.todayShift.badgeColor,
+          ),
+          rowItem(
+            t('SONRAKİ VARDİYA', 'NEXT SHIFT'),
+            glance.nextShiftText,
+            theme.primary,
+          ),
+          rowItem(
+            t('SONRAKİ İZİN', 'NEXT DAYS OFF'),
+            glance.nextOffText,
+            const Color(0xFF10B981),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Supershift & Shift Calendar tarzı tam genişlik renkli etiket çubuklu gün hücresi
   Widget _buildSuperShiftDayCell(
       BuildContext context, AppThemePreset theme, DateTime date) {
     final ctrl = widget.controller;
@@ -173,11 +249,15 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final entry = ctrl.entries[key];
     final holiday = PayrollEngine2027.getHoliday(date, ctrl.remoteHolidays);
     final isWeekend = date.weekday >= DateTime.saturday;
-    final hasShift = entry != null && entry.shift != ShiftType.none;
+    final hasExplicitShift = entry != null && entry.shift != ShiftType.none;
+    final effectiveShift = hasExplicitShift
+        ? entry.shift
+        : (isWeekend ? ShiftType.off : ShiftType.morning);
     final hasOvertime = entry != null && entry.overtimeHours > 0;
-    final accentColor = hasShift
-        ? entry.shift.badgeColor
-        : (holiday != null ? theme.danger : Colors.transparent);
+    final pillColor = effectiveShift.badgeColor;
+    final isToday = date.year == DateTime.now().year &&
+        date.month == DateTime.now().month &&
+        date.day == DateTime.now().day;
 
     return GestureDetector(
       onTap: () {
@@ -199,99 +279,93 @@ class _CalendarScreenState extends State<CalendarScreen> {
         _openDayEditSheet(context, date);
       },
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
+        duration: const Duration(milliseconds: 180),
         curve: Curves.easeOutCubic,
+        padding: const EdgeInsets.symmetric(horizontal: 3.5, vertical: 4),
         decoration: BoxDecoration(
-          gradient: hasShift
-              ? LinearGradient(
-                  colors: [
-                    entry.shift.badgeColor.withValues(alpha: 0.26),
-                    entry.shift.badgeColor.withValues(alpha: 0.08),
-                  ],
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                )
-              : null,
-          color: hasShift
-              ? null
+          color: hasExplicitShift
+              ? pillColor.withValues(alpha: theme.isDark ? 0.16 : 0.10)
               : (holiday != null
-                  ? theme.danger.withValues(alpha: 0.11)
-                  : theme.surfaceAlt.withValues(alpha: 0.58)),
-          borderRadius: BorderRadius.circular(13),
+                  ? theme.danger.withValues(alpha: 0.08)
+                  : (theme.isDark
+                      ? theme.surfaceAlt.withValues(alpha: 0.55)
+                      : Colors.white)),
+          borderRadius: BorderRadius.circular(11),
           border: Border.all(
-            color: hasOvertime
-                ? theme.secondary
-                : (hasShift
-                    ? entry.shift.badgeColor.withValues(alpha: 0.65)
-                    : (holiday != null
-                        ? theme.danger.withValues(alpha: 0.55)
-                        : theme.cardBorder.withValues(alpha: 0.45))),
-            width: hasOvertime ? 1.6 : 1.0,
+            color: isToday
+                ? theme.primary
+                : (hasOvertime
+                    ? theme.secondary
+                    : (hasExplicitShift
+                        ? pillColor.withValues(alpha: 0.45)
+                        : theme.cardBorder.withValues(alpha: 0.70))),
+            width: (isToday || hasOvertime) ? 1.6 : 0.9,
           ),
         ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(12),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              // SuperShift üst renk çizgisi
-              Container(
-                height: 3.2,
-                color: accentColor,
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 5),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      '${date.day}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w900,
-                        color: holiday != null
-                            ? theme.danger
-                            : (isWeekend ? theme.secondary : theme.textPrimary),
-                      ),
-                    ),
-                    if (holiday != null)
-                      Icon(Icons.star_rounded, size: 11, color: theme.danger),
-                  ],
-                ),
-              ),
-              if (hasShift)
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: entry.shift.badgeColor,
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(
-                    entry.shift.shortCode,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w900,
-                    ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text(
+                  '${date.day}',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w900,
+                    color: holiday != null
+                        ? theme.danger
+                        : (isWeekend ? theme.secondary : theme.textPrimary),
                   ),
                 ),
-              if (hasOvertime)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 3),
-                  child: Text(
-                    '+${entry.overtimeHours.toStringAsFixed(entry.overtimeHours % 1 == 0 ? 0 : 1)}s',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w900,
-                      color: theme.secondary,
-                    ),
+                if (holiday != null)
+                  Icon(Icons.star_rounded, size: 10, color: theme.danger),
+              ],
+            ),
+            // Supershift tam genişlik renkli etiket çubuğu
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2.2),
+              decoration: BoxDecoration(
+                color: hasExplicitShift
+                    ? pillColor
+                    : pillColor.withValues(alpha: theme.isDark ? 0.28 : 0.16),
+                borderRadius: BorderRadius.circular(5),
+              ),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  effectiveShift == ShiftType.off
+                      ? ctrl.trEn('İzin', 'Off')
+                      : (effectiveShift == ShiftType.watch24
+                          ? ctrl.trEn('Nöbet', '24h')
+                          : effectiveShift.label),
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: hasExplicitShift
+                        ? Colors.white
+                        : (theme.isDark ? Colors.white70 : pillColor),
+                    fontSize: 9,
+                    fontWeight: FontWeight.w900,
                   ),
-                )
-              else
-                const SizedBox(height: 8),
-            ],
-          ),
+                ),
+              ),
+            ),
+            if (hasOvertime)
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  '+${entry.overtimeHours.toStringAsFixed(entry.overtimeHours % 1 == 0 ? 0 : 1)}s',
+                  style: TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w900,
+                    color: theme.secondary,
+                  ),
+                ),
+              )
+            else
+              const SizedBox(height: 6),
+          ],
         ),
       ),
     );
@@ -620,26 +694,22 @@ class _CalendarScreenState extends State<CalendarScreen> {
               ),
             ),
             const SizedBox(width: 6),
-            IconButton(
-              tooltip: ctrl.trEn('Aile Vardiya Paylaş', 'Share Family Roster'),
-              onPressed: () {
-                final txt = ctrl.buildFamilyScheduleShareText();
-                Clipboard.setData(ClipboardData(text: txt));
-                SharePlus.instance.share(ShareParams(text: txt));
-                ctrl.dispatchRealNotification(
-                  title: ctrl.trEn('Vardiya Çizelgesi Hazır', 'Roster Copied'),
-                  body: ctrl.trEn(
-                      'Panoya kopyalandı, WhatsApp\'ta paylaşabilirsiniz.',
-                      'Copied to clipboard for family/team sharing.'),
-                );
-              },
-              icon: Icon(Icons.share_outlined, color: theme.primary, size: 20),
+            OutlinedButton.icon(
+              onPressed: () => _openShiftCalendarActionMenu(context),
+              icon: Icon(Icons.ios_share_rounded,
+                  size: 15, color: theme.primary),
+              label: Text(
+                ctrl.trEn('Paylaş & Takvim', 'Export & Menu'),
+                style:
+                    const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+              ),
             ),
+            const SizedBox(width: 6),
             FilledButton.icon(
               onPressed: () => _openRotationWizardSheet(context),
               icon: const Icon(Icons.auto_fix_high_rounded, size: 16),
               label: Text(
-                ctrl.trEn('Döngü Sihirbazı', 'Cycle Wizard'),
+                ctrl.trEn('Döngü', 'Cycle'),
                 style:
                     const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
               ),
@@ -647,6 +717,190 @@ class _CalendarScreenState extends State<CalendarScreen> {
           ],
         ),
       ],
+    );
+  }
+
+  /// Shift Calendar (1. Görsel) & Supershift (4. Görsel) tarzı Pastel İkonlu İşlem & Takvim Aktarım Çekmecesi
+  void _openShiftCalendarActionMenu(BuildContext context) {
+    final ctrl = widget.controller;
+    final theme = ctrl.currentTheme;
+    final t = ctrl.trEn;
+    final monthName =
+        PayrollEngine2027.turkishMonths[ctrl.selectedMonth - 1];
+
+    Widget menuRow({
+      required IconData icon,
+      required Color iconColor,
+      required String title,
+      required String subtitle,
+      required VoidCallback onTap,
+    }) {
+      return ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        leading: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: iconColor.withValues(alpha: 0.14),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(icon, color: iconColor, size: 20),
+        ),
+        title: Text(
+          title,
+          style: TextStyle(
+            fontWeight: FontWeight.w800,
+            fontSize: 13.5,
+            color: theme.textPrimary,
+          ),
+        ),
+        subtitle: Text(
+          subtitle,
+          style: TextStyle(fontSize: 11.5, color: theme.textSecondary),
+        ),
+        trailing:
+            Icon(Icons.chevron_right_rounded, color: theme.textSecondary),
+        onTap: onTap,
+      );
+    }
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: theme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (ctx) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 12),
+                  decoration: BoxDecoration(
+                    color: theme.cardBorder,
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+                menuRow(
+                  icon: Icons.brush_rounded,
+                  iconColor: const Color(0xFFF59E0B),
+                  title: t('Vardiya Boyama Modu', 'Paint Shifts'),
+                  subtitle: t(
+                      'Takvimdeki günlere dokunarak hızlıca vardiya boyayın',
+                      'Tap days directly to paint Morning/Evening/Night shifts'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    setState(() => _brushKind = _BrushKind.shift);
+                  },
+                ),
+                menuRow(
+                  icon: Icons.document_scanner_outlined,
+                  iconColor: const Color(0xFF6366F1),
+                  title: t('Fotoğraftan Çizelge Oku (OCR)',
+                      'Scan Roster Photo (OCR)'),
+                  subtitle: t(
+                      'Kamera veya galeriden aylık vardiya tablosunu tarayın',
+                      'Import shifts automatically from a photo or screenshot'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    showPhotoRosterOcrSheet(context, ctrl);
+                  },
+                ),
+                menuRow(
+                  icon: Icons.tune_rounded,
+                  iconColor: const Color(0xFF2563EB),
+                  title: t('Vardiya Döngü Sihirbazı', 'Edit Rotation Cycle'),
+                  subtitle: t(
+                      '2+2+2, 24/48 veya özel döngünüzü 90 güne yayın',
+                      'Auto-fill 90 days with factory, hospital, or custom cycles'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _openRotationWizardSheet(context);
+                  },
+                ),
+                menuRow(
+                  icon: Icons.event_available_rounded,
+                  iconColor: const Color(0xFF059669),
+                  title: t('Google / Apple Takvim\'e Aktar (.ICS)',
+                      'Calendar Export (.ICS)'),
+                  subtitle: t(
+                      '$monthName ${ctrl.selectedYear} vardiyalarını telefon takvimine işle',
+                      'Sync $monthName shifts into Google, Apple, or Outlook Calendar'),
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    final downloaded = ctrl.downloadMonthIcsFile();
+                    if (!downloaded) {
+                      final ics = ctrl.exportMonthIcsForCalendar();
+                      final bytes = Uint8List.fromList(utf8.encode(ics));
+                      final fname =
+                          'Vardiya_${monthName}_${ctrl.selectedYear}.ics';
+                      await SharePlus.instance.share(
+                        ShareParams(
+                          files: [
+                            XFile.fromData(
+                              bytes,
+                              mimeType: 'text/calendar',
+                              name: fname,
+                            ),
+                          ],
+                          text:
+                              '$monthName ${ctrl.selectedYear} Vardiya Takvimi (.ics)',
+                        ),
+                      );
+                    }
+                    ctrl.dispatchRealNotification(
+                      title: t('Takvim Dosyası (.ICS) Hazır',
+                          'Calendar (.ICS) Exported'),
+                      body: t(
+                        'Dosyayı açarak tüm vardiyalarınızı Google veya Apple Takvim\'e tek tıkla ekleyebilirsiniz.',
+                        'Open the .ics file to add shifts to Google or Apple Calendar.',
+                      ),
+                    );
+                  },
+                ),
+                menuRow(
+                  icon: Icons.ios_share_rounded,
+                  iconColor: const Color(0xFF10B981),
+                  title: t('Aile & Ekip Vardiya Çizelgesi Paylaş',
+                      'Share Roster Summary'),
+                  subtitle: t(
+                      'Düzenli aylık özet metnini WhatsApp / Telegram\'a gönder',
+                      'Send clean monthly roster summary via WhatsApp or chat'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    final txt = ctrl.buildFamilyScheduleShareText();
+                    Clipboard.setData(ClipboardData(text: txt));
+                    SharePlus.instance.share(ShareParams(text: txt));
+                    ctrl.dispatchRealNotification(
+                      title: t('Vardiya Planı Kopyalandı', 'Roster Shared'),
+                      body: t('Düzenli aylık çizelge panoya da kopyalandı.',
+                          'Formatted monthly schedule copied to clipboard.'),
+                    );
+                  },
+                ),
+                menuRow(
+                  icon: Icons.notifications_active_outlined,
+                  iconColor: const Color(0xFFEF4444),
+                  title: t('Vardiya Hatırlatıcı Alarm Testi',
+                      'Test Shift Reminder'),
+                  subtitle: t(
+                      'Vardiyadan ${ctrl.settings.alarmMinutesBeforeShift} dk önce sesli bildirim gönderir',
+                      'Fires push notification before your shift begins'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    ctrl.scheduleRealShiftReminderCountdown(seconds: 4);
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 

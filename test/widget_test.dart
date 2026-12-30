@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:mesai_maas_2027/main.dart';
 import 'package:mesai_maas_2027/models/work_models.dart';
 import 'package:mesai_maas_2027/services/payroll_engine_2027.dart';
@@ -83,6 +84,12 @@ void main() {
     expect(proCsv, isNot(contains('FİLİGRAN')));
     ctrl.activatePro(lifetimeOrSub: false);
 
+    // Supershift tarzı Google/Apple Takvim (.ICS) dışa aktarım ve Glance testi
+    final ics = ctrl.exportMonthIcsForCalendar();
+    expect(ics, contains('BEGIN:VCALENDAR'));
+    expect(ics, contains('BEGIN:VEVENT'));
+    expect(ctrl.shiftGlanceSummary.todayText, isNotEmpty);
+
     // Widget özelleştirici
     ctrl.toggleDashboardWidget('week_strip');
     expect(ctrl.settings.isWidgetEnabled('week_strip'), isFalse);
@@ -123,6 +130,31 @@ void main() {
     expect(find.text('KUZEY STUDIO'), findsOneWidget);
     expect(find.text('Widget'), findsOneWidget);
     expect(find.text('Düzenle / Kalem'), findsOneWidget);
+
+    // Shift+ 4'lü Widget Galerisi taşma olmadan açılmalı
+    await tester.tap(find.text('Widget'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(find.textContaining('Global Widget Galerisi'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.close_rounded).first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+
+    // Vardiya sekmesinde Bugün / Sonraki Vardiya / Sonraki İzin ve Paylaş & Takvim menüsü çalışmalı
+    await tester.tap(find.text('Vardiya'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(find.text('BUGÜN'), findsOneWidget);
+    expect(find.text('SONRAKİ VARDİYA'), findsOneWidget);
+    expect(find.text('Paylaş & Takvim'), findsOneWidget);
+
+    // Ekstre sekmesinde Resmi Aylık Hakediş ve Puantaj Belgesi (PNG) görünmeli
+    await tester.tap(find.text('Ekstre').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+    expect(
+        find.text('RESMİ AYLIK HAKEDİŞ VE PUANTAJ BELGESİ'), findsOneWidget);
+    expect(find.text('Resmi Belge İndir (.PNG)'), findsOneWidget);
 
     for (final preset in AppThemes.presets) {
       controller.setTheme(preset.id);

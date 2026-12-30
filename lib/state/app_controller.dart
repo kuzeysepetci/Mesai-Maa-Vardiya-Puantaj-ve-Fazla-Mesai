@@ -1006,15 +1006,212 @@ class AppController extends ChangeNotifier {
     ));
   }
 
+  /// Shift Calendar & Shift It tarzı: Bugün, Sıradaki Vardiya, Sıradaki İzin ve Ay Dağılımı
+  ({
+    String greeting,
+    ShiftType todayShift,
+    String todayText,
+    String nextShiftText,
+    String nextOffText,
+    int morningCount,
+    int eveningCount,
+    int nightCount,
+    int offCount,
+  }) get shiftGlanceSummary {
+    final hour = DateTime.now().hour;
+    final greeting = hour < 12
+        ? trEn('Günaydın', 'Good morning')
+        : (hour < 18
+            ? trEn('İyi çalışmalar', 'Good afternoon')
+            : trEn('İyi akşamlar', 'Good evening'));
+
+    final daysInMonth = DateTime(_selectedYear, _selectedMonth + 1, 0).day;
+    final monthShort =
+        PayrollEngine2027.turkishMonths[_selectedMonth - 1].substring(0, 3);
+    final todayDate = _activeTargetDay();
+
+    ShiftType effectiveShift(DateTime d) {
+      final e = entryForDate(d);
+      if (e.shift != ShiftType.none) return e.shift;
+      if (_settings.workMode == WorkMode.dailyWage) {
+        return d.weekday == DateTime.sunday ? ShiftType.off : ShiftType.morning;
+      }
+      return d.weekday >= DateTime.saturday ? ShiftType.off : ShiftType.morning;
+    }
+
+    final todayS = effectiveShift(todayDate);
+    final todayEntry = entryForDate(todayDate);
+    final todayOt = todayEntry.overtimeHours > 0
+        ? ' (+${todayEntry.overtimeHours.toStringAsFixed(1)}s)'
+        : '';
+    final todayText = '${todayS.label} • ${todayS.hoursRange}$todayOt';
+
+    String nextShiftText = trEn('Planlı vardiya yok', 'No upcoming shift');
+    for (int i = 1; i <= 14; i++) {
+      final cand = todayDate.add(Duration(days: i));
+      final s = effectiveShift(cand);
+      if (s.isWorkingDay) {
+        final dayLbl = i == 1
+            ? trEn('Yarın', 'Tomorrow')
+            : '${cand.day} ${PayrollEngine2027.turkishMonths[cand.month - 1].substring(0, 3)}';
+        nextShiftText = '$dayLbl • ${s.label}';
+        break;
+      }
+    }
+
+    String nextOffText = trEn('Hafta sonu dinlenme', 'Weekend rest');
+    for (int i = 1; i <= 21; i++) {
+      final cand = todayDate.add(Duration(days: i));
+      final s = effectiveShift(cand);
+      if (!s.isWorkingDay) {
+        int streak = 1;
+        while (streak < 7 &&
+            !effectiveShift(cand.add(Duration(days: streak))).isWorkingDay) {
+          streak++;
+        }
+        final startLbl =
+            '${cand.day} ${PayrollEngine2027.turkishMonths[cand.month - 1].substring(0, 3)}';
+        if (streak > 1) {
+          final endD = cand.add(Duration(days: streak - 1));
+          nextOffText =
+              '$startLbl–${endD.day} $monthShort • $streak ${trEn("Gün", "Days")}';
+        } else {
+          nextOffText =
+              '${i == 1 ? trEn("Yarın", "Tomorrow") : startLbl} • 1 ${trEn("Gün", "Day")}';
+        }
+        break;
+      }
+    }
+
+    int mCnt = 0;
+    int eCnt = 0;
+    int nCnt = 0;
+    int oCnt = 0;
+    for (int d = 1; d <= daysInMonth; d++) {
+      final s = effectiveShift(DateTime(_selectedYear, _selectedMonth, d));
+      if (s == ShiftType.morning || s == ShiftType.none) {
+        mCnt++;
+      } else if (s == ShiftType.evening) {
+        eCnt++;
+      } else if (s == ShiftType.night || s == ShiftType.watch24) {
+        nCnt++;
+      } else {
+        oCnt++;
+      }
+    }
+
+    return (
+      greeting: greeting,
+      todayShift: todayS,
+      todayText: todayText,
+      nextShiftText: nextShiftText,
+      nextOffText: nextOffText,
+      morningCount: mCnt,
+      eveningCount: eCnt,
+      nightCount: nCnt,
+      offCount: oCnt,
+    );
+  }
+
+  /// Supershift tarzı Google Takvim / Apple Takvim / Outlook uyumlu (.ICS) Dışa Aktarım
+  String exportMonthIcsForCalendar() {
+    final daysInMonth = DateTime(_selectedYear, _selectedMonth + 1, 0).day;
+    final buf = StringBuffer();
+    buf.writeln('BEGIN:VCALENDAR');
+    buf.writeln('VERSION:2.0');
+    buf.writeln('PRODID:-//Kuzey Studio//Mesai ve Maas 2027//TR');
+    buf.writeln('CALSCALE:GREGORIAN');
+    buf.writeln('METHOD:PUBLISH');
+
+    String fmtIcsDate(DateTime d, int h, int m) {
+      final y = d.year.toString().padLeft(4, '0');
+      final mo = d.month.toString().padLeft(2, '0');
+      final da = d.day.toString().padLeft(2, '0');
+      final hh = h.toString().padLeft(2, '0');
+      final mm = m.toString().padLeft(2, '0');
+      return '$y$mo${da}T$hh${mm}00';
+    }
+
+    for (int d = 1; d <= daysInMonth; d++) {
+      final date = DateTime(_selectedYear, _selectedMonth, d);
+      final key = PayrollEngine2027.formatDateKey(date);
+      final e = entries[key];
+      final shift = (e != null && e.shift != ShiftType.none)
+          ? e.shift
+          : (date.weekday >= DateTime.saturday
+              ? ShiftType.off
+              : ShiftType.morning);
+
+      if (!shift.isWorkingDay && (e == null || e.overtimeHours <= 0)) {
+        continue;
+      }
+
+      int sh = 8, sm = 0, eh = 16, em = 0;
+      DateTime endDate = date;
+      if (shift == ShiftType.evening) {
+        sh = 16;
+        eh = 23;
+        em = 59;
+      } else if (shift == ShiftType.night) {
+        sh = 0;
+        eh = 8;
+      } else if (shift == ShiftType.watch24) {
+        sh = 8;
+        eh = 8;
+        endDate = date.add(const Duration(days: 1));
+      }
+
+      final otSuffix = (e != null && e.overtimeHours > 0)
+          ? ' (+${e.overtimeHours.toStringAsFixed(1)}s Mesai)'
+          : '';
+      final noteClean =
+          (e?.note ?? '').replaceAll('\n', ' ').replaceAll(',', ' ');
+
+      buf.writeln('BEGIN:VEVENT');
+      buf.writeln('UID:mesai2027-$key-${_settings.activeWorkplaceId}@kuzeystudio');
+      buf.writeln('DTSTAMP:${fmtIcsDate(DateTime.now().toUtc(), 8, 0)}Z');
+      buf.writeln('DTSTART:${fmtIcsDate(date, sh, sm)}');
+      buf.writeln('DTEND:${fmtIcsDate(endDate, eh, em)}');
+      buf.writeln('SUMMARY:${shift.label} Vardiyası$otSuffix');
+      buf.writeln(
+          'DESCRIPTION:${_settings.activeWorkplace.name} • ${shift.hoursRange}${noteClean.isNotEmpty ? " • $noteClean" : ""}');
+      buf.writeln('END:VEVENT');
+    }
+
+    buf.writeln('END:VCALENDAR');
+    return buf.toString();
+  }
+
+  bool downloadMonthIcsFile() {
+    final ics = exportMonthIcsForCalendar();
+    final monthName = PayrollEngine2027.turkishMonths[_selectedMonth - 1];
+    final bytes = Uint8List.fromList(utf8.encode(ics));
+    return PlatformBridge.downloadBytesAsFile(
+      bytes: bytes,
+      fileName: 'Vardiya_${monthName}_$_selectedYear.ics',
+      mimeType: 'text/calendar;charset=utf-8',
+    );
+  }
+
   String buildFamilyScheduleShareText() {
     final monthName = PayrollEngine2027.turkishMonths[_selectedMonth - 1];
     final daysInMonth = DateTime(_selectedYear, _selectedMonth + 1, 0).day;
+    final glance = shiftGlanceSummary;
+    final dayNames = isEnglish
+        ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+        : ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+
     final buf = StringBuffer();
     buf.writeln(trEn(
-      '📅 $monthName $_selectedYear Vardiya & Çalışma Planım (${_settings.fullName})',
-      '📅 $monthName $_selectedYear Shift & Work Roster (${_settings.fullName})',
+      'AYLIK VARDİYA & ÇALIŞMA PLANI — $monthName $_selectedYear',
+      'MONTHLY SHIFT & WORK ROSTER — $monthName $_selectedYear',
     ));
-    buf.writeln('────────────────────────');
+    buf.writeln('${_settings.fullName} • ${_settings.activeWorkplace.name}');
+    buf.writeln(trEn(
+      'Özet: ${glance.morningCount} Gündüz | ${glance.eveningCount} Akşam | ${glance.nightCount} Gece/Nöbet | ${glance.offCount} İzin',
+      'Summary: ${glance.morningCount} Day | ${glance.eveningCount} Eve | ${glance.nightCount} Night | ${glance.offCount} Off',
+    ));
+    buf.writeln('────────────────────────────');
     int listed = 0;
     for (int d = 1; d <= daysInMonth; d++) {
       final date = DateTime(_selectedYear, _selectedMonth, d);
@@ -1024,20 +1221,22 @@ class AppController extends ChangeNotifier {
         final otTxt = e.overtimeHours > 0
             ? ' (+${e.overtimeHours.toStringAsFixed(1)}s)'
             : '';
+        final dName = dayNames[date.weekday - 1];
         buf.writeln(
-            '• ${d.toString().padLeft(2, '0')} $monthName: ${e.shift.label} (${e.shift.hoursRange})$otTxt');
+          '${d.toString().padLeft(2, '0')} $monthName $dName  •  ${e.shift.label} (${e.shift.hoursRange})$otTxt',
+        );
         listed++;
       }
-      if (listed >= 14) break;
+      if (listed >= 16) break;
     }
     if (listed == 0) {
       buf.writeln(trEn(
-        '• Hafta içi standart mesai düzeni (08:30 - 17:30)',
-        '• Standard weekday schedule (08:30 - 17:30)',
+        'Hafta içi düzenli çalışma (08:00 - 16:00) • Hafta sonu izin',
+        'Standard weekday schedule (08:00 - 16:00) • Weekends off',
       ));
     }
-    buf.writeln('────────────────────────');
-    buf.writeln('📲 Kuzey Studio • Mesai & Maaş 2027: $storeDownloadUrl');
+    buf.writeln('────────────────────────────');
+    buf.writeln('Mesai & Maaş 2027 (Kuzey Studio): $storeDownloadUrl');
     return buf.toString();
   }
 

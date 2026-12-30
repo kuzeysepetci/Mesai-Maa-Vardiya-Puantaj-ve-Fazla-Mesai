@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
@@ -81,6 +82,11 @@ class DashboardScreen extends StatelessWidget {
                   index: 0,
                   child: _buildUnifiedTopControlBar(
                       context, theme, monthTitle),
+                ),
+                const SizedBox(height: 10),
+                StaggeredReveal(
+                  index: 1,
+                  child: _buildGlobalGlanceStatusStrip(context, theme),
                 ),
                 if (controller.shouldShowFlashDiscount) ...[
                   const SizedBox(height: 12),
@@ -901,8 +907,8 @@ class DashboardScreen extends StatelessWidget {
     return StyledCard(
       theme: theme,
       padding: const EdgeInsets.all(15),
-      child: SizedBox(
-        height: 118,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 118),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -974,8 +980,8 @@ class DashboardScreen extends StatelessWidget {
     return StyledCard(
       theme: theme,
       padding: const EdgeInsets.all(15),
-      child: SizedBox(
-        height: 118,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 118),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1337,122 +1343,246 @@ class DashboardScreen extends StatelessWidget {
     );
   }
 
+  /// Shift It & Shift Calendar tarzı samimi selamlama + Bugün / Sonraki Vardiya / Sonraki İzin barı
+  Widget _buildGlobalGlanceStatusStrip(
+      BuildContext context, AppThemePreset theme) {
+    final t = controller.trEn;
+    final glance = controller.shiftGlanceSummary;
+
+    Widget chipPill(IconData icon, String label, String val, Color col) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: col.withValues(alpha: theme.isDark ? 0.16 : 0.09),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: col.withValues(alpha: 0.32)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 13.5, color: col),
+            const SizedBox(width: 6),
+            Text(
+              '$label: ',
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: theme.textSecondary,
+              ),
+            ),
+            Flexible(
+              child: Text(
+                val,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w900,
+                  color: theme.textPrimary,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return StyledCard(
+      theme: theme,
+      onTap: onOpenCalendar,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        alignment: WrapAlignment.spaceBetween,
+        children: [
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: glance.todayShift.badgeColor,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '${glance.greeting}, ${controller.settings.fullName.split(" ").first}',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w900,
+                  color: theme.textPrimary,
+                ),
+              ),
+            ],
+          ),
+          Wrap(
+            spacing: 7,
+            runSpacing: 6,
+            children: [
+              chipPill(
+                glance.todayShift.icon,
+                t('Bugün', 'Today'),
+                glance.todayShift.label,
+                glance.todayShift.badgeColor,
+              ),
+              chipPill(
+                Icons.upcoming_rounded,
+                t('Sıradaki', 'Next'),
+                glance.nextShiftText,
+                theme.primary,
+              ),
+              chipPill(
+                Icons.weekend_outlined,
+                t('İzin', 'Off'),
+                glance.nextOffText,
+                const Color(0xFF059669),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildViralReferralAndFamilyShareCard(
       BuildContext context, AppThemePreset theme) {
     final t = controller.trEn;
-    return StyledCard(
-      theme: theme,
-      padding: const EdgeInsets.all(14),
-      child: Row(
-        children: [
-          Expanded(
-            child: InkWell(
-              borderRadius: BorderRadius.circular(10),
-              onTap: () {
-                HapticFeedback.selectionClick();
-                final rosterTxt = controller.buildFamilyScheduleShareText();
-                Clipboard.setData(ClipboardData(text: rosterTxt));
-                SharePlus.instance.share(ShareParams(text: rosterTxt));
-                controller.dispatchRealNotification(
-                  title: t('Vardiya Planı Kopyalandı', 'Roster Copied'),
-                  body: t('WhatsApp üzerinden ailenize veya ekibinize gönderin.',
-                      'Ready to paste in WhatsApp or family chat.'),
-                );
-              },
-              child: Padding(
-                padding: const EdgeInsets.all(4),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: theme.primary.withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Icon(Icons.share_outlined,
-                          size: 18, color: theme.primary),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            t('Aile Vardiya Paylaş', 'Share Family Roster'),
-                            style: TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 12.5,
-                              color: theme.textPrimary,
-                            ),
-                          ),
-                          Text(
-                            t('İndirme linkli çizelge', 'Schedule + app link'),
-                            style: TextStyle(
-                                fontSize: 10.5, color: theme.textSecondary),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+    final monthName =
+        PayrollEngine2027.turkishMonths[controller.selectedMonth - 1];
+
+    Widget shareAction({
+      required IconData icon,
+      required Color col,
+      required String title,
+      required String sub,
+      required VoidCallback onTap,
+    }) {
+      return Expanded(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: col.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(icon, size: 17, color: col),
                 ),
-              ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 12,
+                          color: theme.textPrimary,
+                        ),
+                      ),
+                      Text(
+                        sub,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: 10, color: theme.textSecondary),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
-          Container(width: 1, height: 34, color: theme.cardBorder),
-          const SizedBox(width: 8),
-          Expanded(
-            child: InkWell(
-              borderRadius: BorderRadius.circular(10),
-              onTap: () {
-                HapticFeedback.mediumImpact();
-                final inviteTxt = t(
-                  'Maaş, vardiya ve 2027 vergi dilimi hesabımı Kuzey Studio "Mesai & Maaş 2027" ile takip ediyorum: ${AppController.storeDownloadUrl}',
-                  'Track your shifts, overtime, and net payroll with Shift & Pay Vault 2027: ${AppController.storeDownloadUrl}',
+        ),
+      );
+    }
+
+    return StyledCard(
+      theme: theme,
+      padding: const EdgeInsets.all(12),
+      child: Row(
+        children: [
+          shareAction(
+            icon: Icons.ios_share_rounded,
+            col: theme.primary,
+            title: t('Vardiya Paylaş', 'Share Roster'),
+            sub: t('WhatsApp çizelge', 'Formatted text'),
+            onTap: () {
+              HapticFeedback.selectionClick();
+              final rosterTxt = controller.buildFamilyScheduleShareText();
+              Clipboard.setData(ClipboardData(text: rosterTxt));
+              SharePlus.instance.share(ShareParams(text: rosterTxt));
+              controller.dispatchRealNotification(
+                title: t('Vardiya Planı Hazır', 'Roster Ready'),
+                body: t('Düzenli çizelge kopyalandı ve paylaşıma açıldı.',
+                    'Formatted roster copied and ready to share.'),
+              );
+            },
+          ),
+          Container(width: 1, height: 32, color: theme.cardBorder),
+          const SizedBox(width: 4),
+          shareAction(
+            icon: Icons.event_available_rounded,
+            col: const Color(0xFF059669),
+            title: t('Takvime Aktar', 'Calendar .ICS'),
+            sub: t('Google / Apple', 'Sync .ics file'),
+            onTap: () async {
+              HapticFeedback.selectionClick();
+              final ok = controller.downloadMonthIcsFile();
+              if (!ok) {
+                final ics = controller.exportMonthIcsForCalendar();
+                final bytes = Uint8List.fromList(utf8.encode(ics));
+                await SharePlus.instance.share(
+                  ShareParams(
+                    files: [
+                      XFile.fromData(
+                        bytes,
+                        mimeType: 'text/calendar',
+                        name:
+                            'Vardiya_${monthName}_${controller.selectedYear}.ics',
+                      ),
+                    ],
+                    text: '$monthName ${controller.selectedYear} Vardiya (.ics)',
+                  ),
                 );
-                Clipboard.setData(ClipboardData(text: inviteTxt));
-                SharePlus.instance.share(ShareParams(text: inviteTxt));
-              },
-              child: Padding(
-                padding: const EdgeInsets.all(4),
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: theme.secondary.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Icon(Icons.group_add_outlined,
-                          size: 18, color: theme.secondary),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            t('Ekibe Öner', 'Invite Coworker'),
-                            style: TextStyle(
-                              fontWeight: FontWeight.w800,
-                              fontSize: 12.5,
-                              color: theme.textPrimary,
-                            ),
-                          ),
-                          Text(
-                            t('Davet bağlantısı kopyala', 'Copy store link'),
-                            style: TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w700,
-                              color: theme.secondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
+              }
+              controller.dispatchRealNotification(
+                title: t('Takvim Dosyası (.ICS) İndirildi',
+                    'Calendar .ICS Exported'),
+                body: t(
+                  'Google veya Apple Takvim\'de açarak tüm vardiyaları tek tıkla ekleyin.',
+                  'Open in Google or Apple Calendar to sync your shifts.',
                 ),
-              ),
-            ),
+              );
+            },
+          ),
+          Container(width: 1, height: 32, color: theme.cardBorder),
+          const SizedBox(width: 4),
+          shareAction(
+            icon: Icons.group_add_outlined,
+            col: theme.secondary,
+            title: t('Ekibe Öner', 'Invite Team'),
+            sub: t('Mağaza linki', 'Copy app link'),
+            onTap: () {
+              HapticFeedback.mediumImpact();
+              final inviteTxt = t(
+                'Vardiya, fazla mesai ve 2027 vergi hesabımı Mesai & Maaş 2027 ile takip ediyorum: ${AppController.storeDownloadUrl}',
+                'Track your shifts, overtime, and net payroll with Shift & Pay Vault 2027: ${AppController.storeDownloadUrl}',
+              );
+              Clipboard.setData(ClipboardData(text: inviteTxt));
+              SharePlus.instance.share(ShareParams(text: inviteTxt));
+            },
           ),
         ],
       ),
@@ -1846,22 +1976,28 @@ class DashboardScreen extends StatelessWidget {
                       final d = DateTime(
                           controller.selectedYear, controller.selectedMonth, dNum);
                       final e = controller.entryForDate(d);
-                      final hasShift = e.shift != ShiftType.none;
-                      final col = hasShift ? e.shift.badgeColor : theme.primary;
+                      final effectiveShift = e.shift != ShiftType.none
+                          ? e.shift
+                          : (d.weekday >= DateTime.saturday
+                              ? ShiftType.off
+                              : ShiftType.morning);
+                      final col = effectiveShift.badgeColor;
+                      final isToday = dNum == DateTime.now().day;
                       return GestureDetector(
                         onTap: onOpenCalendar,
                         child: Container(
                           margin: EdgeInsets.only(right: i == 6 ? 0 : 6),
-                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          padding: const EdgeInsets.symmetric(
+                              vertical: 8, horizontal: 3),
                           decoration: BoxDecoration(
-                            color: hasShift
-                                ? col.withValues(alpha: 0.14)
-                                : theme.surfaceAlt,
-                            borderRadius: BorderRadius.circular(11),
+                            color: col.withValues(
+                                alpha: theme.isDark ? 0.18 : 0.11),
+                            borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                              color: hasShift
-                                  ? col.withValues(alpha: 0.55)
-                                  : theme.cardBorder,
+                              color: isToday
+                                  ? theme.primary
+                                  : col.withValues(alpha: 0.48),
+                              width: isToday ? 1.6 : 1.0,
                             ),
                           ),
                           child: Column(
@@ -1883,25 +2019,28 @@ class DashboardScreen extends StatelessWidget {
                                   color: theme.textPrimary,
                                 ),
                               ),
-                              const SizedBox(height: 3),
+                              const SizedBox(height: 4),
                               Container(
+                                width: double.infinity,
                                 padding: const EdgeInsets.symmetric(
-                                    horizontal: 6, vertical: 1.5),
+                                    horizontal: 3, vertical: 2),
                                 decoration: BoxDecoration(
-                                  color: hasShift
-                                      ? col
-                                      : theme.textSecondary
-                                          .withValues(alpha: 0.18),
+                                  color: col,
                                   borderRadius: BorderRadius.circular(5),
                                 ),
-                                child: Text(
-                                  hasShift ? e.shift.shortCode : 'N',
-                                  style: TextStyle(
-                                    fontSize: 9.5,
-                                    fontWeight: FontWeight.w900,
-                                    color: hasShift
-                                        ? Colors.white
-                                        : theme.textSecondary,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    effectiveShift == ShiftType.off
+                                        ? t('İzin', 'Off')
+                                        : (effectiveShift == ShiftType.watch24
+                                            ? t('Nöbet', '24h')
+                                            : effectiveShift.label),
+                                    style: const TextStyle(
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w900,
+                                      color: Colors.white,
+                                    ),
                                   ),
                                 ),
                               ),
