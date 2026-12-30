@@ -17,6 +17,7 @@ void showPhotoRosterOcrSheet(BuildContext context, AppController controller) {
   String? pickedFileName;
   bool isScanning = false;
   bool usedLiveOcr = false;
+  bool autoPlaceAfterScan = false;
 
   final ocrTextCtrl = TextEditingController();
   List<({int day, ShiftType shift, double overtime})> draftDays = [];
@@ -46,6 +47,11 @@ void showPhotoRosterOcrSheet(BuildContext context, AppController controller) {
       usedLiveOcr = res.usedLiveOcrEngine;
       ocrTextCtrl.text = res.recognizedText;
       draftDays = controller.parseScheduleFromOcrText(res.recognizedText);
+      if (autoPlaceAfterScan && draftDays.isNotEmpty) {
+        controller.applyVerifiedOcrSchedule(draftDays);
+        Navigator.pop(ctx);
+        return;
+      }
     }
     setSheetState(() => isScanning = false);
   }
@@ -218,88 +224,177 @@ void showPhotoRosterOcrSheet(BuildContext context, AppController controller) {
                     ],
                   ),
                   const SizedBox(height: 14),
+                  // 2. Görsel (Shift2Cal) tarzı ferah, 3 büyük dokunmatik kart + Oto-Yerleştirme
+                  InkWell(
+                    borderRadius: BorderRadius.circular(18),
+                    onTap: isScanning
+                        ? null
+                        : () => runScan(
+                              fromCamera: true,
+                              ctx: ctx,
+                              setSheetState: setSheetState,
+                            ),
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                          vertical: 16, horizontal: 14),
+                      decoration: BoxDecoration(
+                        color: theme.surfaceAlt,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                            color: theme.primary.withValues(alpha: 0.30)),
+                      ),
+                      child: Column(
+                        children: [
+                          isScanning
+                              ? const SizedBox(
+                                  width: 24,
+                                  height: 24,
+                                  child: CircularProgressIndicator(
+                                      strokeWidth: 2.5),
+                                )
+                              : Icon(Icons.photo_camera_outlined,
+                                  size: 28, color: theme.primary),
+                          const SizedBox(height: 7),
+                          Text(
+                            isScanning
+                                ? t('Çizelge Otomatik Taranıyor...',
+                                    'Scanning Roster Automatically...')
+                                : t('Çizelge Fotoğrafı Çek (Kamera)',
+                                    'Take a Roster Photo'),
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 13.5,
+                              color: theme.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 3.5),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFDE047),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Text(
+                              t('Önerilen • Çevrimdışı Otomatik Tarama',
+                                  'Recommended • Auto OCR'),
+                              style: const TextStyle(
+                                color: Color(0xFF1E293B),
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
                   Row(
                     children: [
                       Expanded(
-                        child: FilledButton.icon(
-                          onPressed: isScanning
-                              ? null
-                              : () => runScan(
-                                    fromCamera: true,
-                                    ctx: ctx,
-                                    setSheetState: setSheetState,
-                                  ),
-                          icon: isScanning
-                              ? const SizedBox(
-                                  width: 15,
-                                  height: 15,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : const Icon(Icons.photo_camera_outlined,
-                                  size: 17),
-                          label: Text(
-                            isScanning
-                                ? t('Taranıyor...', 'Scanning...')
-                                : t('Fotoğraf Çek', 'Camera'),
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w800, fontSize: 12),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: FilledButton.tonalIcon(
-                          onPressed: isScanning
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(15),
+                          onTap: isScanning
                               ? null
                               : () => runScan(
                                     fromCamera: false,
                                     ctx: ctx,
                                     setSheetState: setSheetState,
                                   ),
-                          icon: const Icon(Icons.photo_library_outlined,
-                              size: 17),
-                          label: Text(
-                            t('Galeriden Seç', 'Gallery'),
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w800, fontSize: 12),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                vertical: 13, horizontal: 10),
+                            decoration: BoxDecoration(
+                              color: theme.surfaceAlt,
+                              borderRadius: BorderRadius.circular(15),
+                              border: Border.all(color: theme.cardBorder),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.photo_library_outlined,
+                                    size: 18, color: theme.primary),
+                                const SizedBox(width: 7),
+                                Text(
+                                  t('Galeriden Seç', 'Select Photo'),
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 12.5,
+                                    color: theme.textPrimary,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(15),
+                          onTap: isScanning
+                              ? null
+                              : () {
+                                  HapticFeedback.selectionClick();
+                                  final pattern =
+                                      controller.settings.occupation ==
+                                              OccupationType.healthcare
+                                          ? '24 İ İ 24 İ İ'
+                                          : 'G G A A N N İ İ';
+                                  pickedFileName =
+                                      'Ornek_Aylik_Vardiya_Listesi.jpg';
+                                  usedLiveOcr = true;
+                                  ocrTextCtrl.text = pattern;
+                                  draftDays = controller
+                                      .parseScheduleFromOcrText(pattern);
+                                  setSheetState(() {});
+                                },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                                vertical: 13, horizontal: 10),
+                            decoration: BoxDecoration(
+                              color: theme.surfaceAlt,
+                              borderRadius: BorderRadius.circular(15),
+                              border: Border.all(color: theme.cardBorder),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.auto_awesome_outlined,
+                                    size: 17, color: theme.secondary),
+                                const SizedBox(width: 6),
+                                Text(
+                                  t('Örnek Dene', 'Try Sample'),
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 12.5,
+                                    color: theme.textPrimary,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 8),
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: TextButton.icon(
-                      style: TextButton.styleFrom(
-                        visualDensity: VisualDensity.compact,
-                      ),
-                      onPressed: isScanning
-                          ? null
-                          : () {
-                              HapticFeedback.selectionClick();
-                              final pattern = controller.settings.occupation ==
-                                      OccupationType.healthcare
-                                  ? '24 İ İ 24 İ İ'
-                                  : 'G G A A N N İ İ';
-                              pickedFileName =
-                                  'Ornek_Aylik_Vardiya_Listesi.jpg';
-                              usedLiveOcr = true;
-                              ocrTextCtrl.text = pattern;
-                              draftDays =
-                                  controller.parseScheduleFromOcrText(pattern);
-                              setSheetState(() {});
-                            },
-                      icon: const Icon(Icons.auto_awesome_outlined, size: 15),
-                      label: Text(
-                        t('Örnek Çizelge ile Hemen Dene', 'Try Sample Roster'),
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w800, fontSize: 11.5),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: Text(
+                      t('Taranınca Takvime Otomatik Yerleştir',
+                          'Auto-Place Directly Into Calendar After Scan'),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: theme.textPrimary,
                       ),
                     ),
+                    value: autoPlaceAfterScan,
+                    onChanged: (v) =>
+                        setSheetState(() => autoPlaceAfterScan = v),
                   ),
                   if (previewBytes != null || pickedFileName != null) ...[
                     const SizedBox(height: 6),

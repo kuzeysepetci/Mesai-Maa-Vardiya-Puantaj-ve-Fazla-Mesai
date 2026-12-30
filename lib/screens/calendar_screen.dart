@@ -8,6 +8,7 @@ import '../state/app_controller.dart';
 import '../theme/app_themes.dart';
 import '../widgets/animated_effects.dart';
 import '../widgets/photo_roster_ocr_sheet.dart';
+import '../widgets/shift_swap_sheet.dart';
 
 enum _BrushKind {
   inspect,
@@ -809,6 +810,18 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   onTap: () {
                     Navigator.pop(ctx);
                     showPhotoRosterOcrSheet(context, ctrl);
+                  },
+                ),
+                menuRow(
+                  icon: Icons.swap_horiz_rounded,
+                  iconColor: const Color(0xFFD97706),
+                  title: t('Vardiya Takası / Devir Kaydet', 'Log a Shift Swap'),
+                  subtitle: t(
+                      'İş arkadaşıyla değiştirdiğin vardiyayı takvime işle',
+                      'Record a shift swap or cover with a colleague'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    showShiftSwapSheet(context, ctrl);
                   },
                 ),
                 menuRow(

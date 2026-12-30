@@ -10,6 +10,10 @@ import 'theme/app_themes.dart';
 import 'widgets/animated_effects.dart';
 import 'widgets/brand_logo.dart';
 import 'widgets/onboarding_sheet.dart';
+import 'widgets/photo_roster_ocr_sheet.dart';
+import 'widgets/quick_customize_sheet.dart';
+import 'widgets/shift_swap_sheet.dart';
+import 'widgets/widget_center_sheet.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -254,11 +258,10 @@ class _MainShellPageState extends State<MainShellPage> {
                           ),
                         ),
                         IconButton(
-                          tooltip: t('Maaş & Hesap Kurulumu', 'Profile Setup'),
-                          onPressed: () =>
-                              showQuickOnboardingSheet(context, ctrl),
-                          icon: Icon(Icons.account_balance_wallet_outlined,
-                              color: theme.primary, size: 20),
+                          tooltip: t('Hızlı Menü & Araçlar', 'Quick Menu'),
+                          onPressed: () => _showQuickAppMenuSheet(context),
+                          icon: Icon(Icons.menu_rounded,
+                              color: theme.primary, size: 22),
                         ),
                       ],
                     ),
@@ -307,6 +310,151 @@ class _MainShellPageState extends State<MainShellPage> {
           ),
         ),
       ),
+    );
+  }
+
+  /// Sade iOS tarzı Hızlı Menü Çekmecesi (Tüm araçlara tek dokunuşla erişim)
+  void _showQuickAppMenuSheet(BuildContext context) {
+    final ctrl = widget.controller;
+    final theme = ctrl.currentTheme;
+    final t = ctrl.trEn;
+
+    Widget menuTile({
+      required IconData icon,
+      required Color col,
+      required String title,
+      required String sub,
+      required VoidCallback onTap,
+    }) {
+      return ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+        leading: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: col.withValues(alpha: 0.14),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(icon, color: col, size: 20),
+        ),
+        title: Text(
+          title,
+          style: TextStyle(
+            fontWeight: FontWeight.w800,
+            fontSize: 13.5,
+            color: theme.textPrimary,
+          ),
+        ),
+        subtitle: Text(
+          sub,
+          style: TextStyle(fontSize: 11.5, color: theme.textSecondary),
+        ),
+        trailing: Icon(Icons.chevron_right_rounded, color: theme.textSecondary),
+        onTap: onTap,
+      );
+    }
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: theme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (ctx) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 12),
+                    decoration: BoxDecoration(
+                      color: theme.cardBorder,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Text(
+                    t('Hızlı Menü & Akıllı Araçlar', 'Quick Menu & Tools'),
+                    style: TextStyle(
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w900,
+                      color: theme.textPrimary,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                menuTile(
+                  icon: Icons.document_scanner_outlined,
+                  col: const Color(0xFF0B4F9F),
+                  title: t('Fotoğraftan Çizelge Tara (OCR)',
+                      'Scan Schedule Photo (OCR)'),
+                  sub: t('Kamera veya galeriden çizelgeyi otomatik yerleştir',
+                      'Auto-detect and place shifts from a photo'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    showPhotoRosterOcrSheet(context, ctrl);
+                  },
+                ),
+                menuTile(
+                  icon: Icons.swap_horiz_rounded,
+                  col: const Color(0xFFD97706),
+                  title: t('Vardiya Takası / Devir Kaydet', 'Log a Shift Swap'),
+                  sub: t('İş arkadaşıyla değiştirdiğin vardiyayı anında işle',
+                      'Log a shift trade or cover with a colleague'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    showShiftSwapSheet(context, ctrl);
+                  },
+                ),
+                menuTile(
+                  icon: Icons.edit_note_rounded,
+                  col: const Color(0xFF059669),
+                  title: t('Maaş, Meslek & Özel Kalem Ekle',
+                      'Salary, Sector & Custom Items'),
+                  sub: t('Yemek, yol, prim, BES %3 ve otomatik mola düşümü',
+                      'Meal, transit, bonus, 3% BES & auto-break'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    showQuickCustomizeSheet(context, ctrl);
+                  },
+                ),
+                menuTile(
+                  icon: Icons.widgets_rounded,
+                  col: const Color(0xFF6366F1),
+                  title: t('Global Widget Galerisi & Düzen',
+                      'Widget Gallery & Layout'),
+                  sub: t('Shift+ 4\'lü telefon widgetları ve özet kutuları',
+                      'Customize phone widgets and dashboard modules'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    showWidgetCenterSheet(context, ctrl);
+                  },
+                ),
+                menuTile(
+                  icon: Icons.account_balance_wallet_outlined,
+                  col: const Color(0xFF0284C7),
+                  title: t('20 sn Hesap Kurulum Sihirbazı',
+                      '20s Account Setup Wizard'),
+                  sub: t('2027 asgari ücret, meslek ve 90 günlük döngü kur',
+                      'Configure base pay, sector, and 90-day cycle'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    showQuickOnboardingSheet(context, ctrl);
+                  },
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

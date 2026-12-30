@@ -76,19 +76,19 @@ class AppThemes {
     AppThemePreset(
       id: 'corporate_bank_light',
       name: 'Klasik Banka Beyaz',
-      subtitle: 'Kristal beyaz Bento kartları, safir-zümrüt metalik netlik',
-      inspiredBy: 'Wise / Monzo / Klasik Bankacılık',
+      subtitle: 'Ferah buz-beyazı Bento kartları, safir-zümrüt netlik',
+      inspiredBy: 'My Work Shift Planner / Wise / iOS',
       isDark: false,
-      background: Color(0xFFF1F5FB),
+      background: Color(0xFFEEF4FF),
       surface: Color(0xFFFFFFFF),
-      surfaceAlt: Color(0xFFE6EDF7),
+      surfaceAlt: Color(0xFFE6EEFB),
       primary: Color(0xFF0B4F9F),
       secondary: Color(0xFFD97706),
       accent: Color(0xFF059669),
       danger: Color(0xFFE11D48),
       textPrimary: Color(0xFF0B1324),
-      textSecondary: Color(0xFF55657D),
-      cardBorder: Color(0xFFD4E0F0),
+      textSecondary: Color(0xFF5B6B82),
+      cardBorder: Color(0xFFDAE5F7),
       heroGradient: [Color(0xFF08203E), Color(0xFF0D4177), Color(0xFF0B5864)],
     ),
     AppThemePreset(
@@ -276,7 +276,7 @@ class _StyledCardState extends State<StyledCard> {
   }
 }
 
-/// Revolut 10 / Apple iOS 18 tarzı Yüzen Buzlu Cam Alt Menü Kapsülü
+/// iOS 26 / My Work Shift Planner tarzı Yüzen Buzlu Cam Oval Kapsüllü Alt Menü
 class FloatingGlassNavBar extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onSelected;
@@ -296,48 +296,49 @@ class FloatingGlassNavBar extends StatelessWidget {
     return SafeArea(
       top: false,
       child: SizedBox(
-        height: 80,
+        height: 84,
         child: Align(
           alignment: Alignment.bottomCenter,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 620),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(28),
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-                child: Container(
-                  height: 66,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: theme.isDark
-                        ? theme.surface.withValues(alpha: 0.80)
-                        : Colors.white.withValues(alpha: 0.86),
-                    borderRadius: BorderRadius.circular(28),
-                    border: Border.all(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(34),
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+                  child: Container(
+                    height: 68,
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
+                    decoration: BoxDecoration(
                       color: theme.isDark
-                          ? Colors.white.withValues(alpha: 0.12)
-                          : theme.cardBorder,
-                      width: 1.1,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black
-                            .withValues(alpha: theme.isDark ? 0.45 : 0.10),
-                        blurRadius: 24,
-                        offset: const Offset(0, 10),
+                          ? theme.surface.withValues(alpha: 0.86)
+                          : Colors.white.withValues(alpha: 0.92),
+                      borderRadius: BorderRadius.circular(34),
+                      border: Border.all(
+                        color: theme.isDark
+                            ? Colors.white.withValues(alpha: 0.12)
+                            : Colors.white.withValues(alpha: 0.95),
+                        width: 1.2,
                       ),
-                    ],
-                  ),
-                  child: Row(
-                    children: [
-                      for (int i = 0; i < items.length; i++)
-                        Expanded(
-                          child: _buildNavItem(i),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF0F172A)
+                              .withValues(alpha: theme.isDark ? 0.45 : 0.12),
+                          blurRadius: 28,
+                          offset: const Offset(0, 10),
                         ),
-                    ],
+                      ],
+                    ),
+                    child: Row(
+                      children: [
+                        for (int i = 0; i < items.length; i++)
+                          Expanded(
+                            child: _buildNavItem(i),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -345,13 +346,18 @@ class FloatingGlassNavBar extends StatelessWidget {
           ),
         ),
       ),
-      ),
     );
   }
 
   Widget _buildNavItem(int i) {
     final active = i == selectedIndex;
     final item = items[i];
+    final activePillBg = theme.isDark
+        ? theme.primary.withValues(alpha: 0.18)
+        : const Color(0xFFDCEBFF);
+    final inactiveCol =
+        theme.isDark ? theme.textSecondary : const Color(0xFF1E293B);
+
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => onSelected(i),
@@ -360,14 +366,8 @@ class FloatingGlassNavBar extends StatelessWidget {
         curve: Curves.easeOutCubic,
         margin: const EdgeInsets.symmetric(horizontal: 2),
         decoration: BoxDecoration(
-          color: active
-              ? theme.primary.withValues(alpha: 0.16)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(20),
-          border: active
-              ? Border.all(
-                  color: theme.primary.withValues(alpha: 0.32), width: 1)
-              : null,
+          color: active ? activePillBg : Colors.transparent,
+          borderRadius: BorderRadius.circular(28),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -375,9 +375,9 @@ class FloatingGlassNavBar extends StatelessWidget {
             Icon(
               active ? item.$2 : item.$1,
               size: 21,
-              color: active ? theme.primary : theme.textSecondary,
+              color: active ? theme.primary : inactiveCol,
             ),
-            const SizedBox(height: 2.5),
+            const SizedBox(height: 2),
             Text(
               item.$3,
               maxLines: 1,
@@ -385,7 +385,7 @@ class FloatingGlassNavBar extends StatelessWidget {
               style: TextStyle(
                 fontSize: 10.5,
                 fontWeight: active ? FontWeight.w800 : FontWeight.w600,
-                color: active ? theme.primary : theme.textSecondary,
+                color: active ? theme.primary : inactiveCol,
               ),
             ),
           ],

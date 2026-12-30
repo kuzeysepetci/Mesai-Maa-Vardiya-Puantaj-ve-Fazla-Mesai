@@ -12,6 +12,7 @@ import '../widgets/animated_effects.dart';
 import '../widgets/onboarding_sheet.dart';
 import '../widgets/photo_roster_ocr_sheet.dart';
 import '../widgets/quick_customize_sheet.dart';
+import '../widgets/shift_swap_sheet.dart';
 import '../widgets/widget_center_sheet.dart';
 
 class DashboardScreen extends StatelessWidget {
@@ -1343,107 +1344,352 @@ class DashboardScreen extends StatelessWidget {
     );
   }
 
-  /// Shift It & Shift Calendar tarzı samimi selamlama + Bugün / Sonraki Vardiya / Sonraki İzin barı
+  /// 4–5. Görsel (My Work Shift Planner) tarzı ferah "Bugün Çalışıyorsun" + 2×2 "Hızlı İşlemler" Kartı
   Widget _buildGlobalGlanceStatusStrip(
       BuildContext context, AppThemePreset theme) {
     final t = controller.trEn;
     final glance = controller.shiftGlanceSummary;
+    final dailyEst = controller.settings.workMode == WorkMode.dailyWage
+        ? controller.settings.dailyWage
+        : controller.settings.baseNetSalary / 30.0;
+    final masked = controller.settings.hideBalances;
 
-    Widget chipPill(IconData icon, String label, String val, Color col) {
-      return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: col.withValues(alpha: theme.isDark ? 0.16 : 0.09),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: col.withValues(alpha: 0.32)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 13.5, color: col),
-            const SizedBox(width: 6),
-            Text(
-              '$label: ',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: theme.textSecondary,
-              ),
+    Widget quickPillBtn({
+      required IconData icon,
+      required String label,
+      required VoidCallback onTap,
+    }) {
+      return InkWell(
+        borderRadius: BorderRadius.circular(24),
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 13),
+          decoration: BoxDecoration(
+            color: theme.isDark ? theme.surfaceAlt : Colors.white,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+              color: theme.isDark
+                  ? Colors.white.withValues(alpha: 0.08)
+                  : const Color(0xFFE2ECFA),
             ),
-            Flexible(
-              child: Text(
-                val,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w900,
-                  color: theme.textPrimary,
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF0F172A)
+                    .withValues(alpha: theme.isDark ? 0.25 : 0.045),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 17, color: theme.primary),
+              const SizedBox(width: 7),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: theme.textPrimary,
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       );
     }
 
-    return StyledCard(
-      theme: theme,
-      onTap: onOpenCalendar,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        alignment: WrapAlignment.spaceBetween,
-        children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth >= 720;
+
+        final workingTodayCard = StyledCard(
+          theme: theme,
+          onTap: onOpenCalendar,
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(
-                  color: glance.todayShift.badgeColor,
-                  shape: BoxShape.circle,
-                ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          glance.todayShift.isWorkingDay
+                              ? t('Bugün Çalışıyorsun', 'Working Today')
+                              : t('Bugün Dinlenme Günü', 'Day Off Today'),
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: -0.3,
+                            color: theme.textPrimary,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${glance.greeting} • ${glance.todayShift.hoursRange}',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: theme.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        t('SIRADAKİ', 'NEXT UP'),
+                        style: TextStyle(
+                          fontSize: 9.5,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.5,
+                          color: theme.textSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        glance.nextShiftText,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w900,
+                          color: theme.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-              const SizedBox(width: 8),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Icon(glance.todayShift.icon,
+                      size: 19, color: glance.todayShift.badgeColor),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      glance.todayShift.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w800,
+                        color: theme.textPrimary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Container(
+                      padding:
+                          const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF059669).withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        '${t("İzin", "Off")}: ${glance.nextOffText}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF059669),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              Divider(height: 18, color: theme.cardBorder),
+              Row(
+                children: [
+                  Expanded(
+                    flex: 4,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          t('İŞ YERİ', 'WORKPLACE'),
+                          style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.5,
+                            color: theme.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          controller.settings.activeWorkplace.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                            color: theme.textPrimary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    flex: 3,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          t('SÜRE', 'LENGTH'),
+                          style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.5,
+                            color: theme.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          glance.todayShift == ShiftType.watch24
+                              ? '24.0s'
+                              : (glance.todayShift.isWorkingDay
+                                  ? '7.5s'
+                                  : '0s'),
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w900,
+                            color: theme.textPrimary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    flex: 4,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          t('GÜNLÜK KAZANÇ', 'EST. PAY'),
+                          style: TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.5,
+                            color: theme.textSecondary,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          formatTL(dailyEst, decimals: 0, masked: masked),
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w900,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                            color: theme.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        );
+
+        final quickActionsCard = StyledCard(
+          theme: theme,
+          padding: const EdgeInsets.all(15),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Text(
-                '${glance.greeting}, ${controller.settings.fullName.split(" ").first}',
+                t('Hızlı İşlemler', 'Quick Actions'),
                 style: TextStyle(
-                  fontSize: 13,
+                  fontSize: 15,
                   fontWeight: FontWeight.w900,
                   color: theme.textPrimary,
                 ),
               ),
+              Text(
+                t('Planlayıcın için tek dokunuşlu kısayollar',
+                    'Fast controls for your shift planner'),
+                style: TextStyle(fontSize: 11, color: theme.textSecondary),
+              ),
+              const SizedBox(height: 11),
+              Row(
+                children: [
+                  Expanded(
+                    child: quickPillBtn(
+                      icon: Icons.add_rounded,
+                      label: t('+2s Mesai Ekle', '+2h Overtime'),
+                      onTap: () =>
+                          controller.quickAddOvertimeToActiveDay(2.0),
+                    ),
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: quickPillBtn(
+                      icon: Icons.document_scanner_outlined,
+                      label: t('Fotoğraftan Tara', 'Scan Photo'),
+                      onTap: () => showPhotoRosterOcrSheet(context, controller),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 9),
+              Row(
+                children: [
+                  Expanded(
+                    child: quickPillBtn(
+                      icon: Icons.swap_horiz_rounded,
+                      label: t('Vardiya Takası', 'Log Swap'),
+                      onTap: () => showShiftSwapSheet(context, controller),
+                    ),
+                  ),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: quickPillBtn(
+                      icon: Icons.credit_card_outlined,
+                      label: t('Maaş & Kalem', 'Pay Setup'),
+                      onTap: () => showQuickCustomizeSheet(context, controller),
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
-          Wrap(
-            spacing: 7,
-            runSpacing: 6,
+        );
+
+        if (wide) {
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              chipPill(
-                glance.todayShift.icon,
-                t('Bugün', 'Today'),
-                glance.todayShift.label,
-                glance.todayShift.badgeColor,
-              ),
-              chipPill(
-                Icons.upcoming_rounded,
-                t('Sıradaki', 'Next'),
-                glance.nextShiftText,
-                theme.primary,
-              ),
-              chipPill(
-                Icons.weekend_outlined,
-                t('İzin', 'Off'),
-                glance.nextOffText,
-                const Color(0xFF059669),
-              ),
+              Expanded(flex: 6, child: workingTodayCard),
+              const SizedBox(width: 14),
+              Expanded(flex: 5, child: quickActionsCard),
             ],
-          ),
-        ],
-      ),
+          );
+        }
+        return Column(
+          children: [
+            workingTodayCard,
+            const SizedBox(height: 12),
+            quickActionsCard,
+          ],
+        );
+      },
     );
   }
 
