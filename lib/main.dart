@@ -136,12 +136,12 @@ class _MainShellPageState extends State<MainShellPage> {
                     child: Row(
                       children: [
                         BrandLogoMark(
-                          size: 40,
+                          size: 36,
                           primary: theme.primary,
                           secondary: theme.secondary,
                           darkSurface: theme.isDark,
                         ),
-                        const SizedBox(width: 12),
+                        const SizedBox(width: 10),
                         Expanded(
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -154,33 +154,33 @@ class _MainShellPageState extends State<MainShellPage> {
                                       t('Mesai & Maaş', 'Shift & Pay Vault'),
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
-                                        fontSize: 17,
+                                        fontSize: 16,
                                         fontWeight: FontWeight.w900,
                                         letterSpacing: -0.3,
                                         color: theme.textPrimary,
                                       ),
                                     ),
                                   ),
-                                  const SizedBox(width: 7),
+                                  const SizedBox(width: 6),
                                   Container(
                                     padding: const EdgeInsets.symmetric(
-                                        horizontal: 6, vertical: 2),
+                                        horizontal: 5.5, vertical: 1.5),
                                     decoration: BoxDecoration(
                                       color: theme.secondary
-                                          .withValues(alpha: 0.16),
+                                          .withValues(alpha: 0.14),
                                       borderRadius: BorderRadius.circular(5),
                                       border: Border.all(
                                         color: theme.secondary
-                                            .withValues(alpha: 0.42),
+                                            .withValues(alpha: 0.36),
                                         width: 0.8,
                                       ),
                                     ),
                                     child: Text(
                                       'KUZEY STUDIO',
                                       style: TextStyle(
-                                        fontSize: 8.5,
+                                        fontSize: 8,
                                         fontWeight: FontWeight.w900,
-                                        letterSpacing: 0.7,
+                                        letterSpacing: 0.5,
                                         color: theme.secondary,
                                       ),
                                     ),
@@ -188,10 +188,10 @@ class _MainShellPageState extends State<MainShellPage> {
                                 ],
                               ),
                               Text(
-                                '${ctrl.settings.activeWorkplace.name}  •  ${t("2027 Bordro & Vardiya", "2027 Payroll & Roster")}',
+                                '${ctrl.settings.activeWorkplace.name} • ${t("2027 Bordro", "2027 Payroll")}',
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  fontSize: 11,
+                                  fontSize: 10.5,
                                   fontWeight: FontWeight.w600,
                                   color: theme.textSecondary,
                                 ),
@@ -199,52 +199,34 @@ class _MainShellPageState extends State<MainShellPage> {
                             ],
                           ),
                         ),
-                        // Canlı Sistem Bildirimi & Alarm Test Butonu
-                        IconButton(
-                          tooltip: t('Canlı Bildirim Gönder',
-                              'Send Live Push Notification'),
-                          onPressed: () {
-                            final sum = ctrl.currentSummary;
-                            ctrl.dispatchRealNotification(
-                              title: t(
-                                'Mesai & Maaş • Kuzey Studio',
-                                'Shift & Pay Vault • Live Update',
-                              ),
-                              body: t(
-                                'Bu dönem +${sum.overtimeHours.toStringAsFixed(1)} saat mesai ile tahmini net hakedişiniz ${formatTL(sum.netTakeHome, decimals: 0)}.',
-                                'Projected net payout is ${formatTL(sum.netTakeHome, decimals: 0)} with +${sum.overtimeHours.toStringAsFixed(1)}h overtime.',
-                              ),
-                            );
-                          },
-                          icon: Icon(
-                            Icons.notifications_active_outlined,
-                            color: theme.secondary,
-                            size: 20,
-                          ),
-                        ),
+                        const SizedBox(width: 4),
                         InkWell(
                           borderRadius: BorderRadius.circular(8),
                           onTap: ctrl.toggleLanguage,
                           child: Container(
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 5),
+                                horizontal: 7, vertical: 4.5),
                             decoration: BoxDecoration(
-                              color: theme.surface.withValues(alpha: 0.85),
+                              color: theme.surface.withValues(alpha: 0.88),
                               borderRadius: BorderRadius.circular(8),
                               border: Border.all(color: theme.cardBorder),
                             ),
                             child: Text(
                               ctrl.isEnglish ? 'EN' : 'TR',
                               style: TextStyle(
-                                fontSize: 11,
+                                fontSize: 10.5,
                                 fontWeight: FontWeight.w900,
-                                letterSpacing: 0.5,
+                                letterSpacing: 0.4,
                                 color: theme.primary,
                               ),
                             ),
                           ),
                         ),
                         IconButton(
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                              minWidth: 34, minHeight: 34),
                           tooltip: ctrl.settings.hideBalances
                               ? t('Bakiyeyi Göster', 'Show Balance')
                               : t('Bakiyeyi Gizle', 'Hide Balance'),
@@ -254,10 +236,14 @@ class _MainShellPageState extends State<MainShellPage> {
                                 ? Icons.visibility_off_outlined
                                 : Icons.visibility_outlined,
                             color: theme.textSecondary,
-                            size: 20,
+                            size: 19,
                           ),
                         ),
                         IconButton(
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                              minWidth: 34, minHeight: 34),
                           tooltip: t('Hızlı Menü & Araçlar', 'Quick Menu'),
                           onPressed: () => _showQuickAppMenuSheet(context),
                           icon: Icon(Icons.menu_rounded,

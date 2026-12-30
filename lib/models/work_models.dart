@@ -457,12 +457,10 @@ class DayWorkEntry {
 
 class UserSettings {
   static const List<String> defaultDashboardWidgets = [
-    'payday_bar',
     'chronometer',
     'week_strip',
     'gauges',
     'advisor',
-    'operations',
   ];
 
   final String fullName;
@@ -501,6 +499,7 @@ class UserSettings {
   final int uiThemeMigrationVersion;
   final bool isPro;
   final bool adsRemovedLifetime;
+  final int freeWatermarkFreeExports;
   final String? rewardedProUntilIso;
 
   const UserSettings({
@@ -549,6 +548,7 @@ class UserSettings {
     this.uiThemeMigrationVersion = 6,
     this.isPro = false,
     this.adsRemovedLifetime = false,
+    this.freeWatermarkFreeExports = 0,
     this.rewardedProUntilIso,
   });
 
@@ -631,6 +631,7 @@ class UserSettings {
     int? uiThemeMigrationVersion,
     bool? isPro,
     bool? adsRemovedLifetime,
+    int? freeWatermarkFreeExports,
     String? rewardedProUntilIso,
   }) {
     return UserSettings(
@@ -680,6 +681,8 @@ class UserSettings {
           uiThemeMigrationVersion ?? this.uiThemeMigrationVersion,
       isPro: isPro ?? this.isPro,
       adsRemovedLifetime: adsRemovedLifetime ?? this.adsRemovedLifetime,
+      freeWatermarkFreeExports:
+          freeWatermarkFreeExports ?? this.freeWatermarkFreeExports,
       rewardedProUntilIso: rewardedProUntilIso ?? this.rewardedProUntilIso,
     );
   }
@@ -721,6 +724,7 @@ class UserSettings {
         'uiThemeMigrationVersion': uiThemeMigrationVersion,
         'isPro': isPro,
         'adsRemovedLifetime': adsRemovedLifetime,
+        'freeWatermarkFreeExports': freeWatermarkFreeExports,
         'rewardedProUntilIso': rewardedProUntilIso,
       };
 
@@ -820,6 +824,8 @@ class UserSettings {
       uiThemeMigrationVersion: 6,
       isPro: (json['isPro'] as bool?) ?? false,
       adsRemovedLifetime: (json['adsRemovedLifetime'] as bool?) ?? false,
+      freeWatermarkFreeExports:
+          (json['freeWatermarkFreeExports'] as int?) ?? 0,
       rewardedProUntilIso: json['rewardedProUntilIso'] as String?,
     );
   }

@@ -519,22 +519,22 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
     AppController ctrl,
   ) {
     final t = ctrl.trEn;
+    final s = ctrl.settings;
     final perm = PlatformBridge.notificationPermissionStatus;
     return StyledCard(
       theme: theme,
-      borderColor: theme.secondary.withValues(alpha: 0.45),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Icons.notifications_active_rounded,
-                  color: theme.secondary, size: 20),
+              Icon(Icons.notifications_none_rounded,
+                  color: theme.primary, size: 20),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  t('Canlı Sistem Bildirimi & Vardiya Alarm Merkezi',
-                      'Live System Push & Shift Alarm Center'),
+                  t('Vardiya Hatırlatma & Bildirimler',
+                      'Shift Reminders & Notifications'),
                   style: TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 14.5,
@@ -546,70 +546,113 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: (perm == 'granted' ? theme.primary : theme.secondary)
-                      .withValues(alpha: 0.16),
-                  borderRadius: BorderRadius.circular(6),
+                  color: (perm == 'granted' ? theme.accent : theme.primary)
+                      .withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
                   perm == 'granted'
-                      ? t('İZİN AKTİF', 'ENABLED')
-                      : t('İZİN BEKLİYOR', 'READY'),
+                      ? t('AKTİF', 'ACTIVE')
+                      : t('AÇILABİLİR', 'READY'),
                   style: TextStyle(
                     fontSize: 9.5,
-                    fontWeight: FontWeight.w900,
-                    color: perm == 'granted' ? theme.primary : theme.secondary,
+                    fontWeight: FontWeight.w800,
+                    color: perm == 'granted' ? theme.accent : theme.primary,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 6),
-          Text(
-            t(
-              'Windows / Chrome masaüstü ve mobil bildirimleri sesli uyarı + Dynamic Island kapsülü ile gerçek zamanlı iletilir.',
-              'Sends real OS/Browser push notifications with two-tone fintech chime and Dynamic Island banner.',
+          const SizedBox(height: 4),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            dense: true,
+            title: Text(
+              t('Vardiya Öncesi Otomatik Hatırlatma',
+                  'Automatic Pre-Shift Reminder'),
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 13,
+                color: theme.textPrimary,
+              ),
             ),
-            style: TextStyle(fontSize: 12, color: theme.textSecondary),
+            subtitle: Text(
+              t(
+                'Sıradaki vardiyandan önce seçtiğin sürede sessiz hatırlatma gönderir.',
+                'Sends a gentle alert before your upcoming shift starts.',
+              ),
+              style: TextStyle(fontSize: 11.5, color: theme.textSecondary),
+            ),
+            value: s.smartShiftAlarmEnabled,
+            onChanged: (v) async {
+              if (v) {
+                await PlatformBridge.requestNotificationPermission();
+              }
+              ctrl.updateSettings(
+                s.copyWith(smartShiftAlarmEnabled: v),
+                protectHistoryOnRaise: false,
+              );
+              if (mounted) setState(() {});
+            },
           ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: () async {
-                    await PlatformBridge.requestNotificationPermission();
-                    if (mounted) setState(() {});
-                    await ctrl.dispatchRealNotification(
-                      title: t('Kuzey Studio • Bildirim Aktif',
-                          'Kuzey Studio • Push Active'),
-                      body: t(
-                        'Vardiya ve fazla mesai uyarılarınız artık doğrudan cihazınıza iletilecek.',
-                        'Your shift and overtime alerts will now be delivered natively.',
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.notifications_rounded, size: 17),
-                  label: Text(
-                    t('Şimdi Bildirim Gönder', 'Send Push Now'),
-                    style: const TextStyle(
-                        fontWeight: FontWeight.w800, fontSize: 12),
-                  ),
-                ),
+          if (s.smartShiftAlarmEnabled) ...[
+            const SizedBox(height: 6),
+            Text(
+              t('Hatırlatma Zamanı', 'Reminder Lead Time'),
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: theme.textSecondary,
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: () =>
-                      ctrl.scheduleRealShiftReminderCountdown(seconds: 5),
-                  icon: const Icon(Icons.alarm_rounded, size: 17),
-                  label: Text(
-                    t('5sn Sonra Alarm Çaldır', '5s Delayed Alarm'),
-                    style: const TextStyle(
-                        fontWeight: FontWeight.w800, fontSize: 12),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                for (final mins in [30, 60, 90])
+                  ChoiceChip(
+                    label: Text(
+                      t('$mins dk önce', '${mins}m before'),
+                      style: const TextStyle(fontSize: 11.5),
+                    ),
+                    selected: s.alarmMinutesBeforeShift == mins,
+                    onSelected: (_) => ctrl.updateSettings(
+                      s.copyWith(alarmMinutesBeforeShift: mins),
+                      protectHistoryOnRaise: false,
+                    ),
                   ),
-                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               ),
-            ],
+              onPressed: () async {
+                await PlatformBridge.requestNotificationPermission();
+                if (mounted) setState(() {});
+                await ctrl.dispatchRealNotification(
+                  title: t('Vardiya Hatırlatma Aktif',
+                      'Shift Reminder Active'),
+                  body: t(
+                    'Vardiya ve maaş günü bildirimleriniz hazır.',
+                    'Your shift and payday reminders are ready.',
+                  ),
+                );
+              },
+              icon: const Icon(Icons.notifications_active_outlined, size: 16),
+              label: Text(
+                t('Örnek Hatırlatma Gönder', 'Send Sample Reminder'),
+                style: const TextStyle(
+                    fontWeight: FontWeight.w700, fontSize: 12),
+              ),
+            ),
           ),
         ],
       ),
@@ -949,32 +992,32 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
           ),
           const SizedBox(height: 14),
           if (!s.hasActivePro)
-            Row(
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
               children: [
-                Expanded(
-                  child: FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: const Color(0xFF08203E),
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(13),
-                      ),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: const Color(0xFF08203E),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(13),
                     ),
-                    onPressed: () =>
-                        showProPaywallModal(context, widget.controller),
-                    icon: const Icon(Icons.workspace_premium_rounded,
-                        size: 17, color: Color(0xFF0B4F9F)),
-                    label: const Text(
-                      'İndirimli Paketleri İncele',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w900,
-                        fontSize: 12.5,
-                      ),
+                  ),
+                  onPressed: () =>
+                      showProPaywallModal(context, widget.controller),
+                  icon: const Icon(Icons.workspace_premium_rounded,
+                      size: 17, color: Color(0xFF0B4F9F)),
+                  label: const Text(
+                    'İndirimli Paketleri İncele',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 12.5,
                     ),
                   ),
                 ),
-                const SizedBox(width: 10),
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
                     foregroundColor: Colors.white,
@@ -988,12 +1031,15 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                     ),
                   ),
                   onPressed: () =>
-                      _simulateRewardedAdUnlock(context, widget.controller),
+                      showRewardedWatermarkFreeAd(context, widget.controller),
                   icon: const Icon(Icons.play_circle_outline_rounded,
                       size: 16, color: Color(0xFF6EE7B7)),
-                  label: const Text(
-                    '24s Ücretsiz Dene',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                  label: Text(
+                    s.freeWatermarkFreeExports > 0
+                        ? 'Filigransız Hak (${s.freeWatermarkFreeExports})'
+                        : 'Filigransız Çıktı (+1)',
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w700, fontSize: 12),
                   ),
                 ),
               ],
@@ -1016,16 +1062,18 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
   }
 }
 
-Future<void> _simulateRewardedAdUnlock(
+/// Ödüllü video reklam izleyerek 1 adet filigransız PDF / Excel / PNG paylaşma & indirme hakkı verir.
+Future<void> showRewardedWatermarkFreeAd(
     BuildContext context, AppController controller) async {
   // Android/iOS cihazda gerçek Google AdMob Ödüllü Video oynat
   final handledByRealAdMob =
       await MonetizationService.instance.showRewardedProAd(
     onRewardEarned: () {
-      controller.unlockRewardedPro24h();
+      controller.grantOneWatermarkFreeExport();
       controller.dispatchRealNotification(
-        title: '24 Saatlik PRO Aktif',
-        body: 'Ödüllü video tamamlandı, tüm PRO modüller 24 saat boyunca açıldı.',
+        title: '+1 Filigransız Paylaşma Hakkı',
+        body:
+            'Ödüllü video tamamlandı. Bir sonraki PDF, Excel veya PNG çıktınız tamamen filigransız alınacaktır.',
       );
     },
   );
@@ -1051,12 +1099,12 @@ Future<void> _simulateRewardedAdUnlock(
             }
           });
           return AlertDialog(
-            title: const Text('Sponsorlu Tanıtım (24 Saat PRO)'),
+            title: const Text('Ödüllü Video (+1 Filigransız Çıktı)'),
             content: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 const Text(
-                  'Kısa tanıtım tamamlandığında tüm PRO özellikler 24 saat boyunca ücretsiz tanımlanacaktır.',
+                  'Kısa video tamamlandığında 1 adet tek seferlik filigransız PDF, Excel veya Resmi PNG paylaşım hakkı tanımlanacaktır.',
                 ),
                 const SizedBox(height: 16),
                 CircularProgressIndicator(value: (4 - secondsLeft) / 3.0),
@@ -1073,11 +1121,13 @@ Future<void> _simulateRewardedAdUnlock(
     },
   );
   timer?.cancel();
-  controller.unlockRewardedPro24h();
+  controller.grantOneWatermarkFreeExport();
   if (context.mounted) {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('24 saatlik PRO erişimi hesabınıza tanımlandı.'),
+        content: Text(
+          '+1 tek seferlik filigransız PDF / Excel / PNG paylaşma hakkı tanımlandı!',
+        ),
       ),
     );
   }
@@ -1372,10 +1422,10 @@ void showProPaywallModal(BuildContext context, AppController controller) {
                         TextButton(
                           onPressed: () {
                             Navigator.pop(ctx);
-                            _simulateRewardedAdUnlock(context, controller);
+                            showRewardedWatermarkFreeAd(context, controller);
                           },
                           child: Text(
-                            '24s Ücretsiz PRO Dene',
+                            'Reklam İzle: +1 Filigransız Çıktı',
                             style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w700,

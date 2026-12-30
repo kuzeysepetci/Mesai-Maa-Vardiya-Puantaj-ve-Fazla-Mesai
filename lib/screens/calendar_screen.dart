@@ -681,38 +681,52 @@ class _CalendarScreenState extends State<CalendarScreen> {
             ),
           ],
         ),
-        Row(
-          mainAxisSize: MainAxisSize.min,
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
           children: [
             OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              ),
               onPressed: () => showPhotoRosterOcrSheet(context, ctrl),
               icon: Icon(Icons.document_scanner_outlined,
-                  size: 15, color: theme.primary),
+                  size: 14, color: theme.primary),
               label: Text(
                 ctrl.trEn('Fotoğraftan Oku', 'Photo OCR'),
                 style:
-                    const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+                    const TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5),
               ),
             ),
-            const SizedBox(width: 6),
             OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              ),
               onPressed: () => _openShiftCalendarActionMenu(context),
               icon: Icon(Icons.ios_share_rounded,
-                  size: 15, color: theme.primary),
+                  size: 14, color: theme.primary),
               label: Text(
                 ctrl.trEn('Paylaş & Takvim', 'Export & Menu'),
                 style:
-                    const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+                    const TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5),
               ),
             ),
-            const SizedBox(width: 6),
             FilledButton.icon(
+              style: FilledButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+              ),
               onPressed: () => _openRotationWizardSheet(context),
-              icon: const Icon(Icons.auto_fix_high_rounded, size: 16),
+              icon: const Icon(Icons.auto_fix_high_rounded, size: 15),
               label: Text(
                 ctrl.trEn('Döngü', 'Cycle'),
                 style:
-                    const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+                    const TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5),
               ),
             ),
           ],

@@ -76,9 +76,17 @@ void main() {
     expect(parsed[2].shift, ShiftType.night);
     expect(parsed[3].shift, ShiftType.off);
 
-    // Excel (.CSV) Filigran kontrolü: Standart sürümde filigranlı, PRO'da filigransız!
+    // Excel (.CSV) Filigran kontrolü: Standart sürümde filigranlı, PRO'da veya +1 Filigransız Hak ile filigransız!
     final freeCsv = ctrl.exportPeriodCsvForExcel();
     expect(freeCsv, contains('FİLİGRAN'));
+    ctrl.grantOneWatermarkFreeExport();
+    expect(ctrl.settings.freeWatermarkFreeExports, 1);
+    final usedCredit = ctrl.consumeWatermarkFreeExportIfAvailable();
+    expect(usedCredit, isTrue);
+    expect(ctrl.settings.freeWatermarkFreeExports, 0);
+    final oneTimeCleanCsv =
+        ctrl.exportPeriodCsvForExcel(forceWatermarkFree: usedCredit);
+    expect(oneTimeCleanCsv, isNot(contains('FİLİGRAN')));
     ctrl.activatePro(lifetimeOrSub: true);
     final proCsv = ctrl.exportPeriodCsvForExcel();
     expect(proCsv, isNot(contains('FİLİGRAN')));
@@ -96,14 +104,17 @@ void main() {
     ctrl.toggleDashboardWidget('week_strip');
     expect(ctrl.settings.isWidgetEnabled('week_strip'), isTrue);
 
-    // Güvenlik testi: JSON yedek dosyası elle değiştirilerek bedava PRO açılamamalı!
+    // Güvenlik testi: JSON yedek dosyası elle değiştirilerek bedava PRO veya filigransız hak açılamamalı!
     final tamperedJson = ctrl
         .exportBackupJson()
         .replaceAll('"isPro": false', '"isPro": true')
-        .replaceAll('"adsRemovedLifetime": false', '"adsRemovedLifetime": true');
+        .replaceAll('"adsRemovedLifetime": false', '"adsRemovedLifetime": true')
+        .replaceAll('"freeWatermarkFreeExports": 0',
+            '"freeWatermarkFreeExports": 99');
     expect(ctrl.importBackupJson(tamperedJson), isTrue);
     expect(ctrl.settings.isPro, isFalse);
     expect(ctrl.settings.adsRemovedLifetime, isFalse);
+    expect(ctrl.settings.freeWatermarkFreeExports, 0);
 
     // İngilizce dil desteği
     ctrl.toggleLanguage();
@@ -159,6 +170,29 @@ void main() {
     for (final preset in AppThemes.presets) {
       controller.setTheme(preset.id);
       await tester.pump(const Duration(milliseconds: 120));
+    }
+  });
+
+  testWidgets(
+      'Dikey telefon ekranında (390x844) tüm 5 sekme taşma (RenderFlex overflow) olmadan açılır',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    final controller = AppController();
+    await tester.pumpWidget(MesaiMaas2027App(controller: controller));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 450));
+
+    for (final tab in ['Vardiya', 'Bordro', 'Ekstre', 'Ayarlar', 'Özet']) {
+      await tester.tap(find.text(tab).last);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 450));
+      expect(tester.takeException(), isNull, reason: '$tab tab overflowed');
     }
   });
 }

@@ -260,14 +260,19 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text(
-                      '${inspected.monthName} 2027 Dönem Detayı',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 14.5,
-                        color: theme.textPrimary,
+                    Expanded(
+                      child: Text(
+                        '${inspected.monthName} 2027 Dönem Detayı',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14.5,
+                          color: theme.textPrimary,
+                        ),
                       ),
                     ),
+                    const SizedBox(width: 8),
                     Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 9, vertical: 4),
@@ -611,24 +616,28 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
         setState(() => _selectedInspectMonth = m.month);
       },
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 2.5),
+        padding: const EdgeInsets.symmetric(horizontal: 1.5),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.end,
           children: [
             locked
                 ? Icon(Icons.lock_outline_rounded,
                     size: 10, color: theme.textSecondary)
-                : Text(
-                    '%${m.bracketPercent}',
-                    style: TextStyle(
-                      fontSize: 8.5,
-                      fontWeight: FontWeight.w800,
-                      color: barColor,
+                : FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      '%${m.bracketPercent}',
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 8,
+                        fontWeight: FontWeight.w800,
+                        color: barColor,
+                      ),
                     ),
                   ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 3),
             TweenAnimationBuilder<double>(
-              tween: Tween<double>(begin: 0, end: 114 * ratio),
+              tween: Tween<double>(begin: 0, end: 102 * ratio),
               duration: Duration(milliseconds: 400 + m.month * 30),
               curve: Curves.easeOutCubic,
               builder: (context, h, _) {
@@ -648,13 +657,17 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
                 );
               },
             ),
-            const SizedBox(height: 6),
-            Text(
-              m.monthName.substring(0, 3),
-              style: TextStyle(
-                fontSize: 10,
-                fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                color: isSelected ? theme.textPrimary : theme.textSecondary,
+            const SizedBox(height: 5),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                m.monthName.substring(0, 3),
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: 9,
+                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                  color: isSelected ? theme.textPrimary : theme.textSecondary,
+                ),
               ),
             ),
           ],
@@ -675,21 +688,33 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: bold ? 13 : 12,
-              fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
-              color: bold ? theme.textPrimary : theme.textSecondary,
+          Expanded(
+            flex: 5,
+            child: Text(
+              label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: bold ? 13 : 12,
+                fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
+                color: bold ? theme.textPrimary : theme.textSecondary,
+              ),
             ),
           ),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: bold ? 15 : 12.5,
-              fontWeight: FontWeight.w800,
-              fontFeatures: const [FontFeature.tabularFigures()],
-              color: valueColor ?? theme.textPrimary,
+          const SizedBox(width: 10),
+          Flexible(
+            flex: 5,
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: bold ? 15 : 12.5,
+                fontWeight: FontWeight.w800,
+                fontFeatures: const [FontFeature.tabularFigures()],
+                color: valueColor ?? theme.textPrimary,
+              ),
             ),
           ),
         ],

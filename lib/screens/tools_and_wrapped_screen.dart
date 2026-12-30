@@ -14,6 +14,7 @@ import '../state/app_controller.dart';
 import '../theme/app_themes.dart';
 import '../widgets/animated_effects.dart';
 import '../widgets/brand_logo.dart';
+import 'settings_and_pro_screen.dart';
 
 class ToolsAndWrappedScreen extends StatefulWidget {
   final AppController controller;
@@ -111,7 +112,8 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
         : 0.0;
     final sparkPoints = ctrl.currentPeriodSparkline;
     final glance = ctrl.shiftGlanceSummary;
-    final isPro = ctrl.settings.hasActivePro;
+    final isCleanExport = ctrl.settings.hasActivePro ||
+        ctrl.settings.freeWatermarkFreeExports > 0;
     final docCode =
         'KS-${ctrl.selectedYear}${ctrl.selectedMonth.toString().padLeft(2, "0")}-${summary.workedDays}';
 
@@ -393,19 +395,24 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              const Text(
-                                'NET ÖDENECEK TOPLAM HAKEDİŞ',
-                                style: TextStyle(
-                                  color: Color(0xFF08203E),
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w900,
+                              const Expanded(
+                                child: Text(
+                                  'NET ÖDENECEK TOPLAM HAKEDİŞ',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: Color(0xFF08203E),
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w900,
+                                  ),
                                 ),
                               ),
+                              const SizedBox(width: 8),
                               Text(
                                 formatTL(summary.netTakeHome, masked: masked),
                                 style: const TextStyle(
                                   color: Color(0xFF059669),
-                                  fontSize: 17,
+                                  fontSize: 16.5,
                                   fontWeight: FontWeight.w900,
                                   fontFeatures: [
                                     FontFeature.tabularFigures()
@@ -430,12 +437,12 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                               children: [
                                 Flexible(
                                   child: Text(
-                                    isPro
+                                    isCleanExport
                                         ? 'Resmi Doğrulanmış Puantaj Özeti • 4857 İş Kanunu Uyumlu'
-                                        : 'KUZEY STUDIO STANDART SÜRÜM FİLİGRANI (PRO İLE KALKAR)',
+                                        : 'KUZEY STUDIO STANDART SÜRÜM FİLİGRANI (PRO VEYA +1 HAK İLE KALKAR)',
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
-                                      color: isPro
+                                      color: isCleanExport
                                           ? const Color(0xFF475569)
                                           : const Color(0xFFB45309),
                                       fontSize: 9.5,
@@ -470,6 +477,10 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
             children: [
               Expanded(
                 child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 12),
+                  ),
                   onPressed: _isCapturingStatement
                       ? null
                       : () => _exportOfficialStatementPng(
@@ -485,17 +496,23 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                           child: CircularProgressIndicator(
                               strokeWidth: 2, color: Colors.white),
                         )
-                      : const Icon(Icons.download_rounded, size: 17),
+                      : const Icon(Icons.download_rounded, size: 16),
                   label: const Text(
                     'Resmi Belge İndir (.PNG)',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style:
-                        TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+                        TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5),
                   ),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 12),
+                  ),
                   onPressed: _isCapturingStatement
                       ? null
                       : () => _exportOfficialStatementPng(
@@ -504,11 +521,13 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                             monthName: monthName,
                             shareInsteadOfDownload: true,
                           ),
-                  icon: const Icon(Icons.ios_share_rounded, size: 17),
+                  icon: const Icon(Icons.ios_share_rounded, size: 16),
                   label: const Text(
                     'WhatsApp / İK Paylaş',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style:
-                        TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+                        TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5),
                   ),
                 ),
               ),
@@ -571,6 +590,8 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
           'Net Ödenecek Toplam: ${formatTL(summary.netTakeHome)}';
 
       if (boundary != null) {
+        final bool usedOneTimeCredit = !ctrl.settings.hasActivePro &&
+            ctrl.settings.freeWatermarkFreeExports > 0;
         final ui.Image image = await boundary.toImage(pixelRatio: 3.0);
         final byteData =
             await image.toByteData(format: ui.ImageByteFormat.png);
@@ -578,6 +599,9 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
           final pngBytes = byteData.buffer.asUint8List();
           final fname =
               'Resmi_Hakedis_Belgesi_${monthName}_${ctrl.selectedYear}.png';
+          if (usedOneTimeCredit) {
+            ctrl.consumeWatermarkFreeExportIfAvailable();
+          }
 
           if (!shareInsteadOfDownload) {
             final directSaved = PlatformBridge.downloadBytesAsFile(
@@ -601,7 +625,9 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
               );
             }
             ctrl.dispatchRealNotification(
-              title: 'Resmi PNG Belge Hazır',
+              title: usedOneTimeCredit
+                  ? 'Filigransız Resmi PNG Belge Hazır'
+                  : 'Resmi PNG Belge Hazır',
               body: '$fname yüksek çözünürlüklü (3x HD) olarak kaydedildi.',
             );
           } else {
@@ -617,6 +643,12 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                 text: caption,
               ),
             );
+            if (usedOneTimeCredit) {
+              ctrl.dispatchRealNotification(
+                title: 'Filigransız Paylaşım Tamamlandı',
+                body: '1 adet tek seferlik filigransız paylaşma hakkınız kullanıldı.',
+              );
+            }
           }
           return;
         }
@@ -676,6 +708,8 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
     String monthName,
   ) {
     final isPro = widget.controller.settings.hasActivePro;
+    final credits = widget.controller.settings.freeWatermarkFreeExports;
+    final hasCleanAccess = isPro || credits > 0;
     return StyledCard(
       theme: theme,
       child: Column(
@@ -699,16 +733,22 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: (isPro ? theme.primary : theme.secondary)
+                  color: (isPro
+                          ? theme.primary
+                          : (credits > 0 ? theme.accent : theme.secondary))
                       .withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
-                  isPro ? 'KURUMSAL PRO' : 'STANDART',
+                  isPro
+                      ? 'KURUMSAL PRO'
+                      : (credits > 0 ? '$credits FİLİGRANSIZ HAK' : 'STANDART'),
                   style: TextStyle(
                     fontSize: 9.5,
                     fontWeight: FontWeight.w900,
-                    color: isPro ? theme.primary : theme.secondary,
+                    color: isPro
+                        ? theme.primary
+                        : (credits > 0 ? theme.accent : theme.secondary),
                   ),
                 ),
               ),
@@ -717,8 +757,10 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
           const SizedBox(height: 6),
           Text(
             isPro
-                ? 'PRO lisansınız aktif: Filigransız, Türkçe karakterli, imza ve kaşe alanlı kurumsal A4 PDF ve muhasebe Excel (.CSV) şablonu hazır.'
-                : 'Standart sürümde A4 PDF ve Excel çıktılarında Kuzey Studio filigranı yer alır. Filigransız resmi İK belgesi için PRO pakete geçebilirsiniz.',
+                ? 'PRO lisansınız aktif: Sınırsız filigransız kurumsal A4 PDF, muhasebe Excel (.CSV) ve 3x HD Resmi PNG belge hazır.'
+                : (credits > 0
+                    ? '$credits adet tek seferlik filigransız çıktı hakkınız aktif! Bir sonraki PDF, Excel veya Resmi PNG paylaşımınız tamamen filigransız alınacaktır.'
+                    : 'Standart sürümde çıktılarda Kuzey Studio filigranı bulunur. Tek seferlik filigransız paylaşım için kısa ödüllü video izleyebilir veya PRO ile sınırsız kaldırabilirsiniz.'),
             style: TextStyle(fontSize: 12, color: theme.textSecondary),
           ),
           const SizedBox(height: 12),
@@ -726,19 +768,29 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
             children: [
               Expanded(
                 child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 12),
+                  ),
                   onPressed: () =>
                       _generateAndPreviewPdf(context, summary, monthName),
-                  icon: const Icon(Icons.picture_as_pdf_outlined, size: 17),
+                  icon: const Icon(Icons.picture_as_pdf_outlined, size: 16),
                   label: Text(
-                    isPro ? 'Kurumsal A4 PDF' : 'A4 PDF (Filigranlı)',
+                    hasCleanAccess ? 'Filigransız A4 PDF' : 'A4 PDF (Filigranlı)',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                        fontWeight: FontWeight.w800, fontSize: 12),
+                        fontWeight: FontWeight.w800, fontSize: 11.5),
                   ),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 12),
+                  ),
                   onPressed: () => _exportExcelCsv(context, monthName),
                   icon: Icon(
                     Icons.table_chart_outlined,
@@ -746,34 +798,62 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                     color: theme.primary,
                   ),
                   label: Text(
-                    isPro ? 'Kurumsal Excel (.CSV)' : 'Excel (Filigranlı)',
+                    hasCleanAccess ? 'Filigransız Excel' : 'Excel (Filigranlı)',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                        fontWeight: FontWeight.w800, fontSize: 12),
+                        fontWeight: FontWeight.w800, fontSize: 11.5),
                   ),
                 ),
               ),
             ],
           ),
           if (!isPro) ...[
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: TextButton.icon(
-                style: TextButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                ),
-                onPressed: widget.onOpenPaywall,
-                icon: Icon(Icons.workspace_premium_rounded,
-                    size: 16, color: theme.secondary),
-                label: Text(
-                  'PDF, Excel ve PNG Filigranını Kaldır (PRO veya 24s Ücretsiz)',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w800,
-                    color: theme.secondary,
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.tonalIcon(
+                    style: FilledButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 10),
+                    ),
+                    onPressed: () => showRewardedWatermarkFreeAd(
+                      context,
+                      widget.controller,
+                    ),
+                    icon: Icon(Icons.play_circle_outline_rounded,
+                        size: 16, color: theme.primary),
+                    label: const Text(
+                      'Reklam İzle: +1 Filigransız',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style:
+                          TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
+                    ),
                   ),
                 ),
-              ),
+                const SizedBox(width: 8),
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 8),
+                  ),
+                  onPressed: widget.onOpenPaywall,
+                  icon: Icon(Icons.workspace_premium_rounded,
+                      size: 15, color: theme.secondary),
+                  label: Text(
+                    'PRO Sınırsız',
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                      color: theme.secondary,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ],
@@ -783,10 +863,13 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
 
   Future<void> _exportExcelCsv(BuildContext context, String monthName) async {
     HapticFeedback.mediumImpact();
-    final csv = widget.controller.exportPeriodCsvForExcel();
+    final ctrl = widget.controller;
+    final bool cleanExport =
+        ctrl.settings.hasActivePro || ctrl.consumeWatermarkFreeExportIfAvailable();
+    final csv = ctrl.exportPeriodCsvForExcel(forceWatermarkFree: cleanExport);
     await Clipboard.setData(ClipboardData(text: csv));
     final bytes = Uint8List.fromList(utf8.encode(csv));
-    final fname = 'Puantaj_${monthName}_${widget.controller.selectedYear}.csv';
+    final fname = 'Puantaj_${monthName}_${ctrl.selectedYear}.csv';
     final directDownloaded = PlatformBridge.downloadBytesAsFile(
       bytes: bytes,
       fileName: fname,
@@ -1272,7 +1355,8 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
     const mintGreen = PdfColor.fromInt(0xFF059669);
     const lightTint = PdfColor.fromInt(0xFFF1F5FB);
     const borderCol = PdfColor.fromInt(0xFFCBD5E1);
-    final isPro = settings.hasActivePro;
+    final bool isCleanPdf =
+        settings.hasActivePro || ctrl.consumeWatermarkFreeExportIfAvailable();
 
     pw.Widget pdfKpiBox(String label, String val, PdfColor accent) {
       return pw.Expanded(
@@ -1313,7 +1397,7 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
           margin: const pw.EdgeInsets.all(28),
           theme: pdfTheme,
           buildBackground: (pw.Context ctx) {
-            if (isPro) return pw.SizedBox();
+            if (isCleanPdf) return pw.SizedBox();
             // STANDART SÜRÜM GERÇEK ÇAPRAZ FİLİGRAN (PRO İLE TAMAMEN KALKAR)
             return pw.FullPage(
               ignoreMargins: true,
@@ -1362,7 +1446,7 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
             children: [
               pw.Text(
                 safeTxt(
-                  isPro
+                  isCleanPdf
                       ? 'Resmi Aylık Puantaj ve Bordro Cetveli • $monthName ${ctrl.selectedYear}'
                       : 'Kuzey Studio Standart Sürüm (Filigranlı) • Filigransız İK belgesi için PRO',
                 ),

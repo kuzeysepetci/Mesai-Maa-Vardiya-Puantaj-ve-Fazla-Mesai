@@ -884,6 +884,28 @@ class AppController extends ChangeNotifier {
     unawaited(_persistSettings());
   }
 
+  /// Ödüllü video izleyen kullanıcıya 1 seferlik filigransız PDF / Excel / PNG hakkı tanımla
+  void grantOneWatermarkFreeExport() {
+    _settings = _settings.copyWith(
+      freeWatermarkFreeExports: _settings.freeWatermarkFreeExports + 1,
+    );
+    _celebrationSignal++;
+    notifyListeners();
+    unawaited(_persistSettings());
+  }
+
+  /// Tek seferlik filigransız çıktı hakkını kullan (PRO aktifse hak harcamaz)
+  bool consumeWatermarkFreeExportIfAvailable() {
+    if (_settings.hasActivePro) return true;
+    if (_settings.freeWatermarkFreeExports <= 0) return false;
+    _settings = _settings.copyWith(
+      freeWatermarkFreeExports: _settings.freeWatermarkFreeExports - 1,
+    );
+    notifyListeners();
+    unawaited(_persistSettings());
+    return true;
+  }
+
   void unlockRewardedPro24h() {
     final until = DateTime.now().add(const Duration(hours: 24));
     _settings =
@@ -1428,8 +1450,9 @@ class AppController extends ChangeNotifier {
     return hours;
   }
 
-  String exportPeriodCsvForExcel() {
+  String exportPeriodCsvForExcel({bool? forceWatermarkFree}) {
     final summary = currentSummary;
+    final cleanExport = forceWatermarkFree ?? _settings.hasActivePro;
     final hourly = _settings.hourlyNetRateForSalary(
       _settings.effectiveBaseSalaryForMonth(_selectedYear, _selectedMonth),
     );
@@ -1438,7 +1461,7 @@ class AppController extends ChangeNotifier {
     final buffer = StringBuffer();
     buffer.write('\uFEFF'); // Excel UTF-8 Türkçe karakter BOM
 
-    if (!_settings.hasActivePro) {
+    if (!cleanExport) {
       buffer.writeln(
           'FİLİGRAN [STANDART SÜRÜM];Kuzey Studio • Mesai & Maaş 2027;Filigransız resmi muhasebe çıktısı için PRO pakete geçin;;;;;;');
       buffer.writeln('');
@@ -1489,7 +1512,7 @@ class AppController extends ChangeNotifier {
     buffer.writeln(
         'NET ÖDENECEK TOPLAM;${summary.netTakeHome.toStringAsFixed(2)};$monthName $_selectedYear Net Hakediş;;;;;;');
 
-    if (!_settings.hasActivePro) {
+    if (!cleanExport) {
       buffer.writeln('');
       buffer.writeln(
           'FİLİGRAN;Bu Excel tablosu Kuzey Studio Mesai & Maaş 2027 Standart sürümüyle oluşturuldu. PRO ile filigransız kurumsal çıktı alabilirsiniz.;;;;;;;');
@@ -1539,10 +1562,11 @@ class AppController extends ChangeNotifier {
       if (decoded['settings'] != null) {
         final imported =
             UserSettings.fromJson(decoded['settings'] as Map<String, dynamic>);
-        // GÜVENLİK: Yedek JSON dosyası düzenlenerek bedava PRO / Reklamsız açılmasını engelle!
+        // GÜVENLİK: Yedek JSON dosyası düzenlenerek bedava PRO / Reklamsız / Çıktı Hakkı açılmasını engelle!
         _settings = imported.copyWith(
           isPro: _settings.isPro,
           adsRemovedLifetime: _settings.adsRemovedLifetime,
+          freeWatermarkFreeExports: _settings.freeWatermarkFreeExports,
           rewardedProUntilIso: _settings.rewardedProUntilIso,
         );
       }

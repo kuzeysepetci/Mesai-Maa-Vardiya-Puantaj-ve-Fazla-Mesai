@@ -86,10 +86,43 @@ class AppThemePreset {
         ),
       ),
       chipTheme: ChipThemeData(
+        backgroundColor: isDark ? surfaceAlt : const Color(0xFFF4F7FC),
+        selectedColor: isDark
+            ? primary.withValues(alpha: 0.22)
+            : const Color(0xFFDCEBFF),
+        checkmarkColor: primary,
+        labelStyle: TextStyle(
+          color: textPrimary,
+          fontSize: 12,
+          fontWeight: FontWeight.w700,
+        ),
+        secondaryLabelStyle: TextStyle(
+          color: primary,
+          fontSize: 12,
+          fontWeight: FontWeight.w800,
+        ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
         ),
-        side: BorderSide(color: cardBorder),
+        side: BorderSide(
+          color: isDark ? cardBorder : const Color(0xFFD6E2F5),
+        ),
+      ),
+      dividerTheme: DividerThemeData(
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.08)
+            : const Color(0xFFE5EDF8),
+        thickness: 1,
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          return Colors.white;
+        }),
+        trackColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) return primary;
+          return isDark ? const Color(0xFF28354D) : const Color(0xFFCBD5E1);
+        }),
+        trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -274,9 +307,12 @@ class _StyledCardState extends State<StyledCard> {
                   ),
                 ),
               ),
-            Padding(
-              padding: widget.padding,
-              child: widget.child,
+            Material(
+              type: MaterialType.transparency,
+              child: Padding(
+                padding: widget.padding,
+                child: widget.child,
+              ),
             ),
           ],
         ),

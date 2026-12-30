@@ -84,27 +84,27 @@ class DashboardScreen extends StatelessWidget {
                   child: _buildUnifiedTopControlBar(
                       context, theme, monthTitle),
                 ),
-                const SizedBox(height: 10),
-                StaggeredReveal(
-                  index: 1,
-                  child: _buildGlobalGlanceStatusStrip(context, theme),
-                ),
                 if (controller.shouldShowFlashDiscount) ...[
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   StaggeredReveal(
                     index: 1,
                     child: _buildFlashDiscountCampaignBanner(context, theme),
                   ),
                 ] else if (!settings.hasCompletedOnboarding) ...[
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   StaggeredReveal(
                     index: 1,
                     child: _buildQuickSetupBanner(context, theme),
                   ),
                 ],
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
                 // GLOBAL BENTO SATIR 1: 3B Metalik Kart + Canlı Kasa Kronometresi Yan Yana (Geniş Ekranda)
-                if (isWideBento)
+                if (isWideBento) ...[
+                  StaggeredReveal(
+                    index: 1,
+                    child: _buildGlobalGlanceStatusStrip(context, theme),
+                  ),
+                  const SizedBox(height: 14),
                   StaggeredReveal(
                     index: 2,
                     child: Row(
@@ -141,8 +141,9 @@ class DashboardScreen extends StatelessWidget {
                         ],
                       ],
                     ),
-                  )
-                else ...[
+                  ),
+                ] else ...[
+                  // DİKEY TELEFON AKIŞI: Önce Banka Kartı (net maaş odak), ardından Bugün Çalışıyorsun + 2x2 Hızlı İşlemler
                   StaggeredReveal(
                     index: 2,
                     child: _build3DMetallicPayrollCard(
@@ -155,6 +156,11 @@ class DashboardScreen extends StatelessWidget {
                       masked: masked,
                     ),
                   ),
+                  const SizedBox(height: 12),
+                  StaggeredReveal(
+                    index: 3,
+                    child: _buildGlobalGlanceStatusStrip(context, theme),
+                  ),
                   if (controller.settings.isWidgetEnabled('payday_bar')) ...[
                     const SizedBox(height: 12),
                     StaggeredReveal(
@@ -164,7 +170,7 @@ class DashboardScreen extends StatelessWidget {
                     ),
                   ],
                   if (controller.settings.isWidgetEnabled('chronometer')) ...[
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
                     StaggeredReveal(
                       index: 4,
                       child: _buildLiveChronometerCard(context, theme, masked),
@@ -319,7 +325,7 @@ class DashboardScreen extends StatelessWidget {
     );
   }
 
-  /// Kalabalığı önleyen birleşik Revolut / Wise tarzı Üst Kontrol & Piyasa Barı
+  /// Ferah ve sadeleştirilmiş Üst Kontrol Barı (dikey telefonda tek satırda temiz görünüm)
   Widget _buildUnifiedTopControlBar(
     BuildContext context,
     AppThemePreset theme,
@@ -333,278 +339,263 @@ class DashboardScreen extends StatelessWidget {
 
     return Column(
       children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
+        Row(
           children: [
-            // Ay Seçici Kapsülü
-            Container(
-              decoration: BoxDecoration(
-                color: theme.surface.withValues(alpha: 0.85),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: theme.cardBorder),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.chevron_left_rounded, size: 19),
-                    onPressed: () {
-                      controller.registerUserAction();
-                      controller.setSelectedMonth(
-                        controller.selectedYear,
-                        controller.selectedMonth - 1,
-                      );
-                    },
-                  ),
-                  Text(
-                    monthTitle,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w800,
-                      fontSize: 13.5,
-                      color: theme.textPrimary,
-                    ),
-                  ),
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.chevron_right_rounded, size: 19),
-                    onPressed: () {
-                      controller.registerUserAction();
-                      controller.setSelectedMonth(
-                        controller.selectedYear,
-                        controller.selectedMonth + 1,
-                      );
-                    },
-                  ),
-                ],
-              ),
-            ),
-            // Canlı Döviz & Altın Kapsülü
-            InkWell(
-              borderRadius: BorderRadius.circular(14),
-              onTap: controller.isSyncingLive
-                  ? null
-                  : () {
-                      HapticFeedback.lightImpact();
-                      controller.refreshLiveInternetData();
-                    },
+            // Ay Seçici Kapsülü (360-390px mobil ekranlarda taşmaz)
+            Flexible(
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
                 decoration: BoxDecoration(
-                  color: theme.surface.withValues(alpha: 0.85),
-                  borderRadius: BorderRadius.circular(14),
+                  color: theme.surface.withValues(alpha: 0.92),
+                  borderRadius: BorderRadius.circular(13),
                   border: Border.all(color: theme.cardBorder),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    PulsingLiveDot(
-                      color: market.isLiveFromInternet
-                          ? const Color(0xFF10E898)
-                          : theme.secondary,
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints:
+                          const BoxConstraints(minWidth: 30, minHeight: 34),
+                      icon: const Icon(Icons.chevron_left_rounded, size: 19),
+                      onPressed: () {
+                        controller.registerUserAction();
+                        controller.setSelectedMonth(
+                          controller.selectedYear,
+                          controller.selectedMonth - 1,
+                        );
+                      },
                     ),
-                    const SizedBox(width: 8),
-                    Text(
-                      'USD ${market.usdTry.toStringAsFixed(2)}₺  •  EUR ${market.eurTry.toStringAsFixed(2)}₺  •  ${t("ALTIN", "GOLD")} ${market.gramGoldTry.toStringAsFixed(0)}₺',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                        color: theme.textSecondary,
+                    Flexible(
+                      child: Text(
+                        monthTitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 12.5,
+                          color: theme.textPrimary,
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 6),
-                    Icon(Icons.sync_rounded,
-                        size: 14, color: theme.primary),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints:
+                          const BoxConstraints(minWidth: 30, minHeight: 34),
+                      icon: const Icon(Icons.chevron_right_rounded, size: 19),
+                      onPressed: () {
+                        controller.registerUserAction();
+                        controller.setSelectedMonth(
+                          controller.selectedYear,
+                          controller.selectedMonth + 1,
+                        );
+                      },
+                    ),
                   ],
                 ),
               ),
             ),
-            // Sağ Düzenle + Widget + Tema + PRO Butonları
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: () => showWidgetCenterSheet(context, controller),
-                  icon: Icon(Icons.widgets_outlined,
-                      size: 15, color: theme.primary),
-                  label: Text(
-                    t('Widget', 'Widgets'),
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: theme.textPrimary,
-                    ),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: theme.surface.withValues(alpha: 0.85),
-                    side: BorderSide(color: theme.cardBorder),
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-                  ),
+            const SizedBox(width: 6),
+            OutlinedButton.icon(
+              onPressed: () => showWidgetCenterSheet(context, controller),
+              icon: Icon(Icons.widgets_outlined,
+                  size: 14, color: theme.primary),
+              label: Text(
+                t('Widget', 'Widgets'),
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: theme.textPrimary,
                 ),
-                const SizedBox(width: 6),
-                OutlinedButton.icon(
-                  onPressed: () => _showQuickThemeSheet(context),
-                  icon:
-                      Icon(Icons.palette_outlined, size: 15, color: theme.primary),
-                  label: Text(
-                    t('Tema', 'Theme'),
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: theme.textPrimary,
-                    ),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: theme.surface.withValues(alpha: 0.85),
-                    side: BorderSide(color: theme.cardBorder),
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                if (!isPro)
-                  FilledButton.icon(
-                    onPressed: onOpenPaywall,
-                    icon: const Icon(Icons.workspace_premium_rounded, size: 15),
-                    label: const Text(
-                      'PRO',
-                      style:
-                          TextStyle(fontWeight: FontWeight.w900, fontSize: 12),
-                    ),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: theme.secondary,
-                      foregroundColor: Colors.black,
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 13, vertical: 9),
-                    ),
-                  )
-                else
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                    decoration: BoxDecoration(
-                      color: theme.primary.withValues(alpha: 0.16),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: theme.primary),
-                    ),
-                    child: Text(
-                      'PRO METAL',
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 0.5,
-                        color: theme.primary,
-                      ),
-                    ),
-                  ),
-              ],
+              ),
+              style: OutlinedButton.styleFrom(
+                backgroundColor: theme.surface.withValues(alpha: 0.92),
+                side: BorderSide(color: theme.cardBorder),
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
+              ),
             ),
+            const SizedBox(width: 6),
+            if (!isPro)
+              FilledButton.icon(
+                onPressed: onOpenPaywall,
+                icon: const Icon(Icons.workspace_premium_rounded, size: 14),
+                label: const Text(
+                  'PRO',
+                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5),
+                ),
+                style: FilledButton.styleFrom(
+                  backgroundColor: theme.secondary,
+                  foregroundColor: Colors.white,
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                ),
+              )
+            else
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 9, vertical: 6.5),
+                decoration: BoxDecoration(
+                  color: theme.primary.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: theme.primary),
+                ),
+                child: Text(
+                  'PRO',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.5,
+                    color: theme.primary,
+                  ),
+                ),
+              ),
           ],
         ),
-        const SizedBox(height: 10),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
+        const SizedBox(height: 8),
+        // İnce canlı piyasa bilgisi şeridi (dokununca günceller)
+        InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: controller.isSyncingLive
+              ? null
+              : () {
+                  HapticFeedback.lightImpact();
+                  controller.refreshLiveInternetData();
+                },
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            decoration: BoxDecoration(
+              color: theme.surface.withValues(alpha: 0.85),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: theme.cardBorder),
+            ),
             child: Row(
               children: [
-                for (final wp in workplaces)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(10),
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        controller.switchWorkplace(wp.id);
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 11, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: wp.id == activeId
-                              ? theme.primary.withValues(alpha: 0.16)
-                              : theme.surface.withValues(alpha: 0.8),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                            color: wp.id == activeId
-                                ? theme.primary
-                                : theme.cardBorder,
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              wp.workMode.icon,
-                              size: 13,
-                              color: wp.id == activeId
-                                  ? theme.primary
-                                  : theme.textSecondary,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              wp.name,
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
-                                color: wp.id == activeId
-                                    ? theme.primary
-                                    : theme.textPrimary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                InkWell(
-                  borderRadius: BorderRadius.circular(10),
-                  onTap: () {
-                    if (!isPro && workplaces.isNotEmpty) {
-                      onOpenPaywall();
-                      return;
-                    }
-                    _showAddWorkplaceDialog(context);
-                  },
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: theme.surface.withValues(alpha: 0.8),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: theme.cardBorder),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          isPro
-                              ? Icons.add_circle_outline_rounded
-                              : Icons.lock_outline_rounded,
-                          size: 13,
-                          color: theme.secondary,
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          t('+ İkinci İş / Ek Hesap', '+ Second Job Vault'),
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: theme.textSecondary,
-                          ),
-                        ),
-                      ],
+                PulsingLiveDot(
+                  color: market.isLiveFromInternet
+                      ? const Color(0xFF10B981)
+                      : theme.secondary,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'USD ${market.usdTry.toStringAsFixed(2)}₺  •  EUR ${market.eurTry.toStringAsFixed(2)}₺  •  ${t("ALTIN", "GOLD")} ${market.gramGoldTry.toStringAsFixed(0)}₺',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                      color: theme.textSecondary,
                     ),
                   ),
                 ),
+                Icon(Icons.sync_rounded, size: 14, color: theme.primary),
               ],
             ),
           ),
         ),
+        if (workplaces.length > 1) ...[
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final wp in workplaces)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(10),
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          controller.switchWorkplace(wp.id);
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 11, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: wp.id == activeId
+                                ? theme.primary.withValues(alpha: 0.14)
+                                : theme.surface.withValues(alpha: 0.85),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: wp.id == activeId
+                                  ? theme.primary
+                                  : theme.cardBorder,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                wp.workMode.icon,
+                                size: 13,
+                                color: wp.id == activeId
+                                    ? theme.primary
+                                    : theme.textSecondary,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                wp.name,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: wp.id == activeId
+                                      ? theme.primary
+                                      : theme.textPrimary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: () {
+                      if (!isPro && workplaces.isNotEmpty) {
+                        onOpenPaywall();
+                        return;
+                      }
+                      _showAddWorkplaceDialog(context);
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 11, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: theme.surface.withValues(alpha: 0.85),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: theme.cardBorder),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.add_circle_outline_rounded,
+                              size: 13, color: theme.primary),
+                          const SizedBox(width: 5),
+                          Text(
+                            t('İş Yeri Ekle', 'Add Job'),
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: theme.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -644,7 +635,7 @@ class DashboardScreen extends StatelessWidget {
                     color: Colors.white.withValues(alpha: 0.84),
                     fontSize: 10,
                     fontWeight: FontWeight.w800,
-                    letterSpacing: 0.6,
+                    letterSpacing: 0.5,
                   ),
                 ),
               ),
@@ -676,29 +667,6 @@ class DashboardScreen extends StatelessWidget {
                         ),
                       ),
                     ],
-                  ),
-                ),
-              ),
-              const SizedBox(width: 4),
-              InkWell(
-                onTap: onOpenStatement,
-                borderRadius: BorderRadius.circular(10),
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4.5),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.16)),
-                  ),
-                  child: Text(
-                    t('Ekstre', 'Statement'),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                    ),
                   ),
                 ),
               ),
@@ -980,6 +948,7 @@ class DashboardScreen extends StatelessWidget {
 
     return StyledCard(
       theme: theme,
+      onTap: onOpenCalendar,
       padding: const EdgeInsets.all(15),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 118),
@@ -989,12 +958,12 @@ class DashboardScreen extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(Icons.notifications_active_outlined,
-                    size: 16, color: theme.secondary),
+                Icon(Icons.beach_access_outlined,
+                    size: 16, color: theme.primary),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    t('İZİN & CANLI ALARM', 'LEAVE & SHIFT ALARM'),
+                    t('YILLIK İZİN HAKKI', 'ANNUAL LEAVE'),
                     style: TextStyle(
                       fontSize: 10,
                       fontWeight: FontWeight.w800,
@@ -1005,36 +974,24 @@ class DashboardScreen extends StatelessWidget {
                 ),
               ],
             ),
-            GestureDetector(
-              onTap: onOpenCalendar,
-              child: Text(
-                '$remainingLeave / $totalLeave ${t("Gün İzin", "Days Left")}',
-                style: TextStyle(
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.w900,
-                  color: theme.textPrimary,
-                ),
+            Text(
+              '$remainingLeave / $totalLeave ${t("Gün", "Days")}',
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w900,
+                color: theme.textPrimary,
               ),
             ),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.tonalIcon(
-                style: FilledButton.styleFrom(
-                  visualDensity: VisualDensity.compact,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                ),
-                onPressed: () {
-                  HapticFeedback.mediumImpact();
-                  controller.scheduleRealShiftReminderCountdown(seconds: 4);
-                },
-                icon: Icon(Icons.notifications_active_rounded,
-                    size: 14, color: theme.secondary),
-                label: Text(
-                  t('4sn Alarm Test Et', 'Test 4s Push Alarm'),
-                  style: const TextStyle(
-                      fontSize: 10.5, fontWeight: FontWeight.w800),
-                ),
+            Text(
+              leaveStats.sickUsed > 0
+                  ? '${t("Raporlu", "Sick")}: ${leaveStats.sickUsed} ${t("gün", "d")}'
+                  : t('Takvimden izin işaretle →', 'Mark leave in calendar →'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: theme.primary,
               ),
             ),
           ],
@@ -2744,105 +2701,6 @@ class DashboardScreen extends StatelessWidget {
               ],
             );
           },
-        );
-      },
-    );
-  }
-
-  void _showQuickThemeSheet(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: controller.currentTheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) {
-        final activeTheme = controller.currentTheme;
-        final isPro = controller.settings.hasActivePro;
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                controller.trEn(
-                    'Global Arayüz Temaları', 'Global Interface Themes'),
-                style: TextStyle(
-                  fontSize: 16.5,
-                  fontWeight: FontWeight.w800,
-                  color: activeTheme.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                controller.trEn(
-                    'Revolut, Wise ve SuperShift standartlarında 3 seçkin görünüm:',
-                    '3 refined fintech & shift-work themes engineered by Kuzey Studio:'),
-                style:
-                    TextStyle(fontSize: 12, color: activeTheme.textSecondary),
-              ),
-              const SizedBox(height: 12),
-              for (final preset in AppThemes.presets)
-                ListTile(
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  leading: CircleAvatar(
-                    backgroundColor: preset.background,
-                    child: Icon(Icons.circle, color: preset.primary, size: 16),
-                  ),
-                  title: Row(
-                    children: [
-                      Text(
-                        preset.name,
-                        style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 13.5,
-                          color: activeTheme.textPrimary,
-                        ),
-                      ),
-                      if (preset.isProTheme && !isPro) ...[
-                        const SizedBox(width: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 1.5),
-                          decoration: BoxDecoration(
-                            color: activeTheme.secondary.withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(5),
-                          ),
-                          child: Text(
-                            'PRO',
-                            style: TextStyle(
-                              fontSize: 9.5,
-                              fontWeight: FontWeight.w900,
-                              color: activeTheme.secondary,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                  subtitle: Text(
-                    '${preset.inspiredBy} • ${preset.subtitle}',
-                    style: TextStyle(
-                        fontSize: 11.5, color: activeTheme.textSecondary),
-                  ),
-                  trailing: controller.settings.themeId == preset.id
-                      ? Icon(Icons.check_circle_rounded,
-                          color: activeTheme.primary)
-                      : null,
-                  onTap: () {
-                    if (preset.isProTheme && !isPro) {
-                      Navigator.pop(ctx);
-                      onOpenPaywall();
-                      return;
-                    }
-                    controller.setTheme(preset.id);
-                    Navigator.pop(ctx);
-                  },
-                ),
-            ],
-          ),
         );
       },
     );
