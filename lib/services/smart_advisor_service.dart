@@ -36,6 +36,29 @@ class SmartAdvisorService {
 
     final insights = <SmartInsightItem>[];
 
+    // 0) İnsanı Düşünen Sağlık & 4857 m.69 Gece Vardiyası / Yoğun Mesai Hatırlatması
+    if (summary.nightShiftCount >= 3 || summary.overtimeHours >= 20) {
+      insights.add(
+        SmartInsightItem(
+          category: trEn('SAĞLIK & HAK KORUMA (4857 M.69)', 'WELLBEING & RIGHTS'),
+          title: trEn(
+            summary.nightShiftCount >= 3
+                ? 'Bu ay ${summary.nightShiftCount} gece vardiyası yaptın — dinlenmene özen göster'
+                : 'Bu ay +${summary.overtimeHours.toStringAsFixed(1)} saat yoğun mesai yaptın, emeğine sağlık',
+            summary.nightShiftCount >= 3
+                ? '${summary.nightShiftCount} night shifts logged this month — protect your rest'
+                : '+${summary.overtimeHours.toStringAsFixed(1)}h heavy overtime this month — pace yourself',
+          ),
+          body: trEn(
+            '4857 İş Kanunu m.69 gereği gece çalışmaları (turizm/özel güvenlik/sağlık hariç yazılı onay olmadan) 7,5 saati aşamaz. Emeğinin karşılığını kuruşuna kadar takip ederken uyku ve sağlığını da ihmal etme.',
+            'Track every overtime minute accurately while making sure you get adequate recovery sleep between rotations.',
+          ),
+          actionLabel: trEn('İzin Planına Bak', 'Plan Rest Days'),
+          targetTabIndex: 1,
+        ),
+      );
+    }
+
     // 1) Meslek Grubuna Özel Otomatik Kesim Günü / Parametre Önerisi
     if ((settings.occupation == OccupationType.publicWorker4D ||
             settings.occupation == OccupationType.healthcare) &&

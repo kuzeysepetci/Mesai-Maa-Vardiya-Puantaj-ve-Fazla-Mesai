@@ -59,6 +59,10 @@ class MonetizationService {
           },
         );
         await refreshStoreProducts();
+        // Telefon değişimi veya yeniden kurulumda mevcut PRO/Reklamsız lisansını sessizce kurtar
+        unawaited(iap.restorePurchases().catchError((Object e) {
+          debugPrint('Silent restore skipped: $e');
+        }));
       }
     } catch (e) {
       debugPrint('IAP init skipped: $e');

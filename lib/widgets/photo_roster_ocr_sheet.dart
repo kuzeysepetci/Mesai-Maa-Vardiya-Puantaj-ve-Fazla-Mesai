@@ -5,7 +5,8 @@ import '../services/payroll_engine_2027.dart';
 import '../services/platform_bridge.dart';
 import '../state/app_controller.dart';
 
-/// Fotoğraftan Vardiya Çizelgesi Okuma (OCR) + Gün Gün Doğrulama ve Onay Ekranı
+/// Fotoğraftan Vardiya Çizelgesi Okuma (Android Kamera/Galeri ML Kit OCR + Web OCR)
+/// + Gün Gün Tam Düzenlenebilir Doğrulama ve Onay Ekranı
 void showPhotoRosterOcrSheet(BuildContext context, AppController controller) {
   final theme = controller.currentTheme;
   final t = controller.trEn;
@@ -28,6 +29,131 @@ void showPhotoRosterOcrSheet(BuildContext context, AppController controller) {
     ShiftType.off,
     ShiftType.annualLeave,
   ];
+
+  Future<void> runScan({
+    required bool fromCamera,
+    required BuildContext ctx,
+    required void Function(VoidCallback) setSheetState,
+  }) async {
+    setSheetState(() => isScanning = true);
+    final res = await PlatformBridge.pickImageAndRunScheduleOcr(
+      fromCamera: fromCamera,
+    );
+    if (!ctx.mounted) return;
+    if (res != null) {
+      previewBytes = res.bytes;
+      pickedFileName = res.fileName;
+      usedLiveOcr = res.usedLiveOcrEngine;
+      ocrTextCtrl.text = res.recognizedText;
+      draftDays = controller.parseScheduleFromOcrText(res.recognizedText);
+    }
+    setSheetState(() => isScanning = false);
+  }
+
+  Future<void> openSingleDayQuickEditor({
+    required BuildContext ctx,
+    required int index,
+    required void Function(VoidCallback) setSheetState,
+  }) async {
+    var current = draftDays[index];
+    ShiftType tempShift = current.shift;
+    double tempOt = current.overtime;
+
+    await showDialog(
+      context: ctx,
+      builder: (dCtx) {
+        return StatefulBuilder(
+          builder: (dCtx, setDlgState) {
+            return AlertDialog(
+              backgroundColor: theme.surface,
+              title: Text(
+                '${current.day} $monthName ${t("Düzenle", "Edit")}',
+                style: TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 16,
+                  color: theme.textPrimary,
+                ),
+              ),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    t('Vardiya Seçin:', 'Select Shift:'),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: theme.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final s in cycleOrder)
+                        ChoiceChip(
+                          label: Text(s.label,
+                              style: const TextStyle(fontSize: 11.5)),
+                          selected: tempShift == s,
+                          onSelected: (_) =>
+                              setDlgState(() => tempShift = s),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  Text(
+                    t('Bu Güne Fazla Mesai (Saat):',
+                        'Overtime Hours for This Day:'),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: theme.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      for (final h in [0.0, 1.0, 2.0, 3.0, 4.0, 6.0])
+                        ChoiceChip(
+                          label: Text(
+                            h == 0 ? t('Yok', 'None') : '+${h.toInt()}s',
+                            style: const TextStyle(fontSize: 11.5),
+                          ),
+                          selected: tempOt == h,
+                          onSelected: (_) => setDlgState(() => tempOt = h),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dCtx),
+                  child: Text(t('İptal', 'Cancel')),
+                ),
+                FilledButton(
+                  onPressed: () {
+                    setSheetState(() {
+                      draftDays[index] = (
+                        day: current.day,
+                        shift: tempShift,
+                        overtime: tempOt,
+                      );
+                    });
+                    Navigator.pop(dCtx);
+                  },
+                  child: Text(t('Uygula', 'Apply')),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
 
   showModalBottomSheet(
     context: context,
@@ -77,8 +203,8 @@ void showPhotoRosterOcrSheet(BuildContext context, AppController controller) {
                               ),
                             ),
                             Text(
-                              t('WhatsApp / pano çizelge fotoğrafını yükleyin, günleri kontrol edip takvime aktarın.',
-                                  'Scan a roster photo, review day-by-day shifts, and apply safely.'),
+                              t('Panodaki çizelgenin fotoğrafını çek veya WhatsApp\'tan seç — günleri kendin düzenleyip onayla.',
+                                  'Capture or pick a roster photo, customize any day, then save cleanly.'),
                               style: TextStyle(
                                   fontSize: 11.5, color: theme.textSecondary),
                             ),
@@ -98,79 +224,85 @@ void showPhotoRosterOcrSheet(BuildContext context, AppController controller) {
                         child: FilledButton.icon(
                           onPressed: isScanning
                               ? null
-                              : () async {
-                                  setSheetState(() => isScanning = true);
-                                  final res = await PlatformBridge
-                                      .pickImageAndRunScheduleOcr();
-                                  if (!ctx.mounted) return;
-                                  if (res != null) {
-                                    previewBytes = res.bytes;
-                                    pickedFileName = res.fileName;
-                                    usedLiveOcr = res.usedLiveOcrEngine;
-                                    ocrTextCtrl.text = res.recognizedText;
-                                    draftDays =
-                                        controller.parseScheduleFromOcrText(
-                                      res.recognizedText,
-                                    );
-                                  }
-                                  setSheetState(() => isScanning = false);
-                                },
+                              : () => runScan(
+                                    fromCamera: true,
+                                    ctx: ctx,
+                                    setSheetState: setSheetState,
+                                  ),
                           icon: isScanning
                               ? const SizedBox(
-                                  width: 16,
-                                  height: 16,
+                                  width: 15,
+                                  height: 15,
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2,
                                     color: Colors.white,
                                   ),
                                 )
-                              : const Icon(Icons.add_a_photo_outlined,
+                              : const Icon(Icons.photo_camera_outlined,
                                   size: 17),
                           label: Text(
                             isScanning
-                                ? t('Çizelge Okunuyor...', 'Scanning Photo...')
-                                : t('Çizelge Fotoğrafı Seç',
-                                    'Select Roster Photo'),
+                                ? t('Taranıyor...', 'Scanning...')
+                                : t('Fotoğraf Çek', 'Camera'),
                             style: const TextStyle(
-                                fontWeight: FontWeight.w800, fontSize: 12.5),
+                                fontWeight: FontWeight.w800, fontSize: 12),
                           ),
                         ),
                       ),
                       const SizedBox(width: 8),
-                      OutlinedButton.icon(
-                        onPressed: isScanning
-                            ? null
-                            : () {
-                                HapticFeedback.selectionClick();
-                                final sample =
-                                    controller.settings.occupation ==
-                                            OccupationType.healthcare
-                                        ? '01 Nöbet 24\n02 İzin\n03 İzin\n04 Nöbet 24 +3\n05 İzin\n06 İzin\n07 Nöbet 24'
-                                        : '01 Gündüz 08:00\n02 Gündüz +2\n03 Akşam 16:00\n04 Akşam\n05 Gece 00:00\n06 Gece +3\n07 İzin\n08 İzin';
-                                pickedFileName = 'Ornek_Aylik_Vardiya_Listesi.jpg';
-                                usedLiveOcr = true;
-                                ocrTextCtrl.text = sample;
-                                // Tüm aya yayılması için örnek şablonu 31 güne doldur
-                                final pattern =
-                                    controller.settings.occupation ==
-                                            OccupationType.healthcare
-                                        ? '24 İ İ 24 İ İ'
-                                        : 'G G A A N N İ İ';
-                                draftDays = controller
-                                    .parseScheduleFromOcrText(pattern);
-                                setSheetState(() {});
-                              },
-                        icon: const Icon(Icons.auto_awesome_outlined, size: 16),
-                        label: Text(
-                          t('Örnek Dene', 'Try Sample'),
-                          style: const TextStyle(
-                              fontWeight: FontWeight.w800, fontSize: 12),
+                      Expanded(
+                        child: FilledButton.tonalIcon(
+                          onPressed: isScanning
+                              ? null
+                              : () => runScan(
+                                    fromCamera: false,
+                                    ctx: ctx,
+                                    setSheetState: setSheetState,
+                                  ),
+                          icon: const Icon(Icons.photo_library_outlined,
+                              size: 17),
+                          label: Text(
+                            t('Galeriden Seç', 'Gallery'),
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w800, fontSize: 12),
+                          ),
                         ),
                       ),
                     ],
                   ),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                      ),
+                      onPressed: isScanning
+                          ? null
+                          : () {
+                              HapticFeedback.selectionClick();
+                              final pattern = controller.settings.occupation ==
+                                      OccupationType.healthcare
+                                  ? '24 İ İ 24 İ İ'
+                                  : 'G G A A N N İ İ';
+                              pickedFileName =
+                                  'Ornek_Aylik_Vardiya_Listesi.jpg';
+                              usedLiveOcr = true;
+                              ocrTextCtrl.text = pattern;
+                              draftDays =
+                                  controller.parseScheduleFromOcrText(pattern);
+                              setSheetState(() {});
+                            },
+                      icon: const Icon(Icons.auto_awesome_outlined, size: 15),
+                      label: Text(
+                        t('Örnek Çizelge ile Hemen Dene', 'Try Sample Roster'),
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w800, fontSize: 11.5),
+                      ),
+                    ),
+                  ),
                   if (previewBytes != null || pickedFileName != null) ...[
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 6),
                     Container(
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
@@ -218,10 +350,10 @@ void showPhotoRosterOcrSheet(BuildContext context, AppController controller) {
                                 ),
                                 Text(
                                   usedLiveOcr
-                                      ? t('OCR metin taraması tamamlandı • Kaydetmeden önce aşağıdan kontrol edin',
-                                          'OCR scan complete • Review & tap any day below to adjust')
-                                      : t('Taslak döngü çıkarıldı • Metni veya günleri aşağıdan düzenleyebilirsiniz',
-                                          'Draft pattern extracted • Adjust text or tap any day below'),
+                                      ? t('Metin okundu • Aşağıdaki günleri dilediğin gibi düzenleyebilirsin',
+                                          'Text recognized • Tap or long-press any day below to customize')
+                                      : t('Fotoğraf bulanıksa aşağıdaki metni veya günleri kendin düzeltebilirsin',
+                                          'Blurry photo? Adjust the text or tap any day below directly'),
                                   style: TextStyle(
                                     fontSize: 11,
                                     color: theme.accent,
@@ -235,7 +367,7 @@ void showPhotoRosterOcrSheet(BuildContext context, AppController controller) {
                       ),
                     ),
                   ],
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 10),
                   TextField(
                     controller: ocrTextCtrl,
                     maxLines: 2,
@@ -245,24 +377,26 @@ void showPhotoRosterOcrSheet(BuildContext context, AppController controller) {
                     },
                     decoration: InputDecoration(
                       labelText: t(
-                          'Okunan Çizelge Metni / Kodu (Düzenlenebilir: G G A A N N İ İ veya 01 Gündüz...)',
-                          'Recognized Roster Text (Editable)'),
+                          'Okunan Çizelge Metni (Kendin Düzenleyebilirsin: G G A A N N İ İ veya 01 Gündüz +2)',
+                          'Recognized Roster Text (Fully Editable)'),
                       border: const OutlineInputBorder(),
                       isDense: true,
                     ),
                   ),
                   if (draftDays.isNotEmpty) ...[
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          t('$monthName ${controller.selectedYear} Önizleme & Onay (Güne Dokun Değiştir)',
-                              '$monthName ${controller.selectedYear} Review & Confirm (Tap Day to Edit)'),
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                            color: theme.textPrimary,
+                        Expanded(
+                          child: Text(
+                            t('$monthName ${controller.selectedYear} Önizleme (Dokun: Vardiya Değiş • Uzun Bas: +Mesai)',
+                                '$monthName ${controller.selectedYear} Review (Tap: Shift • Long-Press: +OT)'),
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: theme.textPrimary,
+                            ),
                           ),
                         ),
                         Text(
@@ -285,7 +419,7 @@ void showPhotoRosterOcrSheet(BuildContext context, AppController controller) {
                         crossAxisCount: 7,
                         mainAxisSpacing: 6,
                         crossAxisSpacing: 6,
-                        childAspectRatio: 1.05,
+                        childAspectRatio: 0.96,
                       ),
                       itemBuilder: (context, i) {
                         final item = draftDays[i];
@@ -304,14 +438,25 @@ void showPhotoRosterOcrSheet(BuildContext context, AppController controller) {
                               );
                             });
                           },
+                          onLongPress: () {
+                            HapticFeedback.mediumImpact();
+                            openSingleDayQuickEditor(
+                              ctx: ctx,
+                              index: i,
+                              setSheetState: setSheetState,
+                            );
+                          },
                           child: Container(
                             decoration: BoxDecoration(
                               color: item.shift.badgeColor
                                   .withValues(alpha: 0.16),
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(
-                                color: item.shift.badgeColor
-                                    .withValues(alpha: 0.7),
+                                color: item.overtime > 0
+                                    ? theme.secondary
+                                    : item.shift.badgeColor
+                                        .withValues(alpha: 0.7),
+                                width: item.overtime > 0 ? 1.5 : 1.0,
                               ),
                             ),
                             child: Column(
@@ -320,7 +465,7 @@ void showPhotoRosterOcrSheet(BuildContext context, AppController controller) {
                                 Text(
                                   '${item.day}',
                                   style: TextStyle(
-                                    fontSize: 10.5,
+                                    fontSize: 10,
                                     fontWeight: FontWeight.w900,
                                     color: theme.textPrimary,
                                   ),
@@ -328,11 +473,20 @@ void showPhotoRosterOcrSheet(BuildContext context, AppController controller) {
                                 Text(
                                   item.shift.shortCode,
                                   style: TextStyle(
-                                    fontSize: 11,
+                                    fontSize: 10.5,
                                     fontWeight: FontWeight.w900,
                                     color: item.shift.badgeColor,
                                   ),
                                 ),
+                                if (item.overtime > 0)
+                                  Text(
+                                    '+${item.overtime.toStringAsFixed(item.overtime % 1 == 0 ? 0 : 1)}s',
+                                    style: TextStyle(
+                                      fontSize: 8.5,
+                                      fontWeight: FontWeight.w900,
+                                      color: theme.secondary,
+                                    ),
+                                  ),
                               ],
                             ),
                           ),

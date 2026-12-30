@@ -186,13 +186,16 @@ Future<({
   Uint8List bytes,
   String recognizedText,
   bool usedLiveOcrEngine,
-})?> pickImageAndRunScheduleOcr() async {
+})?> pickImageAndRunScheduleOcr({bool fromCamera = false}) async {
   final dataCompleter = Completer<(String, String)?>();
   try {
     final input =
         web.document.createElement('input') as web.HTMLInputElement;
     input.type = 'file';
     input.accept = 'image/*';
+    if (fromCamera) {
+      input.setAttribute('capture', 'environment');
+    }
     input.style.display = 'none';
     web.document.body?.appendChild(input);
 

@@ -663,6 +663,44 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                   'Sürüm 3.0 • 4857 İş Kanunu & 2027 Vergi Mevzuatı Uyumlu',
                   style: TextStyle(fontSize: 11, color: theme.textSecondary),
                 ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 6),
+                      ),
+                      onPressed: () {
+                        const feedback =
+                            'Merhaba Kuzey Studio, Mesai & Maaş 2027 uygulaması hakkında önerim / geri bildirimim: ';
+                        Clipboard.setData(
+                            const ClipboardData(text: 'kuzeysepetci8@gmail.com'));
+                        SharePlus.instance.share(
+                          ShareParams(
+                            text: feedback,
+                            subject: 'Mesai & Maaş 2027 — Kullanıcı Önerisi',
+                          ),
+                        );
+                        widget.controller.dispatchRealNotification(
+                          title: 'Geri Bildiriminiz Bizim İçin Değerli',
+                          body:
+                              'Destek adresi (kuzeysepetci8@gmail.com) kopyalandı. Tüm isteklerinizi tek tek okuyup güncelliyoruz.',
+                        );
+                      },
+                      icon: Icon(Icons.favorite_outline_rounded,
+                          size: 14, color: theme.primary),
+                      label: const Text(
+                        'Bize Öneri / Eksik Yaz',
+                        style: TextStyle(
+                            fontSize: 11, fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),

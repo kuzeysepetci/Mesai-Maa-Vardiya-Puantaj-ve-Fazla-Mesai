@@ -57,7 +57,8 @@ class PlatformBridge {
     Uint8List bytes,
     String recognizedText,
     bool usedLiveOcrEngine,
-  })?> pickImageAndRunScheduleOcr() => impl.pickImageAndRunScheduleOcr();
+  })?> pickImageAndRunScheduleOcr({bool fromCamera = false}) =>
+      impl.pickImageAndRunScheduleOcr(fromCamera: fromCamera);
 
   static Future<bool> triggerPwaHomeScreenInstall() =>
       impl.triggerPwaHomeScreenInstall();
