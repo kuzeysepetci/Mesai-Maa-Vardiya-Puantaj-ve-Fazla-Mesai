@@ -12,12 +12,14 @@ class MonetizationConfig {
   static const bool useTestAdUnits = true;
 
   // ── GOOGLE PLAY CONSOLE ÜRÜN / ABONELİK KİMLİKLERİ ──────────────────────────
-  // Play Console -> Para kazan -> Ürünler bölümünde BU ID'LERİ birebir aynı oluştur:
+  // Play Console -> Para kazan -> Ürünler bölümünde BU 4 ID'Yİ birebir aynı oluştur:
+  static const String productIdRemoveAds = 'mesai_remove_ads_lifetime';
   static const String productIdMonthly = 'mesai_pro_monthly';
   static const String productIdYearly = 'mesai_pro_yearly';
   static const String productIdLifetime = 'mesai_pro_lifetime';
 
   static const Set<String> allProductIds = {
+    productIdRemoveAds,
     productIdMonthly,
     productIdYearly,
     productIdLifetime,

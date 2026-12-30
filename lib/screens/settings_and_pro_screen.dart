@@ -1062,31 +1062,40 @@ void showProPaywallModal(BuildContext context, AppController controller) {
           final mSvc = MonetizationService.instance;
           final plans = [
             (
-              MonetizationConfig.productIdMonthly,
-              'Aylık Esnek Plan',
+              MonetizationConfig.productIdRemoveAds,
+              'Sadece Reklamları Ömür Boyu Kapat',
               mSvc.localizedPriceFor(
-                  MonetizationConfig.productIdMonthly, '44,99 ₺ / ay'),
+                  MonetizationConfig.productIdRemoveAds, '79,99 ₺'),
               '',
-              'İstediğiniz an iptal edilebilir',
-              ''
+              'Tek seferlik ödeme • Tüm reklamlar süresiz kalkar',
+              'REKLAMSIZ'
             ),
             (
               MonetizationConfig.productIdYearly,
-              'Yıllık Lansman Paketi',
+              'Yıllık Reklamsız + PRO Paket',
               mSvc.localizedPriceFor(
                   MonetizationConfig.productIdYearly, '159,99 ₺ / yıl'),
               '399,99 ₺',
-              'Aylık 13,30 ₺ • 3 gün ücretsiz deneme dahil',
-              '%60 İNDİRİM'
+              'Aylık 13,30 ₺ • Reklamsız + Excel + İK Dilekçesi (3g Ücretsiz)',
+              'EN AVANTAJLI'
+            ),
+            (
+              MonetizationConfig.productIdMonthly,
+              'Aylık Reklamsız + PRO Plan',
+              mSvc.localizedPriceFor(
+                  MonetizationConfig.productIdMonthly, '44,99 ₺ / ay'),
+              '',
+              'Reklamsız + tüm PRO modüller • İstediğin an iptal',
+              ''
             ),
             (
               MonetizationConfig.productIdLifetime,
-              'Ömür Boyu Tek Lisans',
+              'Ömür Boyu Reklamsız + PRO',
               mSvc.localizedPriceFor(
                   MonetizationConfig.productIdLifetime, '449,99 ₺'),
               '899,99 ₺',
-              'Tek seferlik ödeme, süresiz tam erişim',
-              'KURUMSAL'
+              'Tek seferlik ödeme • Sonsuza dek reklamsız tam lisans',
+              'ÖMÜR BOYU'
             ),
           ];
 
@@ -1284,16 +1293,24 @@ void showProPaywallModal(BuildContext context, AppController controller) {
                                 .buyProduct(productId);
                         if (!handledByStore) {
                           // Web/Masaüstü test önizleme modunda anında önizle
-                          controller.activatePro(lifetimeOrSub: true);
+                          if (productId == MonetizationConfig.productIdRemoveAds) {
+                            controller.activateLifetimeAdFree(enabled: true);
+                          } else {
+                            controller.activatePro(lifetimeOrSub: true);
+                          }
                         }
                         if (ctx.mounted) {
                           Navigator.pop(ctx);
                         }
                         if (!handledByStore && context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
+                            SnackBar(
                               content: Text(
-                                  'Kuzey Studio PRO paketi (Web Test Modu) etkinleştirildi.'),
+                                productId ==
+                                        MonetizationConfig.productIdRemoveAds
+                                    ? 'Tüm reklamlar ömür boyu kaldırıldı (Web Test Modu).'
+                                    : 'Kuzey Studio Reklamsız + PRO paketi etkinleştirildi (Web Test Modu).',
+                              ),
                             ),
                           );
                         }
@@ -1301,7 +1318,9 @@ void showProPaywallModal(BuildContext context, AppController controller) {
                       child: Text(
                         selectedPlan == 1
                             ? '3 Gün Ücretsiz Başlat (Sonra ${plans[1].$3})'
-                            : 'Seçili Paketi Satın Al',
+                            : (selectedPlan == 0
+                                ? 'Reklamları Ömür Boyu Kapat (${plans[0].$3})'
+                                : 'Seçili Paketi Satın Al (${plans[selectedPlan].$3})'),
                         style: const TextStyle(
                             fontWeight: FontWeight.w800, fontSize: 14),
                       ),

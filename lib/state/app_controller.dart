@@ -855,6 +855,13 @@ class AppController extends ChangeNotifier {
     unawaited(_persistSettings());
   }
 
+  void activateLifetimeAdFree({bool enabled = true}) {
+    _settings = _settings.copyWith(adsRemovedLifetime: enabled);
+    _celebrationSignal++;
+    notifyListeners();
+    unawaited(_persistSettings());
+  }
+
   void unlockRewardedPro24h() {
     final until = DateTime.now().add(const Duration(hours: 24));
     _settings =

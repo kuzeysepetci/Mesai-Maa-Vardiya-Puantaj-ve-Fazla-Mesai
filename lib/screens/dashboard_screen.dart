@@ -299,7 +299,7 @@ class DashboardScreen extends StatelessWidget {
                           ),
                   ),
                 ],
-                if (!settings.hasActivePro &&
+                if (!settings.isAdFree &&
                     !controller.sponsoredCardDismissed) ...[
                   const SizedBox(height: 14),
                   _buildMinimalSponsoredStrip(theme),

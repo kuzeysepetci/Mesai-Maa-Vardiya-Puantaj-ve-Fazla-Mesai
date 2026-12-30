@@ -27,7 +27,7 @@ android {
 
     defaultConfig {
         applicationId = "com.mesaimaas.mesai_maas_2027"
-        minSdk = 23
+        minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName

@@ -17,6 +17,7 @@ class MonetizationService {
   RewardedAd? _rewardedAd;
 
   VoidCallback? _onProUnlocked;
+  VoidCallback? _onAdFreeUnlocked;
   ValueChanged<String>? _onStatusMessage;
 
   bool get isStoreAvailable => _storeAvailable;
@@ -24,9 +25,11 @@ class MonetizationService {
 
   Future<void> initialize({
     required VoidCallback onProUnlocked,
+    required VoidCallback onAdFreeUnlocked,
     ValueChanged<String>? onStatusMessage,
   }) async {
     _onProUnlocked = onProUnlocked;
+    _onAdFreeUnlocked = onAdFreeUnlocked;
     _onStatusMessage = onStatusMessage;
     if (_initialized) return;
     _initialized = true;
@@ -126,9 +129,16 @@ class MonetizationService {
     for (final p in purchases) {
       if (p.status == PurchaseStatus.purchased ||
           p.status == PurchaseStatus.restored) {
-        if (MonetizationConfig.allProductIds.contains(p.productID)) {
+        if (p.productID == MonetizationConfig.productIdRemoveAds) {
+          _onAdFreeUnlocked?.call();
+          _onStatusMessage?.call(
+            'Tüm reklamlar ömür boyu kaldırıldı.',
+          );
+        } else if (MonetizationConfig.allProductIds.contains(p.productID)) {
           _onProUnlocked?.call();
-          _onStatusMessage?.call('Kuzey Studio PRO lisansınız doğrulandı.');
+          _onStatusMessage?.call(
+            'Kuzey Studio Reklamsız + PRO lisansınız doğrulandı.',
+          );
         }
       } else if (p.status == PurchaseStatus.error) {
         _onStatusMessage?.call(

@@ -17,6 +17,7 @@ void main() async {
   await controller.initialize();
   await MonetizationService.instance.initialize(
     onProUnlocked: () => controller.activatePro(lifetimeOrSub: true),
+    onAdFreeUnlocked: () => controller.activateLifetimeAdFree(enabled: true),
     onStatusMessage: (msg) {
       controller.dispatchRealNotification(
         title: 'Mesai & Maaş • Mağaza',

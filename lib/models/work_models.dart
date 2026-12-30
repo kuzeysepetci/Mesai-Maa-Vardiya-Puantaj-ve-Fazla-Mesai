@@ -500,6 +500,7 @@ class UserSettings {
   final String themeId;
   final int uiThemeMigrationVersion;
   final bool isPro;
+  final bool adsRemovedLifetime;
   final String? rewardedProUntilIso;
 
   const UserSettings({
@@ -547,6 +548,7 @@ class UserSettings {
     this.themeId = 'corporate_bank_light',
     this.uiThemeMigrationVersion = 6,
     this.isPro = false,
+    this.adsRemovedLifetime = false,
     this.rewardedProUntilIso,
   });
 
@@ -571,6 +573,9 @@ class UserSettings {
     if (until == null) return false;
     return until.isAfter(DateTime.now());
   }
+
+  /// PRO paket aktifse veya "Reklamları Ömür Boyu Kapat" alındıysa tüm reklamlar gizlenir
+  bool get isAdFree => hasActivePro || adsRemovedLifetime;
 
   double effectiveBaseSalaryForMonth(int year, int month) {
     final key = '$year-${month.toString().padLeft(2, '0')}';
@@ -625,6 +630,7 @@ class UserSettings {
     String? themeId,
     int? uiThemeMigrationVersion,
     bool? isPro,
+    bool? adsRemovedLifetime,
     String? rewardedProUntilIso,
   }) {
     return UserSettings(
@@ -673,6 +679,7 @@ class UserSettings {
       uiThemeMigrationVersion:
           uiThemeMigrationVersion ?? this.uiThemeMigrationVersion,
       isPro: isPro ?? this.isPro,
+      adsRemovedLifetime: adsRemovedLifetime ?? this.adsRemovedLifetime,
       rewardedProUntilIso: rewardedProUntilIso ?? this.rewardedProUntilIso,
     );
   }
@@ -713,6 +720,7 @@ class UserSettings {
         'themeId': themeId,
         'uiThemeMigrationVersion': uiThemeMigrationVersion,
         'isPro': isPro,
+        'adsRemovedLifetime': adsRemovedLifetime,
         'rewardedProUntilIso': rewardedProUntilIso,
       };
 
@@ -811,6 +819,7 @@ class UserSettings {
       themeId: resolvedTheme,
       uiThemeMigrationVersion: 6,
       isPro: (json['isPro'] as bool?) ?? false,
+      adsRemovedLifetime: (json['adsRemovedLifetime'] as bool?) ?? false,
       rewardedProUntilIso: json['rewardedProUntilIso'] as String?,
     );
   }

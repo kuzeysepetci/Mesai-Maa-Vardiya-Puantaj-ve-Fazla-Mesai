@@ -47,7 +47,8 @@ app.*.map.json
 # Widget Preview related
 .widget_preview/
 
-# Release signing secrets (NEVER commit!)
+# Release signing secrets & heavy bundles (NEVER commit!)
 android/key.properties
 *.jks
 *.keystore
+*.aab
