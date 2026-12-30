@@ -24,11 +24,11 @@ class MonetizationConfig {
   };
 
   // ── GOOGLE ADMOB GERÇEK REKLAM BİRİMİ KİMLİKLERİ ────────────────────────────
-  // AdMob panelinden (admob.google.com) oluşturduğun kendi birim ID'lerini buraya yapıştır:
+  // AdMob panelinden (admob.google.com) oluşturduğun gerçek birim ID'leri:
   static const String _liveAndroidBannerId =
-      'ca-app-pub-XXXXXXXXXXXXXXXX/1111111111';
+      'ca-app-pub-7010155636847835/5023042484';
   static const String _liveAndroidRewardedId =
-      'ca-app-pub-XXXXXXXXXXXXXXXX/2222222222';
+      'ca-app-pub-7010155636847835/5986292871';
 
   static const String _liveIosBannerId =
       'ca-app-pub-XXXXXXXXXXXXXXXX/3333333333';
