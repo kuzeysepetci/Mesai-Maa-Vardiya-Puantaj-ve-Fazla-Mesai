@@ -80,7 +80,7 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 1060),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 168),
           children: [
             // Telefonda kaybolmayı önleyen 2'li Segmented Alt Sekme Seçici
             Container(
@@ -898,6 +898,16 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
               ),
             ],
           ),
+          const SizedBox(height: 8),
+          Text(
+            'Bilgilendirme amaçlı tahmini hesaptır; işyeri sözleşmesi ve özel kesintilere göre farklılık gösterebilir.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 10.5,
+              height: 1.35,
+              color: theme.textSecondary,
+            ),
+          ),
         ],
       ),
     );
@@ -1221,6 +1231,15 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
               ],
             ),
           ],
+          const SizedBox(height: 8),
+          Text(
+            'Bilgilendirme amaçlı tahmini hesaptır; işyeri sözleşmesi ve özel kesintilere göre farklılık gösterebilir.',
+            style: TextStyle(
+              fontSize: 10.5,
+              height: 1.35,
+              color: theme.textSecondary,
+            ),
+          ),
         ],
       ),
     );
@@ -1862,22 +1881,34 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
           decoration: const pw.BoxDecoration(
             border: pw.Border(top: pw.BorderSide(color: borderCol, width: 0.6)),
           ),
-          child: pw.Row(
-            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+          child: pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
+              pw.Row(
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                children: [
+                  pw.Text(
+                    safeTxt(
+                      isCleanPdf
+                          ? 'Resmi Aylık Puantaj ve Bordro Cetveli • $monthName ${ctrl.selectedYear}'
+                          : 'Kuzey Studio Standart Sürüm (Filigranlı) • Filigransız İK belgesi için PRO',
+                    ),
+                    style:
+                        const pw.TextStyle(fontSize: 8, color: PdfColors.grey700),
+                  ),
+                  pw.Text(
+                    safeTxt('Sayfa ${ctx.pageNumber} / ${ctx.pagesCount}'),
+                    style:
+                        const pw.TextStyle(fontSize: 8, color: PdfColors.grey700),
+                  ),
+                ],
+              ),
+              pw.SizedBox(height: 3),
               pw.Text(
                 safeTxt(
-                  isCleanPdf
-                      ? 'Resmi Aylık Puantaj ve Bordro Cetveli • $monthName ${ctrl.selectedYear}'
-                      : 'Kuzey Studio Standart Sürüm (Filigranlı) • Filigransız İK belgesi için PRO',
-                ),
+                    'Bilgilendirme amaçlı tahmini hesaptır; işyeri sözleşmesi ve özel kesintilere göre farklılık gösterebilir.'),
                 style:
-                    const pw.TextStyle(fontSize: 8, color: PdfColors.grey700),
-              ),
-              pw.Text(
-                safeTxt('Sayfa ${ctx.pageNumber} / ${ctx.pagesCount}'),
-                style:
-                    const pw.TextStyle(fontSize: 8, color: PdfColors.grey700),
+                    const pw.TextStyle(fontSize: 7, color: PdfColors.grey600),
               ),
             ],
           ),

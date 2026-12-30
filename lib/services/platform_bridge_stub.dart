@@ -3,11 +3,37 @@ import 'package:flutter/services.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:image_picker/image_picker.dart';
 
+const MethodChannel _notifChannel =
+    MethodChannel('com.mesaimaas/notifications');
+String _cachedNotifStatus = 'default';
+
 bool get supportsSystemNotifications => true;
 
-String get notificationPermissionStatus => 'granted';
+String get notificationPermissionStatus => _cachedNotifStatus;
 
-Future<bool> requestNotificationPermission() async => true;
+Future<bool> requestNotificationPermission() async {
+  final isAndroid = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  if (!isAndroid) {
+    _cachedNotifStatus = 'granted';
+    return true;
+  }
+  try {
+    final granted =
+        await _notifChannel.invokeMethod<bool>('requestPermission') ?? false;
+    _cachedNotifStatus = granted ? 'granted' : 'denied';
+    return granted;
+  } catch (_) {
+    try {
+      final hasPerm =
+          await _notifChannel.invokeMethod<bool>('checkPermission') ?? false;
+      _cachedNotifStatus = hasPerm ? 'granted' : 'denied';
+      return hasPerm;
+    } catch (_) {
+      _cachedNotifStatus = 'denied';
+      return false;
+    }
+  }
+}
 
 Future<bool> sendSystemNotification({
   required String title,

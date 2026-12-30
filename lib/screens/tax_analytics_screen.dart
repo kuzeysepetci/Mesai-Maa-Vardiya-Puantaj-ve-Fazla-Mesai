@@ -63,7 +63,7 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 1060),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 168),
           children: [
         StaggeredReveal(
           index: 0,
@@ -584,10 +584,28 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
                         ),
                       ),
                   ],
+                  const SizedBox(height: 8),
+                  Text(
+                    'Bilgilendirme amaçlı tahmini hesaptır; işyeri sözleşmesi ve özel kesintilere göre farklılık gösterebilir.',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      height: 1.35,
+                      color: theme.textSecondary,
+                    ),
+                  ),
                 ],
               ),
             ),
           ],
+          const SizedBox(height: 10),
+          Text(
+            'Bilgilendirme amaçlı tahmini hesaptır; işyeri sözleşmesi ve özel kesintilere göre farklılık gösterebilir.',
+            style: TextStyle(
+              fontSize: 10.5,
+              height: 1.35,
+              color: theme.textSecondary,
+            ),
+          ),
         ],
       ),
     );

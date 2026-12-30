@@ -7,6 +7,7 @@ import 'package:mesai_maas_2027/services/payroll_engine_2027.dart';
 import 'package:mesai_maas_2027/services/smart_advisor_service.dart';
 import 'package:mesai_maas_2027/state/app_controller.dart';
 import 'package:mesai_maas_2027/theme/app_themes.dart';
+import 'package:mesai_maas_2027/widgets/onboarding_sheet.dart';
 
 void main() {
   test(
@@ -116,6 +117,9 @@ void main() {
     expect(ics, contains('BEGIN:VEVENT'));
     expect(ctrl.shiftGlanceSummary.todayText, isNotEmpty);
 
+    // Varsayılan Özet ekranında Kronometre gizli (false) olmalı
+    expect(ctrl.settings.isWidgetEnabled('chronometer'), isFalse);
+
     // Widget özelleştirici
     ctrl.toggleDashboardWidget('week_strip');
     expect(ctrl.settings.isWidgetEnabled('week_strip'), isFalse);
@@ -169,13 +173,14 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 450));
 
-    // Vardiya sekmesinde Bugün / Sonraki Vardiya / Sonraki İzin ve Paylaş & Takvim menüsü çalışmalı
+    // Vardiya sekmesinde Bugün / Sonraki Vardiya / Sonraki İzin, OCR BETA ve Diğer Araçlar menüsü çalışmalı
     await tester.tap(find.text('Vardiya'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 450));
     expect(find.text('BUGÜN'), findsOneWidget);
     expect(find.text('SONRAKİ VARDİYA'), findsOneWidget);
-    expect(find.text('Paylaş & Takvim'), findsOneWidget);
+    expect(find.text('BETA'), findsOneWidget);
+    expect(find.text('Diğer Araçlar'), findsOneWidget);
 
     // Ekstre sekmesinde Resmi Aylık Hakediş ve Puantaj Belgesi (PNG) görünmeli
     await tester.tap(find.text('Ekstre').last);
@@ -213,6 +218,8 @@ void main() {
       expect(tester.takeException(), isNull, reason: '$tab tab overflowed');
 
       if (tab == 'Ekstre') {
+        expect(find.textContaining('Bilgilendirme amaçlı tahmini hesaptır'),
+            findsWidgets);
         await tester.tap(find.text('2027 Hesaplayıcılar'));
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 350));
@@ -221,6 +228,30 @@ void main() {
         expect(
             find.textContaining('52 Günlük İlave Tediye'), findsOneWidget);
       }
+      if (tab == 'Bordro') {
+        expect(find.textContaining('Bilgilendirme amaçlı tahmini hesaptır'),
+            findsWidgets);
+      }
     }
+
+    // 2 Adımlı İlk Açılış Kurulum Sihirbazı (Onboarding) akışı
+    final ctx = tester.element(find.byType(Scaffold).first);
+    showQuickOnboardingSheet(ctx, controller);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.text('ADIM 1 / 2'), findsOneWidget);
+    expect(find.text('4/D Kamu'), findsOneWidget);
+    await tester.tap(find.text('4/D Kamu'));
+    await tester.pump();
+    await tester.tap(find.text('Devam Et'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('ADIM 2 / 2'), findsOneWidget);
+    expect(find.text('Başla'), findsOneWidget);
+    await tester.tap(find.text('Başla'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(controller.settings.hasCompletedOnboarding, isTrue);
+    expect(controller.settings.occupation, OccupationType.publicWorker4D);
   });
 }

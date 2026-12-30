@@ -214,30 +214,58 @@ void showPhotoRosterOcrSheet(BuildContext context, AppController controller) {
                         ),
                         Expanded(
                           child: Center(
-                            child: RichText(
-                              text: TextSpan(
-                                style: const TextStyle(
-                                  fontSize: 16.5,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: -0.2,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                RichText(
+                                  text: TextSpan(
+                                    style: const TextStyle(
+                                      fontSize: 16.5,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: -0.2,
+                                    ),
+                                    children: [
+                                      const TextSpan(
+                                        text: 'Mesai',
+                                        style: TextStyle(color: Colors.white),
+                                      ),
+                                      TextSpan(
+                                        text: '2',
+                                        style: TextStyle(
+                                            color: Colors.white
+                                                .withValues(alpha: 0.50)),
+                                      ),
+                                      const TextSpan(
+                                        text: 'Takvim',
+                                        style: TextStyle(color: Colors.white),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                                children: [
-                                  const TextSpan(
-                                    text: 'Mesai',
-                                    style: TextStyle(color: Colors.white),
+                                const SizedBox(width: 7),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 6, vertical: 2),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF38BDF8)
+                                        .withValues(alpha: 0.22),
+                                    borderRadius: BorderRadius.circular(6),
+                                    border: Border.all(
+                                      color: const Color(0xFF38BDF8)
+                                          .withValues(alpha: 0.55),
+                                    ),
                                   ),
-                                  TextSpan(
-                                    text: '2',
+                                  child: const Text(
+                                    'BETA',
                                     style: TextStyle(
-                                        color:
-                                            Colors.white.withValues(alpha: 0.50)),
+                                      color: Color(0xFFBAE6FD),
+                                      fontSize: 9,
+                                      fontWeight: FontWeight.w900,
+                                      letterSpacing: 0.6,
+                                    ),
                                   ),
-                                  const TextSpan(
-                                    text: 'Takvim',
-                                    style: TextStyle(color: Colors.white),
-                                  ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
@@ -551,6 +579,41 @@ void showPhotoRosterOcrSheet(BuildContext context, AppController controller) {
 
                           if (draftDays.isNotEmpty) ...[
                             const SizedBox(height: 12),
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 11, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFD97706)
+                                    .withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(11),
+                                border: Border.all(
+                                  color: const Color(0xFFD97706)
+                                      .withValues(alpha: 0.35),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.info_outline_rounded,
+                                      size: 15, color: Color(0xFFB45309)),
+                                  const SizedBox(width: 7),
+                                  Expanded(
+                                    child: Text(
+                                      t(
+                                        'Otomatik okuma sonuçlarını kaydetmeden önce kontrol edin.',
+                                        'Please verify auto-scanned results before saving.',
+                                      ),
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: Color(0xFF92400E),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 10),
                             TextField(
                               controller: ocrTextCtrl,
                               maxLines: 2,

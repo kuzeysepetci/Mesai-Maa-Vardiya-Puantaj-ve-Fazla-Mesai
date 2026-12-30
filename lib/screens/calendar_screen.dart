@@ -130,7 +130,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1060),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 168),
               children: [
                 StaggeredReveal(
                   index: 0,
@@ -686,34 +686,43 @@ class _CalendarScreenState extends State<CalendarScreen> {
           spacing: 6,
           runSpacing: 6,
           children: [
-            OutlinedButton.icon(
+            OutlinedButton(
               style: OutlinedButton.styleFrom(
                 visualDensity: VisualDensity.compact,
                 padding:
                     const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               ),
               onPressed: () => showPhotoRosterOcrSheet(context, ctrl),
-              icon: Icon(Icons.document_scanner_outlined,
-                  size: 14, color: theme.primary),
-              label: Text(
-                ctrl.trEn('Fotoğraftan Oku', 'Photo OCR'),
-                style:
-                    const TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5),
-              ),
-            ),
-            OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              ),
-              onPressed: () => _openShiftCalendarActionMenu(context),
-              icon: Icon(Icons.ios_share_rounded,
-                  size: 14, color: theme.primary),
-              label: Text(
-                ctrl.trEn('Paylaş & Takvim', 'Export & Menu'),
-                style:
-                    const TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.document_scanner_outlined,
+                      size: 14, color: theme.primary),
+                  const SizedBox(width: 5),
+                  Text(
+                    ctrl.trEn('Fotoğraftan Oku', 'Photo OCR'),
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w800, fontSize: 11.5),
+                  ),
+                  const SizedBox(width: 5),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 5, vertical: 1.5),
+                    decoration: BoxDecoration(
+                      color: theme.primary.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                    child: Text(
+                      'BETA',
+                      style: TextStyle(
+                        fontSize: 8.5,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.4,
+                        color: theme.primary,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
             FilledButton.icon(
@@ -726,6 +735,21 @@ class _CalendarScreenState extends State<CalendarScreen> {
               icon: const Icon(Icons.auto_fix_high_rounded, size: 15),
               label: Text(
                 ctrl.trEn('Döngü', 'Cycle'),
+                style:
+                    const TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5),
+              ),
+            ),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              ),
+              onPressed: () => _openShiftCalendarActionMenu(context),
+              icon: Icon(Icons.more_horiz_rounded,
+                  size: 16, color: theme.primary),
+              label: Text(
+                ctrl.trEn('Diğer Araçlar', 'More Tools'),
                 style:
                     const TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5),
               ),

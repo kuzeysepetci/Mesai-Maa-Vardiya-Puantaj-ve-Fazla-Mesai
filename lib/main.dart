@@ -275,6 +275,28 @@ class MainShellPage extends StatefulWidget {
 class _MainShellPageState extends State<MainShellPage> {
   int _tabIndex = 0;
 
+  @override
+  void initState() {
+    super.initState();
+    final isTestBinding =
+        WidgetsBinding.instance.runtimeType.toString().contains('Test');
+    if (!isTestBinding &&
+        !widget.controller.settings.hasCompletedOnboarding &&
+        widget.controller.entries.isEmpty) {
+      Future<void>.delayed(const Duration(milliseconds: 1550), () {
+        if (!mounted) return;
+        if (!widget.controller.settings.hasCompletedOnboarding &&
+            widget.controller.entries.isEmpty) {
+          showQuickOnboardingSheet(
+            context,
+            widget.controller,
+            isFirstLaunch: true,
+          );
+        }
+      });
+    }
+  }
+
   void _selectTab(int idx) {
     widget.controller.registerUserAction();
     setState(() => _tabIndex = idx);
@@ -469,37 +491,52 @@ class _MainShellPageState extends State<MainShellPage> {
             switchOutCurve: Curves.easeInCubic,
             child: pages[_tabIndex],
           ),
-          bottomNavigationBar: FloatingGlassNavBar(
-            selectedIndex: _tabIndex,
-            onSelected: _selectTab,
-            theme: theme,
-            items: [
-              (
-                Icons.account_balance_wallet_outlined,
-                Icons.account_balance_wallet_rounded,
-                t('Özet', 'Overview'),
-              ),
-              (
-                Icons.calendar_month_outlined,
-                Icons.calendar_month_rounded,
-                t('Vardiya', 'Roster'),
-              ),
-              (
-                Icons.bar_chart_outlined,
-                Icons.bar_chart_rounded,
-                t('Bordro', 'Payroll'),
-              ),
-              (
-                Icons.description_outlined,
-                Icons.description_rounded,
-                t('Ekstre', 'Statements'),
-              ),
-              (
-                Icons.tune_outlined,
-                Icons.tune_rounded,
-                t('Ayarlar', 'Settings'),
-              ),
-            ],
+          bottomNavigationBar: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (!ctrl.settings.isAdFree)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                    child: RealAdBannerWidget(
+                      webFallback: const SizedBox.shrink(),
+                    ),
+                  ),
+                FloatingGlassNavBar(
+                  selectedIndex: _tabIndex,
+                  onSelected: _selectTab,
+                  theme: theme,
+                  items: [
+                    (
+                      Icons.account_balance_wallet_outlined,
+                      Icons.account_balance_wallet_rounded,
+                      t('Özet', 'Overview'),
+                    ),
+                    (
+                      Icons.calendar_month_outlined,
+                      Icons.calendar_month_rounded,
+                      t('Vardiya', 'Roster'),
+                    ),
+                    (
+                      Icons.bar_chart_outlined,
+                      Icons.bar_chart_rounded,
+                      t('Bordro', 'Payroll'),
+                    ),
+                    (
+                      Icons.description_outlined,
+                      Icons.description_rounded,
+                      t('Ekstre', 'Statements'),
+                    ),
+                    (
+                      Icons.tune_outlined,
+                      Icons.tune_rounded,
+                      t('Ayarlar', 'Settings'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),

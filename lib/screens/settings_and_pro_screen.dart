@@ -5,6 +5,7 @@ import 'package:share_plus/share_plus.dart';
 import '../config/monetization_config.dart';
 import '../models/work_models.dart';
 import '../services/monetization_service.dart';
+import '../services/payroll_engine_2027.dart';
 import '../services/platform_bridge.dart';
 import '../state/app_controller.dart';
 import '../theme/app_themes.dart';
@@ -77,7 +78,7 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 1060),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 168),
           children: [
         StaggeredReveal(
           index: 0,
@@ -506,6 +507,8 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
           ),
         ),
         const SizedBox(height: 14),
+        _buildLegislation2027SummaryCard(theme),
+        const SizedBox(height: 14),
         _buildKuzeyStudioCorporateCard(theme),
       ],
     ),
@@ -585,16 +588,58 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
             ),
             value: s.smartShiftAlarmEnabled,
             onChanged: (v) async {
+              bool granted = true;
               if (v) {
-                await PlatformBridge.requestNotificationPermission();
+                granted = await PlatformBridge.requestNotificationPermission();
               }
               ctrl.updateSettings(
                 s.copyWith(smartShiftAlarmEnabled: v),
                 protectHistoryOnRaise: false,
               );
               if (mounted) setState(() {});
+              if (v && !granted && context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'Bildirim izni eksik; vardiya hatırlatmaları için telefon ayarlarından izin verin.',
+                    ),
+                  ),
+                );
+              }
             },
           ),
+          if (s.smartShiftAlarmEnabled && perm == 'denied') ...[
+            const SizedBox(height: 4),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: theme.danger.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: theme.danger.withValues(alpha: 0.35)),
+              ),
+              child: Row(
+                children: [
+                  Icon(Icons.warning_amber_rounded,
+                      size: 15, color: theme.danger),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      t(
+                        'Bildirim izni kapalı; hatırlatmalar için telefon ayarlarından izin verin.',
+                        'Notification permission is denied; enable it in device settings.',
+                      ),
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: theme.danger,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           if (s.smartShiftAlarmEnabled) ...[
             const SizedBox(height: 6),
             Text(
@@ -635,8 +680,19 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               ),
               onPressed: () async {
-                await PlatformBridge.requestNotificationPermission();
+                final granted =
+                    await PlatformBridge.requestNotificationPermission();
                 if (mounted) setState(() {});
+                if (!granted && context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Bildirim izni eksik; telefon ayarlarından Mesai & Maaş bildirimlerine izin verin.',
+                      ),
+                    ),
+                  );
+                  return;
+                }
                 await ctrl.dispatchRealNotification(
                   title: t('Vardiya Hatırlatma Aktif',
                       'Shift Reminder Active'),
@@ -652,6 +708,116 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                 style: const TextStyle(
                     fontWeight: FontWeight.w700, fontSize: 12),
               ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Ayarlar > Mevzuat: 2027 Temel Hesaplama Parametreleri (Salt Okunur Şeffaflık Özeti)
+  Widget _buildLegislation2027SummaryCard(AppThemePreset theme) {
+    Widget paramRow(String label, String value) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              flex: 5,
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w600,
+                  color: theme.textSecondary,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              flex: 6,
+              child: Text(
+                value,
+                textAlign: TextAlign.end,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                  color: theme.textPrimary,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return StyledCard(
+      theme: theme,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.gavel_rounded, color: theme.primary, size: 19),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Mevzuat • 2027 Temel Hesaplama Parametreleri',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 14,
+                    color: theme.textPrimary,
+                  ),
+                ),
+              ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                decoration: BoxDecoration(
+                  color: theme.surfaceAlt,
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  'SALT OKUNUR',
+                  style: TextStyle(
+                    fontSize: 9,
+                    fontWeight: FontWeight.w800,
+                    color: theme.textSecondary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          paramRow(
+            '2027 Asgari Ücret (Brüt / Net)',
+            '${formatTL(PayrollEngine2027.minWageGross2027, decimals: 0)} / ${formatTL(PayrollEngine2027.minWageNet2027, decimals: 0)}',
+          ),
+          paramRow(
+            'Gelir Vergisi Dilimleri',
+            '%15 (240B) • %20 (500B) • %27 (1,9M) • %35 (6,7M)',
+          ),
+          paramRow(
+            'Günlük Yemek İstisnası',
+            '${PayrollEngine2027.dailyMealTaxExemption2027.toStringAsFixed(0)} ₺ / gün + KDV',
+          ),
+          paramRow(
+            '2027 Kıdem Tazminatı Tavanı',
+            formatTL(PayrollEngine2027.severanceCeiling2027, decimals: 0),
+          ),
+          paramRow(
+            '4857 Yıllık Mesai Sınırı',
+            '${PayrollEngine2027.legalAnnualOvertimeLimit.toStringAsFixed(0)} saat / yıl (225s baz)',
+          ),
+          const Divider(height: 16),
+          Text(
+            'Bilgilendirme amaçlı tahmini hesaptır; işyeri sözleşmesi ve özel kesintilere göre farklılık gösterebilir.',
+            style: TextStyle(
+              fontSize: 10.5,
+              height: 1.35,
+              color: theme.textSecondary,
             ),
           ),
         ],

@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 import '../models/work_models.dart';
-import '../services/monetization_service.dart';
 import '../services/payroll_engine_2027.dart';
 import '../services/smart_advisor_service.dart';
 import '../state/app_controller.dart';
@@ -12,7 +11,6 @@ import '../widgets/animated_effects.dart';
 import '../widgets/onboarding_sheet.dart';
 import '../widgets/photo_roster_ocr_sheet.dart';
 import '../widgets/quick_customize_sheet.dart';
-import '../widgets/shift_swap_sheet.dart';
 import '../widgets/widget_center_sheet.dart';
 
 class DashboardScreen extends StatelessWidget {
@@ -44,10 +42,6 @@ class DashboardScreen extends StatelessWidget {
         '${PayrollEngine2027.turkishMonths[controller.selectedMonth - 1]} ${controller.selectedYear}';
 
     final netPlusLive = summary.netTakeHome + controller.liveEarnedAmount;
-    final usdEquivalent =
-        market.usdTry > 0 ? netPlusLive / market.usdTry : 0.0;
-    final goldEquivalent =
-        market.gramGoldTry > 0 ? netPlusLive / market.gramGoldTry : 0.0;
 
     final annualOvertime = controller.currentYearTotalOvertime;
     final leaveStats = controller.currentYearLeaveStats;
@@ -77,7 +71,7 @@ class DashboardScreen extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1060),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 168),
               children: [
                 StaggeredReveal(
                   index: 0,
@@ -98,15 +92,10 @@ class DashboardScreen extends StatelessWidget {
                   ),
                 ],
                 const SizedBox(height: 12),
-                // GLOBAL BENTO SATIR 1: 3B Metalik Kart + Canlı Kasa Kronometresi Yan Yana (Geniş Ekranda)
+                // İLK BAKIŞ 3 NET BLOK: 1) 3B Net Maaş Kartı, 2) Bugünkü Vardiya Durumu, 3) Hızlı Mesai/Vardiya Butonları
                 if (isWideBento) ...[
                   StaggeredReveal(
                     index: 1,
-                    child: _buildGlobalGlanceStatusStrip(context, theme),
-                  ),
-                  const SizedBox(height: 14),
-                  StaggeredReveal(
-                    index: 2,
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -119,8 +108,6 @@ class DashboardScreen extends StatelessWidget {
                                 theme: theme,
                                 netTotal: netPlusLive,
                                 summary: summary,
-                                usdEquivalent: usdEquivalent,
-                                goldEquivalent: goldEquivalent,
                                 masked: masked,
                               ),
                               if (controller.settings.isWidgetEnabled('payday_bar')) ...[
@@ -142,23 +129,25 @@ class DashboardScreen extends StatelessWidget {
                       ],
                     ),
                   ),
-                ] else ...[
-                  // DİKEY TELEFON AKIŞI: Önce Banka Kartı (net maaş odak), ardından Bugün Çalışıyorsun + 2x2 Hızlı İşlemler
+                  const SizedBox(height: 14),
                   StaggeredReveal(
                     index: 2,
+                    child: _buildGlobalGlanceStatusStrip(context, theme),
+                  ),
+                ] else ...[
+                  StaggeredReveal(
+                    index: 1,
                     child: _build3DMetallicPayrollCard(
                       context,
                       theme: theme,
                       netTotal: netPlusLive,
                       summary: summary,
-                      usdEquivalent: usdEquivalent,
-                      goldEquivalent: goldEquivalent,
                       masked: masked,
                     ),
                   ),
                   const SizedBox(height: 12),
                   StaggeredReveal(
-                    index: 3,
+                    index: 2,
                     child: _buildGlobalGlanceStatusStrip(context, theme),
                   ),
                   if (controller.settings.isWidgetEnabled('payday_bar')) ...[
@@ -312,25 +301,6 @@ class DashboardScreen extends StatelessWidget {
                           ),
                   ),
                 ],
-                if (!controller.settings.isWidgetEnabled('chronometer') ||
-                    !controller.settings.isWidgetEnabled('gauges')) ...[
-                  const SizedBox(height: 12),
-                  _buildCollapsibleExtraToolsDrawer(
-                    context: context,
-                    theme: theme,
-                    masked: masked,
-                    annualOvertime: annualOvertime,
-                    taxBracketPercent: currentTaxMonth.bracketPercent,
-                    cumulativeTaxBase: currentTaxMonth.cumulativeTaxBase,
-                    summary: summary,
-                    leaveStats: leaveStats,
-                  ),
-                ],
-                if (!settings.isAdFree &&
-                    !controller.sponsoredCardDismissed) ...[
-                  const SizedBox(height: 14),
-                  _buildMinimalSponsoredStrip(theme),
-                ],
               ],
             ),
           ),
@@ -339,144 +309,12 @@ class DashboardScreen extends StatelessWidget {
     );
   }
 
-  /// Dikey telefonda ekran kalabalığını önleyen, tek dokunuşla açılır "Canlı Kronometre & Yasal Sınırlar" çekmecesi
-  Widget _buildCollapsibleExtraToolsDrawer({
-    required BuildContext context,
-    required AppThemePreset theme,
-    required bool masked,
-    required double annualOvertime,
-    required int taxBracketPercent,
-    required double cumulativeTaxBase,
-    required MonthlySummary summary,
-    required ({int annualUsed, int sickUsed}) leaveStats,
-  }) {
-    final t = controller.trEn;
-    final showChronoInside =
-        !controller.settings.isWidgetEnabled('chronometer');
-    final showGaugesInside = !controller.settings.isWidgetEnabled('gauges');
-
-    bool open = controller.isClockRunning;
-    return StatefulBuilder(
-      builder: (ctx, setLocal) {
-        return Column(
-          children: [
-            StyledCard(
-              theme: theme,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              onTap: () {
-                HapticFeedback.selectionClick();
-                setLocal(() => open = !open);
-              },
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: theme.primary.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Icon(
-                      controller.isClockRunning
-                          ? Icons.timer_rounded
-                          : Icons.analytics_outlined,
-                      size: 18,
-                      color: theme.primary,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          t(
-                            'Canlı Mesai Sayacı & Yasal Sınırlar',
-                            'Live Overtime Timer & Legal Gauges',
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                            color: theme.textPrimary,
-                          ),
-                        ),
-                        Text(
-                          t(
-                            '270s sınır: ${annualOvertime.toStringAsFixed(0)}s • Vergi: %$taxBracketPercent • Kalan izin: ${(controller.settings.annualLeaveEntitlement - leaveStats.annualUsed).clamp(0, 99)}g',
-                            '270h cap: ${annualOvertime.toStringAsFixed(0)}h • Tax: $taxBracketPercent%',
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: theme.textSecondary,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Icon(
-                    open
-                        ? Icons.keyboard_arrow_up_rounded
-                        : Icons.keyboard_arrow_down_rounded,
-                    color: theme.primary,
-                  ),
-                ],
-              ),
-            ),
-            if (open) ...[
-              if (showChronoInside) ...[
-                const SizedBox(height: 12),
-                _buildLiveChronometerCard(context, theme, masked),
-              ],
-              if (showGaugesInside) ...[
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child:
-                          _buildOvertimeLimitGaugeTile(theme, annualOvertime),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _buildTaxBracketGaugeTile(
-                        theme,
-                        taxBracketPercent,
-                        cumulativeTaxBase,
-                        masked,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _buildSavingsGoalTile(theme, summary, masked),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _buildLeaveAndLiveAlarmTile(
-                          context, theme, leaveStats),
-                    ),
-                  ],
-                ),
-              ],
-            ],
-          ],
-        );
-      },
-    );
-  }
-
-  /// Ferah ve sadeleştirilmiş Üst Kontrol Barı (dikey telefonda tek satırda temiz görünüm)
+  /// Ferah ve sadeleştirilmiş Üst Kontrol Barı (çevrimdışı puantaj odağı, tek satır)
   Widget _buildUnifiedTopControlBar(
     BuildContext context,
     AppThemePreset theme,
     String monthTitle,
   ) {
-    final market = controller.market;
     final workplaces = controller.settings.workplaces;
     final activeId = controller.settings.activeWorkplaceId;
     final isPro = controller.settings.hasActivePro;
@@ -602,50 +440,6 @@ class DashboardScreen extends StatelessWidget {
               ),
           ],
         ),
-        const SizedBox(height: 8),
-        // İnce canlı piyasa bilgisi şeridi (dokununca günceller)
-        InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: controller.isSyncingLive
-              ? null
-              : () {
-                  HapticFeedback.lightImpact();
-                  controller.refreshLiveInternetData();
-                },
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-            decoration: BoxDecoration(
-              color: theme.surface.withValues(alpha: 0.85),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: theme.cardBorder),
-            ),
-            child: Row(
-              children: [
-                PulsingLiveDot(
-                  color: market.isLiveFromInternet
-                      ? const Color(0xFF10B981)
-                      : theme.secondary,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'USD ${market.usdTry.toStringAsFixed(2)}₺  •  EUR ${market.eurTry.toStringAsFixed(2)}₺  •  ${t("ALTIN", "GOLD")} ${market.gramGoldTry.toStringAsFixed(0)}₺',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                      color: theme.textSecondary,
-                    ),
-                  ),
-                ),
-                Icon(Icons.sync_rounded, size: 14, color: theme.primary),
-              ],
-            ),
-          ),
-        ),
         if (workplaces.length > 1) ...[
           const SizedBox(height: 8),
           Align(
@@ -751,8 +545,6 @@ class DashboardScreen extends StatelessWidget {
     required AppThemePreset theme,
     required double netTotal,
     required MonthlySummary summary,
-    required double usdEquivalent,
-    required double goldEquivalent,
     required bool masked,
   }) {
     final t = controller.trEn;
@@ -891,18 +683,11 @@ class DashboardScreen extends StatelessWidget {
             runSpacing: 6,
             children: [
               _miniAssetBadge(
-                label: masked
-                    ? 'USD ••••'
-                    : '\$${usdEquivalent.toStringAsFixed(0)} USD',
-              ),
-              _miniAssetBadge(
-                label: masked
-                    ? '${t("ALTIN", "GOLD")} •••'
-                    : '${goldEquivalent.toStringAsFixed(1)} gr ${t("Altın", "Gold")}',
-              ),
-              _miniAssetBadge(
                 label:
                     '+${summary.overtimeHours.toStringAsFixed(1)} ${t("Saat Mesai", "h Overtime")}${summary.breakDeductedHours > 0 ? " (-${summary.breakDeductedHours.toStringAsFixed(1)}s Mola)" : ""}',
+              ),
+              _miniAssetBadge(
+                label: '${summary.workedDays} ${t("Gün Fiili", "Days Worked")}',
               ),
               if (controller.settings.customItems.isNotEmpty)
                 _miniAssetBadge(
@@ -1800,7 +1585,7 @@ class DashboardScreen extends StatelessWidget {
                   Expanded(
                     child: quickPillBtn(
                       icon: Icons.document_scanner_outlined,
-                      label: t('Fotoğraftan Tara', 'Scan Photo'),
+                      label: t('Foto Tara (BETA)', 'Scan (BETA)'),
                       onTap: () => showPhotoRosterOcrSheet(context, controller),
                     ),
                   ),
@@ -1811,9 +1596,9 @@ class DashboardScreen extends StatelessWidget {
                 children: [
                   Expanded(
                     child: quickPillBtn(
-                      icon: Icons.swap_horiz_rounded,
-                      label: t('Vardiya Takası', 'Rotation / Swap'),
-                      onTap: () => showShiftSwapSheet(context, controller),
+                      icon: Icons.calendar_month_outlined,
+                      label: t('Vardiya Boya', 'Paint Shifts'),
+                      onTap: onOpenCalendar,
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -2688,60 +2473,6 @@ class DashboardScreen extends StatelessWidget {
             ),
             Icon(Icons.chevron_right_rounded,
                 size: 18, color: theme.textSecondary),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildMinimalSponsoredStrip(AppThemePreset theme) {
-    final t = controller.trEn;
-    return RealAdBannerWidget(
-      webFallback: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: theme.surface.withValues(alpha: 0.72),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: theme.cardBorder),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: theme.surfaceAlt,
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Text(
-                t('REKLAM', 'AD'),
-                style: TextStyle(
-                  fontSize: 9,
-                  fontWeight: FontWeight.w800,
-                  color: theme.textSecondary,
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: GestureDetector(
-                onTap: onOpenPaywall,
-                child: Text(
-                  t(
-                      'Kuzey Studio PRO ile tüm reklamları kapatın ve Excel çıktısını açın.',
-                      'Remove ads and unlock Excel payroll exports with Kuzey Studio PRO.'),
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: theme.textSecondary,
-                  ),
-                ),
-              ),
-            ),
-            InkWell(
-              onTap: controller.dismissSponsoredCard,
-              child: Icon(Icons.close_rounded,
-                  size: 15, color: theme.textSecondary),
-            ),
           ],
         ),
       ),
