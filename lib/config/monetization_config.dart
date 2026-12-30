@@ -8,8 +8,10 @@ import 'package:flutter/foundation.dart';
 /// 2. Üretim (.aab) yayınına geçmeden hemen önce kendi AdMob birim ID'lerini aşağıya
 ///    yapıştırıp [useTestAdUnits] = false yapman yeterlidir.
 class MonetizationConfig {
-  /// Test aşamasında true, Google Play Üretim (Production) yayınında false yap.
-  static const bool useTestAdUnits = true;
+  /// Test aşamasında true, Google Play Üretim (Production) yayınında
+  /// `--dart-define=USE_TEST_ADS=false` ile otomatik gerçek reklama geçer.
+  static const bool useTestAdUnits =
+      bool.fromEnvironment('USE_TEST_ADS', defaultValue: true);
 
   // ── GOOGLE PLAY CONSOLE ÜRÜN / ABONELİK KİMLİKLERİ ──────────────────────────
   // Play Console -> Para kazan -> Ürünler bölümünde BU 4 ID'Yİ birebir aynı oluştur:

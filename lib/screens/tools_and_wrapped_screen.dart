@@ -33,6 +33,7 @@ class ToolsAndWrappedScreen extends StatefulWidget {
 class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
   final GlobalKey _statementCardBoundaryKey = GlobalKey();
   bool _isCapturingStatement = false;
+  int _subTab = 0; // 0: Resmi Belge & Paylaş, 1: 2027 Hesaplama Araçları
 
   double _calcGrossInput = 58000;
   double _severanceGross = 55000;
@@ -44,12 +45,16 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
   int _sickReportDays = 7;
   bool _sickInpatient = false;
 
+  double _tediyeGross = 54000;
+  int _tediyeTaxBracket = 20;
+
   @override
   Widget build(BuildContext context) {
     final ctrl = widget.controller;
     final theme = ctrl.currentTheme;
     final summary = ctrl.currentSummary;
     final monthName = PayrollEngine2027.turkishMonths[ctrl.selectedMonth - 1];
+    final t = ctrl.trEn;
 
     final singleMonthNet = PayrollEngine2027.calculateSingleMonthNetFromGross(
       _calcGrossInput,
@@ -77,21 +82,381 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
           children: [
-        _buildExecutiveStatementCard(context, theme, summary, monthName),
-        const SizedBox(height: 14),
-        _buildPdfAndExcelExportCard(context, theme, summary, monthName),
-        const SizedBox(height: 14),
-        _buildFreeTimeConverterCard(theme, summary),
-        const SizedBox(height: 14),
-        _buildGrossToNetToolCard(theme, singleMonthNet),
-        const SizedBox(height: 14),
-        _buildSeveranceToolCard(theme, sev),
-        const SizedBox(height: 14),
-        _buildUnemploymentToolCard(theme, unemp),
-        const SizedBox(height: 14),
-        _buildSickLeavePayToolCard(theme, sick),
-      ],
-    ),
+            // Telefonda kaybolmayı önleyen 2'li Segmented Alt Sekme Seçici
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: theme.surface.withValues(alpha: 0.92),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: theme.cardBorder),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _buildSubTabPill(
+                      index: 0,
+                      icon: Icons.verified_outlined,
+                      label: t('Resmi Belge & Paylaş', 'Official Export'),
+                      theme: theme,
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: _buildSubTabPill(
+                      index: 1,
+                      icon: Icons.calculate_outlined,
+                      label: t('2027 Hesaplayıcılar', '2027 Calculators'),
+                      theme: theme,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (_subTab == 0) ...[
+              _buildExecutiveStatementCard(context, theme, summary, monthName),
+              const SizedBox(height: 14),
+              _buildPdfAndExcelExportCard(context, theme, summary, monthName),
+              const SizedBox(height: 14),
+              _buildCleanRosterTextShareCard(context, theme, monthName),
+            ] else ...[
+              _buildCalculatorHelperBanner(theme),
+              const SizedBox(height: 12),
+              _buildPublic4DTediyeCard(theme),
+              const SizedBox(height: 14),
+              _buildFreeTimeConverterCard(theme, summary),
+              const SizedBox(height: 14),
+              _buildGrossToNetToolCard(theme, singleMonthNet),
+              const SizedBox(height: 14),
+              _buildSeveranceToolCard(theme, sev),
+              const SizedBox(height: 14),
+              _buildUnemploymentToolCard(theme, unemp),
+              const SizedBox(height: 14),
+              _buildSickLeavePayToolCard(theme, sick),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSubTabPill({
+    required int index,
+    required IconData icon,
+    required String label,
+    required AppThemePreset theme,
+  }) {
+    final selected = _subTab == index;
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: () {
+        HapticFeedback.selectionClick();
+        setState(() => _subTab = index);
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        decoration: BoxDecoration(
+          color: selected ? theme.primary : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: 16,
+              color: selected ? Colors.white : theme.textSecondary,
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: selected ? Colors.white : theme.textPrimary,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCleanRosterTextShareCard(
+    BuildContext context,
+    AppThemePreset theme,
+    String monthName,
+  ) {
+    final ctrl = widget.controller;
+    final t = ctrl.trEn;
+    final isPro = ctrl.settings.hasActivePro;
+    final credits = ctrl.settings.freeWatermarkFreeExports;
+    final cleanReady = isPro || credits > 0;
+
+    return StyledCard(
+      theme: theme,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.chat_bubble_outline_rounded,
+                  color: theme.accent, size: 19),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  t('WhatsApp & Ekip Vardiya Özeti Paylaşımı',
+                      'WhatsApp & Team Roster Text Share'),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 14,
+                    color: theme.textPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 5),
+          Text(
+            cleanReady
+                ? t(
+                    'Aylık vardiya ve mesai özetiniz reklamsız ve filigransız düz metin olarak paylaşıma hazır.',
+                    'Your monthly roster summary will be shared watermark-free.',
+                  )
+                : t(
+                    'Standart paylaşımda mesaj altında Kuzey Studio filigranı yer alır. Ödüllü video izleyerek tek seferlik filigransız paylaşabilirsiniz.',
+                    'Standard text share includes a Kuzey Studio footer. Watch a short video for a watermark-free share.',
+                  ),
+            style: TextStyle(fontSize: 11.5, color: theme.textSecondary),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 11),
+                  ),
+                  onPressed: () {
+                    HapticFeedback.selectionClick();
+                    final usedCredit = !isPro &&
+                        ctrl.consumeWatermarkFreeExportIfAvailable();
+                    final txt = ctrl.buildFamilyScheduleShareText(
+                      forceWatermarkFree: isPro || usedCredit,
+                    );
+                    Clipboard.setData(ClipboardData(text: txt));
+                    SharePlus.instance.share(ShareParams(text: txt));
+                    ctrl.dispatchRealNotification(
+                      title: usedCredit
+                          ? t('Filigransız Çizelge Paylaşıldı',
+                              'Clean Roster Shared')
+                          : t('Vardiya Özeti Hazır', 'Roster Ready'),
+                      body: '$monthName ${ctrl.selectedYear} çizelgesi panoya kopyalandı.',
+                    );
+                  },
+                  icon: Icon(Icons.send_rounded, size: 15, color: theme.primary),
+                  label: Text(
+                    cleanReady
+                        ? t('Filigransız Çizelge Paylaş', 'Share Clean Roster')
+                        : t('Çizelge Paylaş (Filigranlı)', 'Share Roster'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w800, fontSize: 11.5),
+                  ),
+                ),
+              ),
+              if (!isPro && credits == 0) ...[
+                const SizedBox(width: 8),
+                FilledButton.tonalIcon(
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 11),
+                  ),
+                  onPressed: () =>
+                      showRewardedWatermarkFreeAd(context, ctrl),
+                  icon: Icon(Icons.play_circle_outline_rounded,
+                      size: 15, color: theme.primary),
+                  label: const Text(
+                    '+1 Hak',
+                    style:
+                        TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCalculatorHelperBanner(AppThemePreset theme) {
+    final t = widget.controller.trEn;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: theme.primary.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: theme.primary.withValues(alpha: 0.22)),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.lightbulb_outline_rounded,
+              color: theme.primary, size: 19),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              t(
+                '2027 güncel mevzuat simülatörleri: Kıdem tavanı (79.500 ₺), 4/D kamu 52 günlük tediye, İŞKUR işsizlik ve SGK rapor kesintilerini saniyeler içinde hesaplayın.',
+                '2027 statutory calculators for public bonuses, severance ceiling, unemployment, and sick pay.',
+              ),
+              style: TextStyle(
+                fontSize: 11.5,
+                height: 1.35,
+                fontWeight: FontWeight.w600,
+                color: theme.textPrimary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// 600.000+ 4/D Kamu İşçisi için 6772 Sayılı Kanun 52 Günlük İlave Tediye (4×13 Gün) Hesaplayıcı
+  Widget _buildPublic4DTediyeCard(AppThemePreset theme) {
+    final dailyGross = _tediyeGross / 30.0;
+    final installment13Gross = dailyGross * 13.0;
+    final sgkAndUnemp = installment13Gross * 0.15; // %14 SGK + %1 İşsizlik
+    final taxableBase = installment13Gross - sgkAndUnemp;
+    final incomeTax = taxableBase * (_tediyeTaxBracket / 100.0);
+    final stampTax = installment13Gross * 0.00759;
+    final singleInstallmentNet =
+        (installment13Gross - sgkAndUnemp - incomeTax - stampTax)
+            .clamp(0.0, double.infinity);
+    final annual52DaysNet = singleInstallmentNet * 4.0;
+
+    return StyledCard(
+      theme: theme,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.account_balance_rounded,
+                  color: theme.primary, size: 19),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '4/D Kamu İşçisi 52 Günlük İlave Tediye (2027)',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 14,
+                    color: theme.textPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '6772 sayılı Kanun kapsamında yılda 4 taksit (4 × 13 gün = 52 gün) çıplak brüt ücret üzerinden ödenen devlet ikramiyesi.',
+            style: TextStyle(fontSize: 11.5, color: theme.textSecondary),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Text(
+                  'Aylık Çıplak Brüt Maaş:',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, color: theme.textSecondary),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(formatTL(_tediyeGross, decimals: 0),
+                  style: TextStyle(
+                      fontWeight: FontWeight.w800, color: theme.textPrimary)),
+            ],
+          ),
+          Slider(
+            value: _tediyeGross.clamp(42966.0, 160000.0),
+            min: 42966.0,
+            max: 160000.0,
+            onChanged: (v) => setState(() => _tediyeGross = v),
+          ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              for (final b in [15, 20, 27])
+                ChoiceChip(
+                  label: Text('%$b Vergi Dilimi',
+                      style: const TextStyle(fontSize: 11.5)),
+                  selected: _tediyeTaxBracket == b,
+                  onSelected: (_) => setState(() => _tediyeTaxBracket = b),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: theme.surfaceAlt,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('1 Taksit Net (13 Gün)',
+                          style: TextStyle(
+                              fontSize: 11, color: theme.textSecondary)),
+                      Text(
+                        formatTL(singleInstallmentNet, decimals: 0),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15.5,
+                          color: theme.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text('Yıllık Toplam (52 Gün)',
+                          style: TextStyle(
+                              fontSize: 11, color: theme.textSecondary)),
+                      Text(
+                        formatTL(annual52DaysNet, decimals: 0),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15.5,
+                          color: theme.accent,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -957,13 +1322,18 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Brüt: ${formatTL(_calcGrossInput, decimals: 0)}',
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: theme.textSecondary,
+              Expanded(
+                child: Text(
+                  'Brüt: ${formatTL(_calcGrossInput, decimals: 0)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: theme.textSecondary,
+                  ),
                 ),
               ),
+              const SizedBox(width: 8),
               Text(
                 'Net: ${formatTL(netResult, decimals: 0)}',
                 style: TextStyle(
@@ -1013,8 +1383,15 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Giydirilmiş Brüt Ücret:',
-                  style: TextStyle(fontSize: 12, color: theme.textSecondary)),
+              Expanded(
+                child: Text(
+                  'Giydirilmiş Brüt Ücret:',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, color: theme.textSecondary),
+                ),
+              ),
+              const SizedBox(width: 8),
               Text(formatTL(_severanceGross, decimals: 0),
                   style: TextStyle(
                       fontWeight: FontWeight.w800, color: theme.textPrimary)),
@@ -1029,8 +1406,15 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Hizmet Süresi:',
-                  style: TextStyle(fontSize: 12, color: theme.textSecondary)),
+              Expanded(
+                child: Text(
+                  'Hizmet Süresi:',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, color: theme.textSecondary),
+                ),
+              ),
+              const SizedBox(width: 8),
               Text('${_severanceYears.toStringAsFixed(1)} Yıl',
                   style: TextStyle(
                       fontWeight: FontWeight.w800, color: theme.textPrimary)),
@@ -1052,37 +1436,41 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Net Kıdem Tazminatı',
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Net Kıdem Tazminatı',
+                          style: TextStyle(
+                              fontSize: 11, color: theme.textSecondary)),
+                      Text(
+                        formatTL(sev.severanceNet, decimals: 0),
                         style: TextStyle(
-                            fontSize: 11, color: theme.textSecondary)),
-                    Text(
-                      formatTL(sev.severanceNet, decimals: 0),
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15.5,
-                        color: theme.primary,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15.5,
+                          color: theme.primary,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text('Net İhbar (${sev.noticeWeeks} Hafta)',
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text('Net İhbar (${sev.noticeWeeks} Hafta)',
+                          style: TextStyle(
+                              fontSize: 11, color: theme.textSecondary)),
+                      Text(
+                        formatTL(sev.noticeNet, decimals: 0),
                         style: TextStyle(
-                            fontSize: 11, color: theme.textSecondary)),
-                    Text(
-                      formatTL(sev.noticeNet, decimals: 0),
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15.5,
-                        color: theme.secondary,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15.5,
+                          color: theme.secondary,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -1117,8 +1505,15 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Son 4 Ay Ortalama Brüt:',
-                  style: TextStyle(fontSize: 12, color: theme.textSecondary)),
+              Expanded(
+                child: Text(
+                  'Son 4 Ay Ortalama Brüt:',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, color: theme.textSecondary),
+                ),
+              ),
+              const SizedBox(width: 8),
               Text(formatTL(_unempGross, decimals: 0),
                   style: TextStyle(
                       fontWeight: FontWeight.w800, color: theme.textPrimary)),
@@ -1132,6 +1527,7 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
           ),
           Wrap(
             spacing: 8,
+            runSpacing: 6,
             children: [
               for (final (days, lbl) in [
                 (600, '600 Gün (6 Ay)'),
@@ -1155,37 +1551,41 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Aylık Net Ödenek',
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Aylık Net Ödenek',
+                          style: TextStyle(
+                              fontSize: 11, color: theme.textSecondary)),
+                      Text(
+                        formatTL(unemp.monthlyBenefitNet, decimals: 0),
                         style: TextStyle(
-                            fontSize: 11, color: theme.textSecondary)),
-                    Text(
-                      formatTL(unemp.monthlyBenefitNet, decimals: 0),
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15.5,
-                        color: theme.primary,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15.5,
+                          color: theme.primary,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text('${unemp.durationMonths} Ay Toplam Ödenek',
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Text('${unemp.durationMonths} Ay Toplam Ödenek',
+                          style: TextStyle(
+                              fontSize: 11, color: theme.textSecondary)),
+                      Text(
+                        formatTL(unemp.totalPayout, decimals: 0),
                         style: TextStyle(
-                            fontSize: 11, color: theme.textSecondary)),
-                    Text(
-                      formatTL(unemp.totalPayout, decimals: 0),
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 15.5,
-                        color: theme.secondary,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 15.5,
+                          color: theme.secondary,
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ],
             ),
@@ -1237,8 +1637,15 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Brüt Ücret:',
-                  style: TextStyle(fontSize: 12, color: theme.textSecondary)),
+              Expanded(
+                child: Text(
+                  'Brüt Ücret:',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, color: theme.textSecondary),
+                ),
+              ),
+              const SizedBox(width: 8),
               Text(formatTL(_sickGross, decimals: 0),
                   style: TextStyle(
                       fontWeight: FontWeight.w800, color: theme.textPrimary)),
@@ -1253,11 +1660,22 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Rapor Süresi (İlk 2 gün hariç):',
-                  style: TextStyle(fontSize: 12, color: theme.textSecondary)),
-              Text('$_sickReportDays Gün (${sick.payableDays} gün ödenir)',
-                  style: TextStyle(
-                      fontWeight: FontWeight.w800, color: theme.textPrimary)),
+              Expanded(
+                child: Text(
+                  'Rapor Süresi (İlk 2 gün hariç):',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, color: theme.textSecondary),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '$_sickReportDays Gün (${sick.payableDays}g ödenir)',
+                style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12,
+                    color: theme.textPrimary),
+              ),
             ],
           ),
           Slider(
@@ -1276,10 +1694,13 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'Tahmini SGK Rapor Ödeneği:',
-                  style: TextStyle(fontSize: 12, color: theme.textSecondary),
+                Expanded(
+                  child: Text(
+                    'Tahmini SGK Rapor Ödeneği:',
+                    style: TextStyle(fontSize: 12, color: theme.textSecondary),
+                  ),
                 ),
+                const SizedBox(width: 8),
                 Text(
                   formatTL(sick.totalAllowance, decimals: 0),
                   style: TextStyle(

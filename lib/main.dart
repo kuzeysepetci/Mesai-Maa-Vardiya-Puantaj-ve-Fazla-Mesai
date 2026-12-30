@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'screens/calendar_screen.dart';
 import 'screens/dashboard_screen.dart';
@@ -35,10 +36,18 @@ void main() async {
 
 class MesaiMaas2027App extends StatelessWidget {
   final AppController controller;
-  const MesaiMaas2027App({super.key, required this.controller});
+  final bool enableLaunchSplash;
+
+  const MesaiMaas2027App({
+    super.key,
+    required this.controller,
+    this.enableLaunchSplash = true,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final isTestBinding =
+        WidgetsBinding.instance.runtimeType.toString().contains('Test');
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
@@ -50,9 +59,207 @@ class MesaiMaas2027App extends StatelessWidget {
           ),
           debugShowCheckedModeBanner: false,
           theme: themePreset.toThemeData(),
-          home: MainShellPage(controller: controller),
+          home: _LaunchSplashWrapper(
+            showSplash: enableLaunchSplash && !isTestBinding,
+            controller: controller,
+            child: MainShellPage(controller: controller),
+          ),
         );
       },
+    );
+  }
+}
+
+/// Kurumsal Bankacılık Açılış Ekranı (1.25 sn akıcı giriş, dokununca anında geçilir)
+class _LaunchSplashWrapper extends StatefulWidget {
+  final bool showSplash;
+  final AppController controller;
+  final Widget child;
+
+  const _LaunchSplashWrapper({
+    required this.showSplash,
+    required this.controller,
+    required this.child,
+  });
+
+  @override
+  State<_LaunchSplashWrapper> createState() => _LaunchSplashWrapperState();
+}
+
+class _LaunchSplashWrapperState extends State<_LaunchSplashWrapper> {
+  late bool _visible;
+  bool _fadingOut = false;
+  Timer? _fadeTimer;
+  Timer? _hideTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _visible = widget.showSplash;
+    if (_visible) {
+      _fadeTimer = Timer(const Duration(milliseconds: 1050), () {
+        if (mounted) setState(() => _fadingOut = true);
+      });
+      _hideTimer = Timer(const Duration(milliseconds: 1420), () {
+        if (mounted) setState(() => _visible = false);
+      });
+    }
+  }
+
+  void _dismissNow() {
+    _fadeTimer?.cancel();
+    _hideTimer?.cancel();
+    if (mounted) {
+      setState(() {
+        _fadingOut = true;
+        _visible = false;
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _fadeTimer?.cancel();
+    _hideTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_visible) return widget.child;
+    final t = widget.controller.trEn;
+    return Stack(
+      children: [
+        widget.child,
+        Positioned.fill(
+          child: GestureDetector(
+            onTap: _dismissNow,
+            child: AnimatedOpacity(
+              opacity: _fadingOut ? 0.0 : 1.0,
+              duration: const Duration(milliseconds: 340),
+              curve: Curves.easeOutCubic,
+              child: Material(
+                color: Colors.transparent,
+                child: Container(
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        Color(0xFF06162D),
+                        Color(0xFF0A2E5C),
+                        Color(0xFF08203E),
+                      ],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                  ),
+                  child: SafeArea(
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 28),
+                        child: TweenAnimationBuilder<double>(
+                          tween: Tween<double>(begin: 0.88, end: 1.0),
+                          duration: const Duration(milliseconds: 620),
+                          curve: Curves.easeOutBack,
+                          builder: (context, scale, inner) =>
+                              Transform.scale(scale: scale, child: inner),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(16),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.08),
+                                  borderRadius: BorderRadius.circular(26),
+                                  border: Border.all(
+                                    color: const Color(0xFF38BDF8)
+                                        .withValues(alpha: 0.35),
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: const Color(0xFF10E898)
+                                          .withValues(alpha: 0.22),
+                                      blurRadius: 32,
+                                    ),
+                                  ],
+                                ),
+                                child: const BrandLogoMark(
+                                  size: 68,
+                                  primary: Color(0xFF10E898),
+                                  secondary: Color(0xFF38BDF8),
+                                ),
+                              ),
+                              const SizedBox(height: 18),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 10, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF10E898)
+                                      .withValues(alpha: 0.16),
+                                  borderRadius: BorderRadius.circular(999),
+                                  border: Border.all(
+                                    color: const Color(0xFF10E898)
+                                        .withValues(alpha: 0.45),
+                                  ),
+                                ),
+                                child: const Text(
+                                  'KUZEY STUDIO • FİNANS & PUANTAJ',
+                                  style: TextStyle(
+                                    color: Color(0xFF6EE7B7),
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: 1.0,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              Text(
+                                t('Mesai & Maaş 2027', 'Shift & Pay Vault 2027'),
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 25,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: -0.5,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                t(
+                                  '4857 İş Kanunu • 2027 Vergi Radarı • Akıllı Vardiya Takvimi',
+                                  'Labor Law Engine • 2027 Tax Radar • Smart Shift Roster',
+                                ),
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: Colors.white.withValues(alpha: 0.72),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 22),
+                              SizedBox(
+                                width: 150,
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(99),
+                                  child: LinearProgressIndicator(
+                                    minHeight: 4,
+                                    backgroundColor:
+                                        Colors.white.withValues(alpha: 0.14),
+                                    color: const Color(0xFF10E898),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

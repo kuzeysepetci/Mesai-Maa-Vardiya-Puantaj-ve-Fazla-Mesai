@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mesai_maas_2027/main.dart';
 import 'package:mesai_maas_2027/models/work_models.dart';
+import 'package:mesai_maas_2027/services/live_data_service.dart';
 import 'package:mesai_maas_2027/services/payroll_engine_2027.dart';
 import 'package:mesai_maas_2027/services/smart_advisor_service.dart';
 import 'package:mesai_maas_2027/state/app_controller.dart';
@@ -19,9 +20,20 @@ void main() {
     expect(ctrl.settings.themeId, 'corporate_bank_light');
     expect(ctrl.currentTheme.isDark, isFalse);
 
-    // 2027 kıdem tavanı ve yemek istisnası güncel olmalı
+    // 2027 kıdem tavanı, yemek istisnası ve güncel gram altın (>5900 TL) doğrulanmalı
     expect(PayrollEngine2027.severanceCeiling2027, 79500.0);
     expect(PayrollEngine2027.dailyMealTaxExemption2027, 382.0);
+    expect(LiveMarketSnapshot.fallback().gramGoldTry, greaterThan(5800.0));
+    // Eski önbellekten kalan düşük gram altın otomatik güncellenmeli
+    final migratedSnap = LiveMarketSnapshot.fromJson({'gramGoldTry': 4680.0});
+    expect(migratedSnap.gramGoldTry, greaterThan(5800.0));
+
+    // 11 meslek grubunun tamamı ve yardımcı açıklamaları (helperTip) çalışmalı
+    expect(OccupationType.values.length, 11);
+    for (final occ in OccupationType.values) {
+      expect(occ.helperTip, isNotEmpty);
+      expect(occ.shortRuleNote, isNotEmpty);
+    }
 
     // Meslek grubu uygulama (Kamu 4/D -> ayın 15'i kesim, 1.6x, %20 gece)
     ctrl.applyOccupationPreset(OccupationType.publicWorker4D);
@@ -76,9 +88,11 @@ void main() {
     expect(parsed[2].shift, ShiftType.night);
     expect(parsed[3].shift, ShiftType.off);
 
-    // Excel (.CSV) Filigran kontrolü: Standart sürümde filigranlı, PRO'da veya +1 Filigransız Hak ile filigransız!
+    // Excel (.CSV) UTF-8 BOM + Filigran ve WhatsApp Çizelge Filigran kontrolü
     final freeCsv = ctrl.exportPeriodCsvForExcel();
+    expect(freeCsv.startsWith('\uFEFF'), isTrue);
     expect(freeCsv, contains('FİLİGRAN'));
+    expect(ctrl.buildFamilyScheduleShareText(), contains('FİLİGRAN'));
     ctrl.grantOneWatermarkFreeExport();
     expect(ctrl.settings.freeWatermarkFreeExports, 1);
     final usedCredit = ctrl.consumeWatermarkFreeExportIfAvailable();
@@ -87,6 +101,10 @@ void main() {
     final oneTimeCleanCsv =
         ctrl.exportPeriodCsvForExcel(forceWatermarkFree: usedCredit);
     expect(oneTimeCleanCsv, isNot(contains('FİLİGRAN')));
+    expect(
+      ctrl.buildFamilyScheduleShareText(forceWatermarkFree: true),
+      isNot(contains('FİLİGRAN')),
+    );
     ctrl.activatePro(lifetimeOrSub: true);
     final proCsv = ctrl.exportPeriodCsvForExcel();
     expect(proCsv, isNot(contains('FİLİGRAN')));
@@ -193,6 +211,16 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 450));
       expect(tester.takeException(), isNull, reason: '$tab tab overflowed');
+
+      if (tab == 'Ekstre') {
+        await tester.tap(find.text('2027 Hesaplayıcılar'));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(tester.takeException(), isNull,
+            reason: 'Ekstre 2027 Hesaplayıcılar sub-tab overflowed');
+        expect(
+            find.textContaining('52 Günlük İlave Tediye'), findsOneWidget);
+      }
     }
   });
 }

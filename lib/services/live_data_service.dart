@@ -31,10 +31,12 @@ class LiveMarketSnapshot {
       };
 
   factory LiveMarketSnapshot.fromJson(Map<String, dynamic> json) {
+    final savedGold = (json['gramGoldTry'] as num?)?.toDouble() ?? 5926.0;
     return LiveMarketSnapshot(
-      usdTry: (json['usdTry'] as num?)?.toDouble() ?? 51.65,
-      eurTry: (json['eurTry'] as num?)?.toDouble() ?? 55.40,
-      gramGoldTry: (json['gramGoldTry'] as num?)?.toDouble() ?? 4680.0,
+      usdTry: (json['usdTry'] as num?)?.toDouble() ?? 51.73,
+      eurTry: (json['eurTry'] as num?)?.toDouble() ?? 55.10,
+      // Eski önbellekten kalan <5000 TL altın değerini güncel 2027 piyasa bandına yükselt
+      gramGoldTry: savedGold < 5100.0 ? 5926.0 : savedGold,
       fetchedAt: DateTime.tryParse((json['fetchedAt'] as String?) ?? '') ??
           DateTime.now(),
       isLiveFromInternet: (json['isLiveFromInternet'] as bool?) ?? false,
@@ -43,9 +45,9 @@ class LiveMarketSnapshot {
   }
 
   static LiveMarketSnapshot fallback() => LiveMarketSnapshot(
-        usdTry: 51.65,
-        eurTry: 55.40,
-        gramGoldTry: 4680.0,
+        usdTry: 51.73,
+        eurTry: 55.10,
+        gramGoldTry: 5926.0,
         fetchedAt: DateTime.now(),
         isLiveFromInternet: false,
         syncedHolidayCount: PayrollEngine2027.builtInHolidays.length,
@@ -53,41 +55,73 @@ class LiveMarketSnapshot {
 }
 
 class LiveDataService {
+  static const double _troyOunceGrams = 31.1034768;
+
   static Future<(LiveMarketSnapshot, Map<String, PublicHolidayInfo>)>
       fetchLiveMarketAndHolidays() async {
-    double usdTry = 51.65;
-    double eurTry = 55.40;
-    double gramGoldTry = 4680.0;
+    double usdTry = 51.73;
+    double eurTry = 55.10;
+    double gramGoldTry = 5926.0;
     bool gotLiveRates = false;
+    bool gotDirectXau = false;
     final Map<String, PublicHolidayInfo> remoteHolidays = {};
 
-    // 1) Canlı Döviz Verisi (open.er-api.com - ücretsiz, anahtarsız HTTPS API)
+    // 1A) Doğrudan Canlı Spot Altın (XAU -> TRY Has Gram Altın — jsDelivr Global CDN)
+    try {
+      final xauRes = await http
+          .get(Uri.parse(
+              'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/xau.json'))
+          .timeout(const Duration(seconds: 5));
+      if (xauRes.statusCode == 200) {
+        final decoded = jsonDecode(xauRes.body) as Map<String, dynamic>;
+        final xauMap = decoded['xau'] as Map<String, dynamic>?;
+        final xauTry = (xauMap?['try'] as num?)?.toDouble();
+        final xauUsd = (xauMap?['usd'] as num?)?.toDouble();
+        final xauEur = (xauMap?['eur'] as num?)?.toDouble();
+        if (xauTry != null && xauTry > 50000) {
+          gramGoldTry = xauTry / _troyOunceGrams;
+          gotDirectXau = true;
+          gotLiveRates = true;
+          if (xauUsd != null && xauUsd > 0) {
+            usdTry = xauTry / xauUsd;
+          }
+          if (xauEur != null && xauEur > 0) {
+            eurTry = xauTry / xauEur;
+          }
+        }
+      }
+    } catch (_) {
+      // İkincil döviz servisine düşer
+    }
+
+    // 1B) Canlı Döviz Verisi Doğrulaması (open.er-api.com - ücretsiz HTTPS API)
     try {
       final res = await http
           .get(Uri.parse('https://open.er-api.com/v6/latest/USD'))
-          .timeout(const Duration(seconds: 6));
+          .timeout(const Duration(seconds: 5));
       if (res.statusCode == 200) {
         final data = jsonDecode(res.body) as Map<String, dynamic>;
         final rates = data['rates'] as Map<String, dynamic>?;
         if (rates != null && rates['TRY'] != null) {
           usdTry = (rates['TRY'] as num).toDouble();
-          final eurPerUsd = (rates['EUR'] as num?)?.toDouble() ?? 0.93;
+          final eurPerUsd = (rates['EUR'] as num?)?.toDouble() ?? 0.938;
           if (eurPerUsd > 0) {
             eurTry = usdTry / eurPerUsd;
           }
-          // Ons altın bazlı canlı gram altın referans hesabı (XAU varsa doğrudan, yoksa USD çarpanlı)
-          final xauPerUsd = (rates['XAU'] as num?)?.toDouble();
-          if (xauPerUsd != null && xauPerUsd > 0) {
-            final ounceTry = usdTry / xauPerUsd;
-            gramGoldTry = ounceTry / 31.1035;
-          } else {
-            gramGoldTry = (usdTry * 2820.0) / 31.1035;
+          if (!gotDirectXau) {
+            final xauPerUsd = (rates['XAU'] as num?)?.toDouble();
+            if (xauPerUsd != null && xauPerUsd > 0) {
+              gramGoldTry = (usdTry / xauPerUsd) / _troyOunceGrams;
+            } else {
+              // Güncel ons altın (~3.565 USD/oz) referansıyla hesapla
+              gramGoldTry = (usdTry * 3565.0) / _troyOunceGrams;
+            }
           }
           gotLiveRates = true;
         }
       }
     } catch (_) {
-      // Çevrimdışı ise varsayılan/önbellek verisi kullanılır
+      // Çevrimdışı ise güncel önbellek verisi kullanılır
     }
 
     // 2) Canlı 2027 Türkiye Resmi Tatiller Doğrulaması (date.nager.at)

@@ -848,6 +848,33 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                 ),
             ],
           ),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: theme.primary.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: theme.primary.withValues(alpha: 0.22)),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.info_outline_rounded,
+                    size: 16, color: theme.primary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    s.occupation.helperTip,
+                    style: TextStyle(
+                      fontSize: 11.3,
+                      height: 1.35,
+                      color: theme.textPrimary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
           const Divider(height: 22),
           Text(
             t('4857 m.68 Otomatik Mola Düşümü (3+ Saat Mesailerde)',

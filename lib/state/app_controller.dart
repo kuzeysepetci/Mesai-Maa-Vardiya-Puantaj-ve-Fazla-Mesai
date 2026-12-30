@@ -1215,7 +1215,8 @@ class AppController extends ChangeNotifier {
     );
   }
 
-  String buildFamilyScheduleShareText() {
+  String buildFamilyScheduleShareText({bool? forceWatermarkFree}) {
+    final cleanShare = forceWatermarkFree ?? _settings.hasActivePro;
     final monthName = PayrollEngine2027.turkishMonths[_selectedMonth - 1];
     final daysInMonth = DateTime(_selectedYear, _selectedMonth + 1, 0).day;
     final glance = shiftGlanceSummary;
@@ -1243,13 +1244,14 @@ class AppController extends ChangeNotifier {
         final otTxt = e.overtimeHours > 0
             ? ' (+${e.overtimeHours.toStringAsFixed(1)}s)'
             : '';
+        final noteTxt = e.note.isNotEmpty ? ' [${e.note}]' : '';
         final dName = dayNames[date.weekday - 1];
         buf.writeln(
-          '${d.toString().padLeft(2, '0')} $monthName $dName  •  ${e.shift.label} (${e.shift.hoursRange})$otTxt',
+          '${d.toString().padLeft(2, '0')} $monthName $dName  •  ${e.shift.label} (${e.shift.hoursRange})$otTxt$noteTxt',
         );
         listed++;
       }
-      if (listed >= 16) break;
+      if (listed >= 20) break;
     }
     if (listed == 0) {
       buf.writeln(trEn(
@@ -1257,8 +1259,13 @@ class AppController extends ChangeNotifier {
         'Standard weekday schedule (08:00 - 16:00) • Weekends off',
       ));
     }
-    buf.writeln('────────────────────────────');
-    buf.writeln('Mesai & Maaş 2027 (Kuzey Studio): $storeDownloadUrl');
+    if (!cleanShare) {
+      buf.writeln('────────────────────────────');
+      buf.writeln(trEn(
+        '[FİLİGRAN] Kuzey Studio • Mesai & Maaş 2027 Standart Sürüm: $storeDownloadUrl',
+        '[WATERMARK] Created with Shift & Pay Vault 2027: $storeDownloadUrl',
+      ));
+    }
     return buf.toString();
   }
 

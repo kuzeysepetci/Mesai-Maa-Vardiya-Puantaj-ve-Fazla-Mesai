@@ -194,6 +194,10 @@ enum OccupationType {
   retail,
   whiteCollar,
   dailyContractor,
+  logisticsDriver,
+  callCenter,
+  hospitality,
+  education,
 }
 
 extension OccupationTypeExt on OccupationType {
@@ -213,6 +217,14 @@ extension OccupationTypeExt on OccupationType {
         return 'Beyaz Yaka & Ofis';
       case OccupationType.dailyContractor:
         return 'Şantiye & Kurye';
+      case OccupationType.logisticsDriver:
+        return 'Lojistik & Şoför';
+      case OccupationType.callCenter:
+        return 'Çağrı Merkezi';
+      case OccupationType.hospitality:
+        return 'Otel, Kafe & Turizm';
+      case OccupationType.education:
+        return 'Öğretmen & Ek Ders';
     }
   }
 
@@ -225,13 +237,49 @@ extension OccupationTypeExt on OccupationType {
       case OccupationType.security:
         return '5188 nöbet/vardiya • UBGT çift yevmiye • 30dk mola';
       case OccupationType.publicWorker4D:
-        return 'Ayın 15\'i kesim • TİS 1.6x mesai • +%20 gece • Tediye';
+        return 'Ayın 15\'i kesim • TİS 1.6x mesai • +%20 gece • 52g Tediye';
       case OccupationType.retail:
         return 'Esnek vardiya • Resmi tatil 2.0x • 30dk mola';
       case OccupationType.whiteCollar:
         return '195s (40s/hafta) baz • 1.5x mesai • 60dk öğle molası';
       case OccupationType.dailyContractor:
         return 'Günlük yevmiye × fiili gün + saatlik mesai hesabı';
+      case OccupationType.logisticsDriver:
+        return '225s baz • Sefer/yol mesaisi 1.5x • Gece +%10';
+      case OccupationType.callCenter:
+        return 'Esnek vardiya • Gece +%10 • 45dk vardiya molası';
+      case OccupationType.hospitality:
+        return 'Turizm vardiya • UBGT 2.0x + bahşiş/prim takibi';
+      case OccupationType.education:
+        return 'Ayın 15\'i kesim • 180s baz • Saatlik ek ders hesabı';
+    }
+  }
+
+  /// Kullanıcıya meslek seçtiğinde gösterilen samimi, öğretici yardımcı açıklama
+  String get helperTip {
+    switch (this) {
+      case OccupationType.factory:
+        return 'İpucu: 4857 İş Kanunu\'na göre aylık maaşınız 225 saate bölünerek 1 saatlik net ücretiniz bulunur; hafta içi mesai %50 zamlı (1.5x) hesaplanır.';
+      case OccupationType.healthcare:
+        return 'İpucu: Hastane ve kamu sağlık personeli için hesap kesim günü otomatik Ayın 15\'i yapıldı. Takvimden "24s Nöbet" fırçasıyla nöbetlerinizi tek dokunuşla boyayabilirsiniz.';
+      case OccupationType.security:
+        return 'İpucu: 5188 Özel Güvenlik çalışanlarında resmi tatil (UBGT) mesaileri çift yevmiye (2.0x) sayılır; 8/12/24 saatlik nöbetlerinizi döngü sihirbazından 90 güne yayabilirsiniz.';
+      case OccupationType.publicWorker4D:
+        return 'İpucu: 4/D Sürekli İşçiler için kesim günü Ayın 15\'i, TİS mesai çarpanı 1.6x ve gece farkı +%20 ayarlandı. Ekstre -> Hesaplama Araçları altından 52 günlük İlave Tediye taksitinizi de görebilirsiniz.';
+      case OccupationType.retail:
+        return 'İpucu: Zincir market ve AVM vardiyalarında AVM kapanış uzamalarını ve resmi bayram mesailerini (2.0x) gün bazında ekleyerek eksik ödemeyi bordro denetçisinde yakalayabilirsiniz.';
+      case OccupationType.whiteCollar:
+        return 'İpucu: Haftalık 40 saat çalışan kurumsal ofislerde baz süre 195 saattir (saatlik mesai birim ücretiniz daha yüksektir). Fazla mesai yerine 1.5 kat serbest zaman iznini Ekstre sekmesinden görebilirsiniz.';
+      case OccupationType.dailyContractor:
+        return 'İpucu: Yevmiye modunda yalnızca fiili çalıştığınız günler × günlük yevmiye toplanır; üzerine yaptığınız saatlik mesailer ve primler eklenir.';
+      case OccupationType.logisticsDriver:
+        return 'İpucu: Depo, sevkiyat ve uzun yol şoförleri için sefer primlerinizi takvimde gün içine "Ek Prim (₺)" olarak girebilir, yükleme beklemelerini mesaiye dahil edebilirsiniz.';
+      case OccupationType.callCenter:
+        return 'İpucu: Çağrı merkezi gece vardiyaları ve resmi tatil çağrı nöbetleri otomatik zamlı hesaplanır; hedef primlerinizi Özel Kalem olarak ekleyebilirsiniz.';
+      case OccupationType.hospitality:
+        return 'İpucu: Otel, restoran ve kafe çalışanları günlük bahşiş / kuver paylarını takvimde "Ek Prim" kutusuna girerek ay sonu gerçek toplam gelirini net görebilir.';
+      case OccupationType.education:
+        return 'İpucu: Ek ders ve özel ders saatlerinizi takvime mesai saati olarak işleyerek ayın 15\'i kesimli net ek ders hakedişinizi ve vergi dilimi etkisini takip edebilirsiniz.';
     }
   }
 
@@ -251,12 +299,21 @@ extension OccupationTypeExt on OccupationType {
         return Icons.business_center_outlined;
       case OccupationType.dailyContractor:
         return Icons.engineering_rounded;
+      case OccupationType.logisticsDriver:
+        return Icons.local_shipping_outlined;
+      case OccupationType.callCenter:
+        return Icons.headset_mic_outlined;
+      case OccupationType.hospitality:
+        return Icons.restaurant_outlined;
+      case OccupationType.education:
+        return Icons.school_outlined;
     }
   }
 
   WorkMode get defaultWorkMode {
     switch (this) {
       case OccupationType.whiteCollar:
+      case OccupationType.education:
         return WorkMode.monthlySalary;
       case OccupationType.dailyContractor:
         return WorkMode.dailyWage;
@@ -267,14 +324,18 @@ extension OccupationTypeExt on OccupationType {
 
   int get defaultCutoffDay {
     if (this == OccupationType.publicWorker4D ||
-        this == OccupationType.healthcare) {
+        this == OccupationType.healthcare ||
+        this == OccupationType.education) {
       return 15;
     }
     return 1;
   }
 
-  int get defaultMonthlyHours =>
-      this == OccupationType.whiteCollar ? 195 : 225;
+  int get defaultMonthlyHours {
+    if (this == OccupationType.whiteCollar) return 195;
+    if (this == OccupationType.education) return 180;
+    return 225;
+  }
 
   double get defaultWeekdayMult =>
       this == OccupationType.publicWorker4D ? 1.6 : 1.5;
@@ -287,6 +348,7 @@ extension OccupationTypeExt on OccupationType {
         return 15.0;
       case OccupationType.whiteCollar:
       case OccupationType.dailyContractor:
+      case OccupationType.education:
         return 0.0;
       default:
         return 10.0;
@@ -298,6 +360,7 @@ extension OccupationTypeExt on OccupationType {
       case OccupationType.whiteCollar:
         return 60;
       case OccupationType.healthcare:
+      case OccupationType.callCenter:
         return 45;
       default:
         return 30;
@@ -457,9 +520,7 @@ class DayWorkEntry {
 
 class UserSettings {
   static const List<String> defaultDashboardWidgets = [
-    'chronometer',
     'week_strip',
-    'gauges',
     'advisor',
   ];
 

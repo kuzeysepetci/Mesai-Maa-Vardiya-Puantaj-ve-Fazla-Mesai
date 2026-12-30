@@ -9,6 +9,7 @@ import '../theme/app_themes.dart';
 import '../widgets/animated_effects.dart';
 import '../widgets/photo_roster_ocr_sheet.dart';
 import '../widgets/shift_swap_sheet.dart';
+import 'settings_and_pro_screen.dart';
 
 enum _BrushKind {
   inspect,
@@ -893,23 +894,49 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 menuRow(
                   icon: Icons.ios_share_rounded,
                   iconColor: const Color(0xFF10B981),
-                  title: t('Aile & Ekip Vardiya Çizelgesi Paylaş',
-                      'Share Roster Summary'),
+                  title: (ctrl.settings.hasActivePro ||
+                          ctrl.settings.freeWatermarkFreeExports > 0)
+                      ? t('Filigransız Vardiya Çizelgesi Paylaş',
+                          'Share Clean Roster Summary')
+                      : t('Aile & Ekip Vardiya Çizelgesi Paylaş (Filigranlı)',
+                          'Share Roster Summary'),
                   subtitle: t(
                       'Düzenli aylık özet metnini WhatsApp / Telegram\'a gönder',
                       'Send clean monthly roster summary via WhatsApp or chat'),
                   onTap: () {
                     Navigator.pop(ctx);
-                    final txt = ctrl.buildFamilyScheduleShareText();
+                    final isPro = ctrl.settings.hasActivePro;
+                    final usedCredit = !isPro &&
+                        ctrl.consumeWatermarkFreeExportIfAvailable();
+                    final txt = ctrl.buildFamilyScheduleShareText(
+                      forceWatermarkFree: isPro || usedCredit,
+                    );
                     Clipboard.setData(ClipboardData(text: txt));
                     SharePlus.instance.share(ShareParams(text: txt));
                     ctrl.dispatchRealNotification(
-                      title: t('Vardiya Planı Kopyalandı', 'Roster Shared'),
+                      title: usedCredit
+                          ? t('Filigransız Çizelge Paylaşıldı',
+                              'Clean Roster Shared')
+                          : t('Vardiya Planı Kopyalandı', 'Roster Shared'),
                       body: t('Düzenli aylık çizelge panoya da kopyalandı.',
                           'Formatted monthly schedule copied to clipboard.'),
                     );
                   },
                 ),
+                if (!ctrl.settings.hasActivePro)
+                  menuRow(
+                    icon: Icons.play_circle_outline_rounded,
+                    iconColor: const Color(0xFF0B4F9F),
+                    title: t('Reklam İzle: +1 Filigransız Paylaşım Hakkı',
+                        'Watch Ad: +1 Watermark-Free Share'),
+                    subtitle: t(
+                        'Tek seferlik PDF, Excel, PNG veya çizelge filigranını kaldırır',
+                        'Removes watermark on your next export or share'),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      showRewardedWatermarkFreeAd(context, ctrl);
+                    },
+                  ),
                 menuRow(
                   icon: Icons.notifications_active_outlined,
                   iconColor: const Color(0xFFEF4444),
@@ -1230,6 +1257,40 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       ],
                     ),
                     const SizedBox(height: 14),
+                    Text(
+                      t('Hızlı Mesai / Nöbet Notu (Tek Dokunuş)',
+                          'Quick Reason Tag'),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: theme.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: [
+                        for (final tag in [
+                          t('Üretim Mesaisi', 'Production OT'),
+                          t('Nöbet Devri', 'Shift Cover'),
+                          t('Arıza / Bakım', 'Maintenance'),
+                          t('Resmi Tatil', 'Holiday'),
+                          t('Sefer / Ek Ders', 'Trip / Extra'),
+                        ])
+                          ActionChip(
+                            visualDensity: VisualDensity.compact,
+                            label: Text(tag,
+                                style: const TextStyle(fontSize: 11)),
+                            onPressed: () {
+                              setSheetState(() {
+                                noteCtrl.text = tag;
+                              });
+                            },
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
                     Row(
                       children: [
                         Expanded(

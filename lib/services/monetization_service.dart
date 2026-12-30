@@ -123,10 +123,20 @@ class MonetizationService {
     }
 
     _purchaseInProgress = true;
+    // Güvenlik kilidi: OS ödeme penceresi yanıt dönmezse 25 sn sonra kilidi otomatik aç
+    Future<void>.delayed(const Duration(seconds: 25), () {
+      _purchaseInProgress = false;
+    });
     try {
       final purchaseParam = PurchaseParam(productDetails: product);
-      await InAppPurchase.instance
+      final started = await InAppPurchase.instance
           .buyNonConsumable(purchaseParam: purchaseParam);
+      if (!started) {
+        _purchaseInProgress = false;
+        _onStatusMessage?.call(
+          'Google Play ödeme ekranı başlatılamadı. Lütfen tekrar deneyin.',
+        );
+      }
     } catch (e) {
       _purchaseInProgress = false;
       _onStatusMessage?.call(
@@ -186,7 +196,7 @@ class MonetizationService {
     }
   }
 
-  // ── ADMOB ÖDÜLLÜ VİDEO (24 SAAT ÜCRETSİZ PRO) ──────────────────────────────
+  // ── ADMOB ÖDÜLLÜ VİDEO (+1 TEK SEFERLİK FİLİGRANSIZ ÇIKTI HAKKI) ────────────
   void _preloadRewardedAd() {
     if (!MonetizationConfig.isMobilePlatform) return;
     RewardedAd.load(
@@ -204,16 +214,39 @@ class MonetizationService {
     );
   }
 
-  /// Mobilde gerçek AdMob Ödüllü Video oynatır; Web/Test'te [false] döner.
+  /// Mobilde gerçek AdMob Ödüllü Video oynatır; henüz yüklenmemişse 5 sn aktif bekler.
+  /// Web/Masaüstü önizlemede [false] döner.
   Future<bool> showRewardedProAd({required VoidCallback onRewardEarned}) async {
     if (!MonetizationConfig.isMobilePlatform) {
       return false;
     }
-    final ad = _rewardedAd;
+    RewardedAd? ad = _rewardedAd;
+    if (ad == null) {
+      _onStatusMessage?.call('Ödüllü reklam yükleniyor, lütfen bekleyin...');
+      final completer = Completer<RewardedAd?>();
+      RewardedAd.load(
+        adUnitId: MonetizationConfig.rewardedAdUnitId,
+        request: const AdRequest(),
+        rewardedAdLoadCallback: RewardedAdLoadCallback(
+          onAdLoaded: (loadedAd) {
+            if (!completer.isCompleted) completer.complete(loadedAd);
+          },
+          onAdFailedToLoad: (err) {
+            debugPrint('On-demand RewardedAd failed: ${err.message}');
+            if (!completer.isCompleted) completer.complete(null);
+          },
+        ),
+      );
+      ad = await completer.future.timeout(
+        const Duration(seconds: 6),
+        onTimeout: () => null,
+      );
+    }
+
     if (ad == null) {
       _preloadRewardedAd();
       _onStatusMessage?.call(
-        'Ödüllü video hazırlanıyor, birkaç saniye sonra tekrar deneyin.',
+        'Reklam şu an yüklenemedi. İnternet bağlantınızı kontrol edip tekrar deneyin.',
       );
       return true;
     }

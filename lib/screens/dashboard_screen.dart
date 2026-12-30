@@ -312,6 +312,20 @@ class DashboardScreen extends StatelessWidget {
                           ),
                   ),
                 ],
+                if (!controller.settings.isWidgetEnabled('chronometer') ||
+                    !controller.settings.isWidgetEnabled('gauges')) ...[
+                  const SizedBox(height: 12),
+                  _buildCollapsibleExtraToolsDrawer(
+                    context: context,
+                    theme: theme,
+                    masked: masked,
+                    annualOvertime: annualOvertime,
+                    taxBracketPercent: currentTaxMonth.bracketPercent,
+                    cumulativeTaxBase: currentTaxMonth.cumulativeTaxBase,
+                    summary: summary,
+                    leaveStats: leaveStats,
+                  ),
+                ],
                 if (!settings.isAdFree &&
                     !controller.sponsoredCardDismissed) ...[
                   const SizedBox(height: 14),
@@ -320,6 +334,137 @@ class DashboardScreen extends StatelessWidget {
               ],
             ),
           ),
+        );
+      },
+    );
+  }
+
+  /// Dikey telefonda ekran kalabalığını önleyen, tek dokunuşla açılır "Canlı Kronometre & Yasal Sınırlar" çekmecesi
+  Widget _buildCollapsibleExtraToolsDrawer({
+    required BuildContext context,
+    required AppThemePreset theme,
+    required bool masked,
+    required double annualOvertime,
+    required int taxBracketPercent,
+    required double cumulativeTaxBase,
+    required MonthlySummary summary,
+    required ({int annualUsed, int sickUsed}) leaveStats,
+  }) {
+    final t = controller.trEn;
+    final showChronoInside =
+        !controller.settings.isWidgetEnabled('chronometer');
+    final showGaugesInside = !controller.settings.isWidgetEnabled('gauges');
+
+    bool open = controller.isClockRunning;
+    return StatefulBuilder(
+      builder: (ctx, setLocal) {
+        return Column(
+          children: [
+            StyledCard(
+              theme: theme,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              onTap: () {
+                HapticFeedback.selectionClick();
+                setLocal(() => open = !open);
+              },
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: theme.primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Icon(
+                      controller.isClockRunning
+                          ? Icons.timer_rounded
+                          : Icons.analytics_outlined,
+                      size: 18,
+                      color: theme.primary,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          t(
+                            'Canlı Mesai Sayacı & Yasal Sınırlar',
+                            'Live Overtime Timer & Legal Gauges',
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                            color: theme.textPrimary,
+                          ),
+                        ),
+                        Text(
+                          t(
+                            '270s sınır: ${annualOvertime.toStringAsFixed(0)}s • Vergi: %$taxBracketPercent • Kalan izin: ${(controller.settings.annualLeaveEntitlement - leaveStats.annualUsed).clamp(0, 99)}g',
+                            '270h cap: ${annualOvertime.toStringAsFixed(0)}h • Tax: $taxBracketPercent%',
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: theme.textSecondary,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(
+                    open
+                        ? Icons.keyboard_arrow_up_rounded
+                        : Icons.keyboard_arrow_down_rounded,
+                    color: theme.primary,
+                  ),
+                ],
+              ),
+            ),
+            if (open) ...[
+              if (showChronoInside) ...[
+                const SizedBox(height: 12),
+                _buildLiveChronometerCard(context, theme, masked),
+              ],
+              if (showGaugesInside) ...[
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child:
+                          _buildOvertimeLimitGaugeTile(theme, annualOvertime),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _buildTaxBracketGaugeTile(
+                        theme,
+                        taxBracketPercent,
+                        cumulativeTaxBase,
+                        masked,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildSavingsGoalTile(theme, summary, masked),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _buildLeaveAndLiveAlarmTile(
+                          context, theme, leaveStats),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ],
         );
       },
     );
