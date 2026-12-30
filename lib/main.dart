@@ -4,6 +4,7 @@ import 'screens/dashboard_screen.dart';
 import 'screens/settings_and_pro_screen.dart';
 import 'screens/tax_analytics_screen.dart';
 import 'screens/tools_and_wrapped_screen.dart';
+import 'services/monetization_service.dart';
 import 'state/app_controller.dart';
 import 'theme/app_themes.dart';
 import 'widgets/animated_effects.dart';
@@ -14,6 +15,16 @@ void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final controller = AppController();
   await controller.initialize();
+  await MonetizationService.instance.initialize(
+    onProUnlocked: () => controller.activatePro(lifetimeOrSub: true),
+    onStatusMessage: (msg) {
+      controller.dispatchRealNotification(
+        title: 'Mesai & Maaş • Mağaza',
+        body: msg,
+        playSound: false,
+      );
+    },
+  );
   runApp(MesaiMaas2027App(controller: controller));
 }
 

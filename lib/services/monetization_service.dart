@@ -1,0 +1,259 @@
+import 'dart:async';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
+import 'package:in_app_purchase/in_app_purchase.dart';
+import 'package:material_ui/material_ui.dart';
+import '../config/monetization_config.dart';
+
+/// Google Play Billing (Satın Alma & Abonelik) + Google AdMob (Banner & Ödüllü Video)
+/// Merkezi Servisi. Web/Masaüstü testlerinde güvenle simülasyon moduna düşer.
+class MonetizationService {
+  MonetizationService._();
+  static final MonetizationService instance = MonetizationService._();
+
+  bool _initialized = false;
+  bool _storeAvailable = false;
+  StreamSubscription<List<PurchaseDetails>>? _purchaseSub;
+  final Map<String, ProductDetails> _products = {};
+  RewardedAd? _rewardedAd;
+
+  VoidCallback? _onProUnlocked;
+  ValueChanged<String>? _onStatusMessage;
+
+  bool get isStoreAvailable => _storeAvailable;
+  Map<String, ProductDetails> get products => Map.unmodifiable(_products);
+
+  Future<void> initialize({
+    required VoidCallback onProUnlocked,
+    ValueChanged<String>? onStatusMessage,
+  }) async {
+    _onProUnlocked = onProUnlocked;
+    _onStatusMessage = onStatusMessage;
+    if (_initialized) return;
+    _initialized = true;
+
+    if (!MonetizationConfig.isMobilePlatform) {
+      return;
+    }
+
+    // 1. Google AdMob başlat ve ilk Ödüllü Videoyu önceden yükle
+    try {
+      await MobileAds.instance.initialize();
+      _preloadRewardedAd();
+    } catch (e) {
+      debugPrint('AdMob init skipped: $e');
+    }
+
+    // 2. Google Play Billing / App Store IAP dinleyicisini başlat
+    try {
+      final iap = InAppPurchase.instance;
+      _storeAvailable = await iap.isAvailable();
+      if (_storeAvailable) {
+        _purchaseSub = iap.purchaseStream.listen(
+          _handlePurchaseUpdates,
+          onError: (Object err) {
+            debugPrint('IAP stream error: $err');
+          },
+        );
+        await refreshStoreProducts();
+      }
+    } catch (e) {
+      debugPrint('IAP init skipped: $e');
+    }
+  }
+
+  Future<void> refreshStoreProducts() async {
+    if (!MonetizationConfig.isMobilePlatform || !_storeAvailable) return;
+    try {
+      final response = await InAppPurchase.instance.queryProductDetails(
+        MonetizationConfig.allProductIds,
+      );
+      for (final p in response.productDetails) {
+        _products[p.id] = p;
+      }
+    } catch (e) {
+      debugPrint('IAP queryProductDetails error: $e');
+    }
+  }
+
+  String localizedPriceFor(String productId, String fallbackPrice) {
+    return _products[productId]?.price ?? fallbackPrice;
+  }
+
+  /// Gerçek Google Play satın alma penceresini açar.
+  /// Eğer Web/Demo ortamındaysa [true] yerine [false] döner (UI test moduna geçebilir).
+  Future<bool> buyProduct(String productId) async {
+    if (!MonetizationConfig.isMobilePlatform) {
+      return false; // Web/Chrome test önizleme
+    }
+    if (!_storeAvailable) {
+      _onStatusMessage?.call(
+        'Google Play mağaza bağlantısı kurulamadı. Lütfen internetinizi kontrol edin.',
+      );
+      return true;
+    }
+
+    var product = _products[productId];
+    if (product == null) {
+      await refreshStoreProducts();
+      product = _products[productId];
+    }
+
+    if (product == null) {
+      _onStatusMessage?.call(
+        'Ürün ($productId) Play Console\'da henüz aktif değil. Kapalı test yayınından sonra otomatik görünecektir.',
+      );
+      return true;
+    }
+
+    final purchaseParam = PurchaseParam(productDetails: product);
+    await InAppPurchase.instance.buyNonConsumable(purchaseParam: purchaseParam);
+    return true;
+  }
+
+  /// Google Play ve App Store politikası gereği ZORUNLU "Satın Alımları Geri Yükle"
+  Future<void> restorePurchases() async {
+    if (!MonetizationConfig.isMobilePlatform || !_storeAvailable) {
+      _onStatusMessage?.call(
+        'Satın alım geri yükleme yalnızca Google Play / App Store yüklü mobil cihazda çalışır.',
+      );
+      return;
+    }
+    await InAppPurchase.instance.restorePurchases();
+    _onStatusMessage?.call('Mağaza satın alım kayıtları kontrol ediliyor...');
+  }
+
+  Future<void> _handlePurchaseUpdates(List<PurchaseDetails> purchases) async {
+    for (final p in purchases) {
+      if (p.status == PurchaseStatus.purchased ||
+          p.status == PurchaseStatus.restored) {
+        if (MonetizationConfig.allProductIds.contains(p.productID)) {
+          _onProUnlocked?.call();
+          _onStatusMessage?.call('Kuzey Studio PRO lisansınız doğrulandı.');
+        }
+      } else if (p.status == PurchaseStatus.error) {
+        _onStatusMessage?.call(
+          'Ödeme tamamlanamadı: ${p.error?.message ?? "İşlem iptal edildi"}',
+        );
+      }
+
+      // KRİTİK: Google Play 3 gün içinde completePurchase çağrılmazsa ödemeyi otomatik iade eder!
+      if (p.pendingCompletePurchase) {
+        await InAppPurchase.instance.completePurchase(p);
+      }
+    }
+  }
+
+  // ── ADMOB ÖDÜLLÜ VİDEO (24 SAAT ÜCRETSİZ PRO) ──────────────────────────────
+  void _preloadRewardedAd() {
+    if (!MonetizationConfig.isMobilePlatform) return;
+    RewardedAd.load(
+      adUnitId: MonetizationConfig.rewardedAdUnitId,
+      request: const AdRequest(),
+      rewardedAdLoadCallback: RewardedAdLoadCallback(
+        onAdLoaded: (ad) {
+          _rewardedAd = ad;
+        },
+        onAdFailedToLoad: (err) {
+          _rewardedAd = null;
+          debugPrint('RewardedAd failed to load: ${err.message}');
+        },
+      ),
+    );
+  }
+
+  /// Mobilde gerçek AdMob Ödüllü Video oynatır; Web/Test'te [false] döner.
+  Future<bool> showRewardedProAd({required VoidCallback onRewardEarned}) async {
+    if (!MonetizationConfig.isMobilePlatform) {
+      return false;
+    }
+    final ad = _rewardedAd;
+    if (ad == null) {
+      _preloadRewardedAd();
+      _onStatusMessage?.call(
+        'Ödüllü video hazırlanıyor, birkaç saniye sonra tekrar deneyin.',
+      );
+      return true;
+    }
+
+    _rewardedAd = null;
+    ad.fullScreenContentCallback = FullScreenContentCallback(
+      onAdDismissedFullScreenContent: (a) {
+        a.dispose();
+        _preloadRewardedAd();
+      },
+      onAdFailedToShowFullScreenContent: (a, err) {
+        a.dispose();
+        _preloadRewardedAd();
+      },
+    );
+    await ad.show(
+      onUserEarnedReward: (AdWithoutView _, RewardItem _) {
+        onRewardEarned();
+      },
+    );
+    return true;
+  }
+
+  void dispose() {
+    _purchaseSub?.cancel();
+    _rewardedAd?.dispose();
+  }
+}
+
+/// Mobilde gerçek Google AdMob Banner, Web'de ise zarif önizleme şeridi gösteren bileşen.
+class RealAdBannerWidget extends StatefulWidget {
+  final Widget webFallback;
+  const RealAdBannerWidget({super.key, required this.webFallback});
+
+  @override
+  State<RealAdBannerWidget> createState() => _RealAdBannerWidgetState();
+}
+
+class _RealAdBannerWidgetState extends State<RealAdBannerWidget> {
+  BannerAd? _bannerAd;
+  bool _loaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (MonetizationConfig.isMobilePlatform) {
+      _bannerAd = BannerAd(
+        adUnitId: MonetizationConfig.bannerAdUnitId,
+        size: AdSize.banner,
+        request: const AdRequest(),
+        listener: BannerAdListener(
+          onAdLoaded: (_) {
+            if (mounted) setState(() => _loaded = true);
+          },
+          onAdFailedToLoad: (ad, err) {
+            ad.dispose();
+            _bannerAd = null;
+          },
+        ),
+      )..load();
+    }
+  }
+
+  @override
+  void dispose() {
+    _bannerAd?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!MonetizationConfig.isMobilePlatform) {
+      return widget.webFallback;
+    }
+    if (!_loaded || _bannerAd == null) {
+      return const SizedBox.shrink();
+    }
+    return Center(
+      child: SizedBox(
+        width: _bannerAd!.size.width.toDouble(),
+        height: _bannerAd!.size.height.toDouble(),
+        child: AdWidget(ad: _bannerAd!),
+      ),
+    );
+  }
+}

@@ -42,6 +42,8 @@ dependencies:
   printing: ^6.0.0
   share_plus: ^13.3.1
   web: ^1.1.0
+  in_app_purchase: ^3.3.2
+  google_mobile_ads: ^9.3.0
 
 dev_dependencies:
   flutter_test:

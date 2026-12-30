@@ -2,7 +2,9 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
+import '../config/monetization_config.dart';
 import '../models/work_models.dart';
+import '../services/monetization_service.dart';
 import '../services/platform_bridge.dart';
 import '../state/app_controller.dart';
 import '../theme/app_themes.dart';
@@ -978,6 +980,20 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
 
 Future<void> _simulateRewardedAdUnlock(
     BuildContext context, AppController controller) async {
+  // Android/iOS cihazda gerçek Google AdMob Ödüllü Video oynat
+  final handledByRealAdMob =
+      await MonetizationService.instance.showRewardedProAd(
+    onRewardEarned: () {
+      controller.unlockRewardedPro24h();
+      controller.dispatchRealNotification(
+        title: '24 Saatlik PRO Aktif',
+        body: 'Ödüllü video tamamlandı, tüm PRO modüller 24 saat boyunca açıldı.',
+      );
+    },
+  );
+  if (handledByRealAdMob) return;
+
+  if (!context.mounted) return;
   int secondsLeft = 3;
   Timer? timer;
   await showDialog(
@@ -1043,24 +1059,31 @@ void showProPaywallModal(BuildContext context, AppController controller) {
     builder: (ctx) {
       return StatefulBuilder(
         builder: (ctx, setModalState) {
+          final mSvc = MonetizationService.instance;
           final plans = [
             (
+              MonetizationConfig.productIdMonthly,
               'Aylık Esnek Plan',
-              '44,99 ₺ / ay',
+              mSvc.localizedPriceFor(
+                  MonetizationConfig.productIdMonthly, '44,99 ₺ / ay'),
               '',
               'İstediğiniz an iptal edilebilir',
               ''
             ),
             (
+              MonetizationConfig.productIdYearly,
               'Yıllık Lansman Paketi',
-              '159,99 ₺ / yıl',
+              mSvc.localizedPriceFor(
+                  MonetizationConfig.productIdYearly, '159,99 ₺ / yıl'),
               '399,99 ₺',
               'Aylık 13,30 ₺ • 3 gün ücretsiz deneme dahil',
               '%60 İNDİRİM'
             ),
             (
+              MonetizationConfig.productIdLifetime,
               'Ömür Boyu Tek Lisans',
-              '449,99 ₺',
+              mSvc.localizedPriceFor(
+                  MonetizationConfig.productIdLifetime, '449,99 ₺'),
               '899,99 ₺',
               'Tek seferlik ödeme, süresiz tam erişim',
               'KURUMSAL'
@@ -1180,7 +1203,7 @@ void showProPaywallModal(BuildContext context, AppController controller) {
                                     children: [
                                       Flexible(
                                         child: Text(
-                                          plans[i].$1,
+                                          plans[i].$2,
                                           style: TextStyle(
                                             fontWeight: FontWeight.w800,
                                             fontSize: 13,
@@ -1188,7 +1211,7 @@ void showProPaywallModal(BuildContext context, AppController controller) {
                                           ),
                                         ),
                                       ),
-                                      if (plans[i].$5.isNotEmpty) ...[
+                                      if (plans[i].$6.isNotEmpty) ...[
                                         const SizedBox(width: 6),
                                         Container(
                                           padding: const EdgeInsets.symmetric(
@@ -1199,7 +1222,7 @@ void showProPaywallModal(BuildContext context, AppController controller) {
                                                 BorderRadius.circular(5),
                                           ),
                                           child: Text(
-                                            plans[i].$5,
+                                            plans[i].$6,
                                             style: const TextStyle(
                                               color: Colors.black,
                                               fontSize: 9,
@@ -1211,7 +1234,7 @@ void showProPaywallModal(BuildContext context, AppController controller) {
                                     ],
                                   ),
                                   Text(
-                                    plans[i].$4,
+                                    plans[i].$5,
                                     style: TextStyle(
                                       fontSize: 11,
                                       color: theme.textSecondary,
@@ -1223,9 +1246,9 @@ void showProPaywallModal(BuildContext context, AppController controller) {
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
-                                if (plans[i].$3.isNotEmpty)
+                                if (plans[i].$4.isNotEmpty)
                                   Text(
-                                    plans[i].$3,
+                                    plans[i].$4,
                                     style: TextStyle(
                                       fontSize: 10.5,
                                       decoration: TextDecoration.lineThrough,
@@ -1233,7 +1256,7 @@ void showProPaywallModal(BuildContext context, AppController controller) {
                                     ),
                                   ),
                                 Text(
-                                  plans[i].$2,
+                                  plans[i].$3,
                                   style: TextStyle(
                                     fontWeight: FontWeight.w900,
                                     fontSize: 14,
@@ -1253,42 +1276,69 @@ void showProPaywallModal(BuildContext context, AppController controller) {
                       style: FilledButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 14),
                       ),
-                      onPressed: () {
+                      onPressed: () async {
                         HapticFeedback.heavyImpact();
-                        controller.activatePro(lifetimeOrSub: true);
-                        Navigator.pop(ctx);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content:
-                                Text('Kuzey Studio PRO paketi etkinleştirildi.'),
-                          ),
-                        );
+                        final productId = plans[selectedPlan].$1;
+                        final handledByStore =
+                            await MonetizationService.instance
+                                .buyProduct(productId);
+                        if (!handledByStore) {
+                          // Web/Masaüstü test önizleme modunda anında önizle
+                          controller.activatePro(lifetimeOrSub: true);
+                        }
+                        if (ctx.mounted) {
+                          Navigator.pop(ctx);
+                        }
+                        if (!handledByStore && context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                  'Kuzey Studio PRO paketi (Web Test Modu) etkinleştirildi.'),
+                            ),
+                          );
+                        }
                       },
                       child: Text(
                         selectedPlan == 1
-                            ? '3 Gün Ücretsiz Başlat (Sonra 159,99 ₺/yıl)'
-                            : 'Seçili Paketi Etkinleştir',
+                            ? '3 Gün Ücretsiz Başlat (Sonra ${plans[1].$3})'
+                            : 'Seçili Paketi Satın Al',
                         style: const TextStyle(
                             fontWeight: FontWeight.w800, fontSize: 14),
                       ),
                     ),
                   ),
                   const SizedBox(height: 6),
-                  Center(
-                    child: TextButton(
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        _simulateRewardedAdUnlock(context, controller);
-                      },
-                      child: Text(
-                        'Kısa tanıtım izleyerek 24 saat ücretsiz PRO dene',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                          color: theme.textSecondary,
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      TextButton(
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          _simulateRewardedAdUnlock(context, controller);
+                        },
+                        child: Text(
+                          '24s Ücretsiz PRO Dene',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: theme.primary,
+                          ),
                         ),
                       ),
-                    ),
+                      TextButton(
+                        onPressed: () async {
+                          await MonetizationService.instance.restorePurchases();
+                        },
+                        child: Text(
+                          'Satın Alımları Geri Yükle',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: theme.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),

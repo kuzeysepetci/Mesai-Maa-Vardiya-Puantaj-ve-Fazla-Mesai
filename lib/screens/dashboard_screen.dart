@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:share_plus/share_plus.dart';
 import '../models/work_models.dart';
+import '../services/monetization_service.dart';
 import '../services/payroll_engine_2027.dart';
 import '../services/smart_advisor_service.dart';
 import '../state/app_controller.dart';
@@ -2027,52 +2028,54 @@ class DashboardScreen extends StatelessWidget {
 
   Widget _buildMinimalSponsoredStrip(AppThemePreset theme) {
     final t = controller.trEn;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: theme.surface.withValues(alpha: 0.72),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: theme.cardBorder),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            decoration: BoxDecoration(
-              color: theme.surfaceAlt,
-              borderRadius: BorderRadius.circular(4),
-            ),
-            child: Text(
-              t('REKLAM', 'AD'),
-              style: TextStyle(
-                fontSize: 9,
-                fontWeight: FontWeight.w800,
-                color: theme.textSecondary,
+    return RealAdBannerWidget(
+      webFallback: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: theme.surface.withValues(alpha: 0.72),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: theme.cardBorder),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: theme.surfaceAlt,
+                borderRadius: BorderRadius.circular(4),
               ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: GestureDetector(
-              onTap: onOpenPaywall,
               child: Text(
-                t(
-                    'Kuzey Studio PRO ile tüm reklamları kapatın ve Excel çıktısını açın.',
-                    'Remove ads and unlock Excel payroll exports with Kuzey Studio PRO.'),
+                t('REKLAM', 'AD'),
                 style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
+                  fontSize: 9,
+                  fontWeight: FontWeight.w800,
                   color: theme.textSecondary,
                 ),
               ),
             ),
-          ),
-          InkWell(
-            onTap: controller.dismissSponsoredCard,
-            child: Icon(Icons.close_rounded,
-                size: 15, color: theme.textSecondary),
-          ),
-        ],
+            const SizedBox(width: 8),
+            Expanded(
+              child: GestureDetector(
+                onTap: onOpenPaywall,
+                child: Text(
+                  t(
+                      'Kuzey Studio PRO ile tüm reklamları kapatın ve Excel çıktısını açın.',
+                      'Remove ads and unlock Excel payroll exports with Kuzey Studio PRO.'),
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: theme.textSecondary,
+                  ),
+                ),
+              ),
+            ),
+            InkWell(
+              onTap: controller.dismissSponsoredCard,
+              child: Icon(Icons.close_rounded,
+                  size: 15, color: theme.textSecondary),
+            ),
+          ],
+        ),
       ),
     );
   }
