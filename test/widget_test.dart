@@ -63,9 +63,9 @@ void main() {
     expect(ctrl.settings.effectiveBaseSalaryForMonth(2027, 1), oldSalary);
     expect(ctrl.settings.effectiveBaseSalaryForMonth(2027, 7), 60000);
 
-    // OCR Çizelge metni ayrıştırıcı testi
+    // OCR Çizelge metni ayrıştırıcı testi (gerçek fabrika saat formatları dahil)
     final parsed = ctrl.parseScheduleFromOcrText(
-      '01 Gündüz +2\n02 Akşam\n03 Gece\n04 İzin',
+      '01.01 8-16 +2\n02.01 16-24\n03.01 24-8\n04.01 HT',
       year: 2027,
       month: 1,
     );
@@ -74,6 +74,14 @@ void main() {
     expect(parsed[1].shift, ShiftType.evening);
     expect(parsed[2].shift, ShiftType.night);
     expect(parsed[3].shift, ShiftType.off);
+
+    // Excel (.CSV) Filigran kontrolü: Standart sürümde filigranlı, PRO'da filigransız!
+    final freeCsv = ctrl.exportPeriodCsvForExcel();
+    expect(freeCsv, contains('FİLİGRAN'));
+    ctrl.activatePro(lifetimeOrSub: true);
+    final proCsv = ctrl.exportPeriodCsvForExcel();
+    expect(proCsv, isNot(contains('FİLİGRAN')));
+    ctrl.activatePro(lifetimeOrSub: false);
 
     // Widget özelleştirici
     ctrl.toggleDashboardWidget('week_strip');

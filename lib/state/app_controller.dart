@@ -577,7 +577,11 @@ class AppController extends ChangeNotifier {
 
     ShiftType? matchShiftToken(String token) {
       final u = normAscii(token);
-      if (u.contains('24') || u.contains('NOB')) {
+      if (u.contains('24S') ||
+          u.contains('NOB') ||
+          u == '24' ||
+          u.contains('08-08') ||
+          u.contains('08:00-08:00')) {
         return ShiftType.watch24;
       }
       if (u.contains('YIL') || u == 'YI' || u.contains('ANNUAL')) {
@@ -589,7 +593,8 @@ class AppController extends ChangeNotifier {
       if (u.contains('IZIN') ||
           u.contains('OFF') ||
           u.contains('TAT') ||
-          u.contains('HT') ||
+          u.contains('HAFTA') ||
+          u == 'HT' ||
           u == 'I' ||
           u == 'IZ' ||
           u == 'X') {
@@ -600,6 +605,13 @@ class AppController extends ChangeNotifier {
           u.contains('00:00') ||
           u.contains('24:00') ||
           u.contains('23:00') ||
+          u.contains('24-8') ||
+          u.contains('24-08') ||
+          u.contains('00-08') ||
+          u.contains('20-08') ||
+          u.contains('20:00-08:00') ||
+          u.contains('3.VAR') ||
+          u == 'V3' ||
           u == 'N' ||
           u == 'C') {
         return ShiftType.night;
@@ -608,31 +620,41 @@ class AppController extends ChangeNotifier {
           u.contains('16:00') ||
           u.contains('15:00') ||
           u.contains('14:00') ||
+          u.contains('16-24') ||
+          u.contains('16-00') ||
+          u.contains('15-23') ||
+          u.contains('2.VAR') ||
+          u == 'V2' ||
           u == 'A' ||
-          u == 'B' ||
-          u == 'V2') {
+          u == 'B') {
         return ShiftType.evening;
       }
       if (u.contains('GUN') ||
           u.contains('SAB') ||
           u.contains('08:00') ||
           u.contains('07:00') ||
+          u.contains('8-16') ||
+          u.contains('08-16') ||
+          u.contains('08-18') ||
+          u.contains('08-20') ||
+          u.contains('08:00-20:00') ||
+          u.contains('1.VAR') ||
+          u == 'V1' ||
           u == 'G' ||
           u == 'S' ||
-          u == 'M' ||
-          u == 'V1') {
+          u == 'M') {
         return ShiftType.morning;
       }
       return null;
     }
 
-    // 1) Satır bazlı "01 Pzt Gündüz +2" veya "1: 08:00-16:00" eşleşmesi
+    // 1) Satır bazlı "01.01 Pzt Gündüz +2" veya "1: 08-16" eşleşmesi
     final lines = cleaned
         .split(RegExp(r'[\r\n]+'))
         .map((l) => l.trim())
         .where((l) => l.isNotEmpty)
         .toList();
-    final lineDayRegex = RegExp(r'^(\d{1,2})\b[\s.:\-|/]*(.+)$');
+    final lineDayRegex = RegExp(r'^(\d{1,2})(?:[./-]\d{1,2}(?:[./-]\d{2,4})?)?\b[\s.:\-|/]*(.+)$');
     for (final line in lines) {
       final match = lineDayRegex.firstMatch(line);
       if (match != null) {
@@ -640,7 +662,7 @@ class AppController extends ChangeNotifier {
         final rest = match.group(2) ?? '';
         if (d != null && d >= 1 && d <= daysInMonth) {
           ShiftType? found;
-          for (final tok in rest.split(RegExp(r'[\s,;|\-]+'))) {
+          for (final tok in rest.split(RegExp(r'[\s,;|]+'))) {
             if (tok.startsWith('+')) continue;
             found = matchShiftToken(tok);
             if (found != null) break;
@@ -1209,11 +1231,29 @@ class AppController extends ChangeNotifier {
 
   String exportPeriodCsvForExcel() {
     final summary = currentSummary;
-    final hourly = _settings.hourlyNetRate;
+    final hourly = _settings.hourlyNetRateForSalary(
+      _settings.effectiveBaseSalaryForMonth(_selectedYear, _selectedMonth),
+    );
+    final monthName = PayrollEngine2027.turkishMonths[_selectedMonth - 1];
+    final dayNames = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
     final buffer = StringBuffer();
-    buffer.write('\uFEFF');
+    buffer.write('\uFEFF'); // Excel UTF-8 Türkçe karakter BOM
+
+    if (!_settings.hasActivePro) {
+      buffer.writeln(
+          'FİLİGRAN [STANDART SÜRÜM];Kuzey Studio • Mesai & Maaş 2027;Filigransız resmi muhasebe çıktısı için PRO pakete geçin;;;;;;');
+      buffer.writeln('');
+    }
+
     buffer.writeln(
-        'Tarih;İş Yeri;Vardiya;Fazla Mesai (Saat);Katsayı;Mesai Tutarı (TL);Ek Prim (TL);Resmi Tatil;Not');
+        'AYLIK KURUMSAL PUANTAJ VE FAZLA MESAİ CETVELİ;$monthName $_selectedYear;;;;;;;');
+    buffer.writeln(
+        'Personel;${_settings.fullName};İş Yeri;${_settings.activeWorkplace.name};Meslek Grubu;${_settings.occupation.label};Saatlik Net;${hourly.toStringAsFixed(2)} TL;');
+    buffer.writeln(
+        'Dönem;${PayrollEngine2027.formatDateKey(summary.periodStart)} / ${PayrollEngine2027.formatDateKey(summary.periodEnd)};Çalışılan Gün;${summary.workedDays};Gece Vardiyası;${summary.nightShiftCount};Otomatik Mola;${_settings.autoDeductBreakMinutes} dk;');
+    buffer.writeln('');
+    buffer.writeln(
+        'Tarih;Gün;Vardiya;Fazla Mesai (Saat);Katsayı;Mesai Hakedişi (TL);Ek Prim (TL);Resmi Tatil (UBGT);Açıklama / Not');
 
     DateTime cursor = summary.periodStart;
     while (!cursor.isAfter(summary.periodEnd)) {
@@ -1224,8 +1264,8 @@ class AppController extends ChangeNotifier {
         final otPay = e.overtimeHours * hourly * e.multiplier;
         final cleanNote = e.note.replaceAll(';', ',');
         buffer.writeln(
-          '$key;${_settings.activeWorkplace.name};${e.shift.label};'
-          '${e.overtimeHours.toStringAsFixed(2)};${e.multiplier.toStringAsFixed(2)};'
+          '$key;${dayNames[cursor.weekday - 1]};${e.shift.label};'
+          '${e.overtimeHours.toStringAsFixed(2)};${e.multiplier.toStringAsFixed(2)}x;'
           '${otPay.toStringAsFixed(2)};${e.bonusAmount.toStringAsFixed(2)};'
           '${holiday != null && e.holidayWorked ? holiday.name : "-"};$cleanNote',
         );
@@ -1234,11 +1274,27 @@ class AppController extends ChangeNotifier {
     }
 
     buffer.writeln('');
+    buffer.writeln('BORDRO ÖZET KIRILIMI;Tutar (TL);Açıklama;;;;;;');
     buffer.writeln(
-        'ÖZET;${_settings.fullName};Çalışılan: ${summary.workedDays} Gün;'
-        'Toplam Mesai: ${summary.overtimeHours.toStringAsFixed(1)}s;;'
-        'Ek Kazanç: ${summary.totalExtraEarnings.toStringAsFixed(2)} TL;'
-        'Net Ele Geçen: ${summary.netTakeHome.toStringAsFixed(2)} TL;;');
+        'Ana Maaş / Yevmiye;${summary.baseEarnings.toStringAsFixed(2)};${summary.usesHistoricalSalaryLock ? "Zam geçmişi korumalı sabit maaş" : "Aktif dönem baz maaş"};;;;;;');
+    buffer.writeln(
+        'Fazla Çalışma Hakedişi;${summary.overtimePay.toStringAsFixed(2)};+${summary.overtimeHours.toStringAsFixed(2)} net saat${summary.breakDeductedHours > 0 ? " (-${summary.breakDeductedHours.toStringAsFixed(1)}s oto-mola)" : ""};;;;;;');
+    buffer.writeln(
+        'Resmi Tatil (UBGT) + Gece + Prim;${(summary.holidayExtraPay + summary.nightShiftBonusPay + summary.totalBonuses).toStringAsFixed(2)};4857 İş Kanunu ek hakedişleri;;;;;;');
+    buffer.writeln(
+        'Yol, Yemek & Özel Ek Kalemler;${summary.allowances.toStringAsFixed(2)};Özel gelir kalemleri dahil;;;;;;');
+    if (summary.deductions > 0) {
+      buffer.writeln(
+          'Kesintiler (Avans / BES / İzin);-${summary.deductions.toStringAsFixed(2)};Toplam dönem kesintileri;;;;;;');
+    }
+    buffer.writeln(
+        'NET ÖDENECEK TOPLAM;${summary.netTakeHome.toStringAsFixed(2)};$monthName $_selectedYear Net Hakediş;;;;;;');
+
+    if (!_settings.hasActivePro) {
+      buffer.writeln('');
+      buffer.writeln(
+          'FİLİGRAN;Bu Excel tablosu Kuzey Studio Mesai & Maaş 2027 Standart sürümüyle oluşturuldu. PRO ile filigransız kurumsal çıktı alabilirsiniz.;;;;;;;');
+    }
     return buffer.toString();
   }
 

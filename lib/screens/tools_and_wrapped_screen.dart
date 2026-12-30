@@ -253,6 +253,37 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                           masked ? '•••' : '${gold.toStringAsFixed(1)} Gr'),
                     ],
                   ),
+                  if (!ctrl.settings.hasActivePro) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.16)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.verified_outlined,
+                              size: 13,
+                              color: Colors.white.withValues(alpha: 0.72)),
+                          const SizedBox(width: 6),
+                          Text(
+                            'KUZEY STUDIO • STANDART FİLİGRAN (PRO İLE KALKAR)',
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.75),
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -420,7 +451,9 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            'İnsan Kaynakları ve muhasebe departmanlarına ibraz edilebilecek Türkçe karakterli, imza alanlı resmi A4 cetvel ve Excel tablosu.',
+            isPro
+                ? 'PRO lisansınız aktif: Filigransız, Türkçe karakterli, imza ve kaşe alanlı kurumsal A4 PDF ve muhasebe Excel (.CSV) şablonu hazır.'
+                : 'Standart sürümde A4 PDF ve Excel çıktılarında Kuzey Studio filigranı yer alır. Filigransız resmi İK belgesi için PRO pakete geçebilirsiniz.',
             style: TextStyle(fontSize: 12, color: theme.textSecondary),
           ),
           const SizedBox(height: 12),
@@ -431,38 +464,53 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                   onPressed: () =>
                       _generateAndPreviewPdf(context, summary, monthName),
                   icon: const Icon(Icons.picture_as_pdf_outlined, size: 17),
-                  label: const Text(
-                    'A4 PDF Puantaj',
-                    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5),
+                  label: Text(
+                    isPro ? 'Kurumsal A4 PDF' : 'A4 PDF (Filigranlı)',
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w800, fontSize: 12),
                   ),
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: () {
-                    if (!isPro) {
-                      widget.onOpenPaywall();
-                      return;
-                    }
-                    _exportExcelCsv(context, monthName);
-                  },
+                  onPressed: () => _exportExcelCsv(context, monthName),
                   icon: Icon(
-                    isPro
-                        ? Icons.table_chart_outlined
-                        : Icons.lock_outline_rounded,
+                    Icons.table_chart_outlined,
                     size: 16,
-                    color: isPro ? theme.primary : theme.secondary,
+                    color: theme.primary,
                   ),
                   label: Text(
-                    isPro ? 'Excel (.CSV)' : 'Excel (PRO)',
+                    isPro ? 'Kurumsal Excel (.CSV)' : 'Excel (Filigranlı)',
                     style: const TextStyle(
-                        fontWeight: FontWeight.w800, fontSize: 12.5),
+                        fontWeight: FontWeight.w800, fontSize: 12),
                   ),
                 ),
               ),
             ],
           ),
+          if (!isPro) ...[
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: TextButton.icon(
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                ),
+                onPressed: widget.onOpenPaywall,
+                icon: Icon(Icons.workspace_premium_rounded,
+                    size: 16, color: theme.secondary),
+                label: Text(
+                  'PDF, Excel ve PNG Filigranını Kaldır (PRO veya 24s Ücretsiz)',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    color: theme.secondary,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -948,86 +996,327 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
     final pdfTheme = unicodeReady
         ? pw.ThemeData.withFont(base: regularFont, bold: boldFont)
         : null;
+    final hourly = settings.hourlyNetRateForSalary(
+      settings.effectiveBaseSalaryForMonth(
+        ctrl.selectedYear,
+        ctrl.selectedMonth,
+      ),
+    );
+    const navyDark = PdfColor.fromInt(0xFF08203E);
+    const royalBlue = PdfColor.fromInt(0xFF0B4F9F);
+    const mintGreen = PdfColor.fromInt(0xFF059669);
+    const lightTint = PdfColor.fromInt(0xFFF1F5FB);
+    const borderCol = PdfColor.fromInt(0xFFCBD5E1);
+    final isPro = settings.hasActivePro;
+
+    pw.Widget pdfKpiBox(String label, String val, PdfColor accent) {
+      return pw.Expanded(
+        child: pw.Container(
+          padding: const pw.EdgeInsets.all(9),
+          decoration: pw.BoxDecoration(
+            color: lightTint,
+            borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6)),
+            border: pw.Border.all(color: borderCol, width: 0.7),
+          ),
+          child: pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.Text(
+                safeTxt(label),
+                style: const pw.TextStyle(
+                    fontSize: 7.5, color: PdfColors.grey700),
+              ),
+              pw.SizedBox(height: 3),
+              pw.Text(
+                safeTxt(val),
+                style: pw.TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: pw.FontWeight.bold,
+                  color: accent,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     doc.addPage(
       pw.MultiPage(
-        pageFormat: PdfPageFormat.a4,
-        theme: pdfTheme,
+        pageTheme: pw.PageTheme(
+          pageFormat: PdfPageFormat.a4,
+          margin: const pw.EdgeInsets.all(28),
+          theme: pdfTheme,
+          buildBackground: (pw.Context ctx) {
+            if (isPro) return pw.SizedBox();
+            // STANDART SÜRÜM GERÇEK ÇAPRAZ FİLİGRAN (PRO İLE TAMAMEN KALKAR)
+            return pw.FullPage(
+              ignoreMargins: true,
+              child: pw.Center(
+                child: pw.Transform.rotate(
+                  angle: -0.52,
+                  child: pw.Opacity(
+                    opacity: 0.11,
+                    child: pw.Column(
+                      mainAxisSize: pw.MainAxisSize.min,
+                      children: [
+                        pw.Text(
+                          safeTxt('KUZEY STUDIO • MESAI & MAAS 2027'),
+                          style: pw.TextStyle(
+                            fontSize: 30,
+                            fontWeight: pw.FontWeight.bold,
+                            color: navyDark,
+                          ),
+                        ),
+                        pw.SizedBox(height: 6),
+                        pw.Text(
+                          safeTxt(
+                              'STANDART SURUM FILIGRANI — RESMI FILIGRANSIZ CIKTI ICIN PRO'),
+                          style: pw.TextStyle(
+                            fontSize: 12,
+                            fontWeight: pw.FontWeight.bold,
+                            color: royalBlue,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+        footer: (pw.Context ctx) => pw.Container(
+          margin: const pw.EdgeInsets.only(top: 10),
+          padding: const pw.EdgeInsets.only(top: 6),
+          decoration: const pw.BoxDecoration(
+            border: pw.Border(top: pw.BorderSide(color: borderCol, width: 0.6)),
+          ),
+          child: pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+            children: [
+              pw.Text(
+                safeTxt(
+                  isPro
+                      ? 'Resmi Aylık Puantaj ve Bordro Cetveli • $monthName ${ctrl.selectedYear}'
+                      : 'Kuzey Studio Standart Sürüm (Filigranlı) • Filigransız İK belgesi için PRO',
+                ),
+                style:
+                    const pw.TextStyle(fontSize: 8, color: PdfColors.grey700),
+              ),
+              pw.Text(
+                safeTxt('Sayfa ${ctx.pageNumber} / ${ctx.pagesCount}'),
+                style:
+                    const pw.TextStyle(fontSize: 8, color: PdfColors.grey700),
+              ),
+            ],
+          ),
+        ),
         build: (pw.Context ctx) => [
-          pw.Header(
-            level: 0,
+          // Kurumsal Antet Başlık
+          pw.Container(
+            padding: const pw.EdgeInsets.all(16),
+            decoration: const pw.BoxDecoration(
+              color: navyDark,
+              borderRadius: pw.BorderRadius.all(pw.Radius.circular(8)),
+            ),
             child: pw.Row(
               mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
-                pw.Text(
-                  safeTxt('AYLIK PUANTAJ VE FAZLA ÇALIŞMA EKSTRESİ'),
-                  style: pw.TextStyle(
-                      fontSize: 15, fontWeight: pw.FontWeight.bold),
+                pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Text(
+                      safeTxt('AYLIK PUANTAJ VE FAZLA ÇALIŞMA CETVELİ'),
+                      style: pw.TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: pw.FontWeight.bold,
+                        color: PdfColors.white,
+                      ),
+                    ),
+                    pw.SizedBox(height: 4),
+                    pw.Text(
+                      safeTxt(
+                        'Personel: ${settings.fullName}  •  İş Yeri: ${settings.activeWorkplace.name}  •  ${settings.occupation.label}',
+                      ),
+                      style: const pw.TextStyle(
+                        fontSize: 9,
+                        color: PdfColor.fromInt(0xFFCBD5E1),
+                      ),
+                    ),
+                  ],
                 ),
-                pw.Text(safeTxt('$monthName ${ctrl.selectedYear}')),
+                pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.end,
+                  children: [
+                    pw.Text(
+                      safeTxt('$monthName ${ctrl.selectedYear}'),
+                      style: pw.TextStyle(
+                        fontSize: 12,
+                        fontWeight: pw.FontWeight.bold,
+                        color: const PdfColor.fromInt(0xFF6EE7B7),
+                      ),
+                    ),
+                    pw.SizedBox(height: 3),
+                    pw.Text(
+                      safeTxt(
+                          '${PayrollEngine2027.formatDateKey(summary.periodStart)} / ${PayrollEngine2027.formatDateKey(summary.periodEnd)}'),
+                      style: const pw.TextStyle(
+                        fontSize: 8,
+                        color: PdfColor.fromInt(0xFF94A3B8),
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
-          pw.SizedBox(height: 6),
-          pw.Text(safeTxt(
-              'Personel: ${settings.fullName}  |  Hesap / İş Yeri: ${settings.activeWorkplace.name}')),
-          pw.Text(safeTxt(
-              'Fiili Gün: ${summary.workedDays}  |  Fazla Çalışma: +${summary.overtimeHours.toStringAsFixed(1)} Saat  |  Ek Hakediş: ${summary.totalExtraEarnings.toStringAsFixed(2)} TL  |  Net Toplam: ${summary.netTakeHome.toStringAsFixed(2)} TL')),
+          pw.SizedBox(height: 12),
+          // 4'lü Kurumsal Özet Kartları
+          pw.Row(
+            children: [
+              pdfKpiBox(
+                'Ana Maaş / Baz Hakediş',
+                '${summary.baseEarnings.toStringAsFixed(2)} TL',
+                navyDark,
+              ),
+              pw.SizedBox(width: 8),
+              pdfKpiBox(
+                'Fazla Çalışma (+${summary.overtimeHours.toStringAsFixed(1)}s)',
+                '+${summary.totalExtraEarnings.toStringAsFixed(2)} TL',
+                royalBlue,
+              ),
+              pw.SizedBox(width: 8),
+              pdfKpiBox(
+                'Yan Hak - Kesintiler',
+                '${(summary.allowances - summary.deductions).toStringAsFixed(2)} TL',
+                navyDark,
+              ),
+              pw.SizedBox(width: 8),
+              pdfKpiBox(
+                'NET ÖDENECEK TOPLAM',
+                '${summary.netTakeHome.toStringAsFixed(2)} TL',
+                mintGreen,
+              ),
+            ],
+          ),
           pw.SizedBox(height: 14),
+          // Zebra Çizgili Resmi Puantaj Tablosu
           pw.TableHelper.fromTextArray(
+            headerStyle: pw.TextStyle(
+              fontSize: 8.5,
+              fontWeight: pw.FontWeight.bold,
+              color: PdfColors.white,
+            ),
+            headerDecoration: const pw.BoxDecoration(color: royalBlue),
+            cellStyle: const pw.TextStyle(fontSize: 8.5, color: navyDark),
+            oddRowDecoration: const pw.BoxDecoration(color: lightTint),
+            cellPadding:
+                const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+            border: pw.TableBorder.all(color: borderCol, width: 0.5),
             headers: [
               safeTxt('Tarih'),
               safeTxt('Vardiya'),
-              safeTxt('Mesai (Saat)'),
+              safeTxt('Mesai (s)'),
               safeTxt('Katsayı'),
-              safeTxt('Ek Prim'),
-              safeTxt('Açıklama'),
+              safeTxt('Mesai Tutarı'),
+              safeTxt('Prim'),
+              safeTxt('Açıklama / Not'),
             ],
-            data: [
-              for (final e in monthEntries)
-                [
-                  e.dateKey,
-                  safeTxt(e.shift.label),
-                  e.overtimeHours.toStringAsFixed(1),
-                  '${e.multiplier}x',
-                  e.bonusAmount > 0
-                      ? '${e.bonusAmount.toStringAsFixed(0)} TL'
-                      : '-',
-                  safeTxt(e.note),
-                ],
-            ],
+            data: monthEntries.isEmpty
+                ? [
+                    [
+                      '-',
+                      safeTxt('Standart Dönem'),
+                      '0.0',
+                      '-',
+                      '0 TL',
+                      '-',
+                      safeTxt('Bu ay için ek kayıt girilmedi'),
+                    ]
+                  ]
+                : [
+                    for (final e in monthEntries)
+                      [
+                        e.dateKey,
+                        safeTxt(e.shift.label),
+                        e.overtimeHours.toStringAsFixed(1),
+                        '${e.multiplier}x',
+                        '${(e.overtimeHours * hourly * e.multiplier).toStringAsFixed(0)} TL',
+                        e.bonusAmount > 0
+                            ? '${e.bonusAmount.toStringAsFixed(0)} TL'
+                            : '-',
+                        safeTxt(e.note.isEmpty ? '-' : e.note),
+                      ],
+                  ],
           ),
-          pw.SizedBox(height: 32),
+          pw.SizedBox(height: 14),
+          // Kesinti / Özel Kalem Özeti
+          pw.Container(
+            padding: const pw.EdgeInsets.all(10),
+            decoration: pw.BoxDecoration(
+              color: lightTint,
+              borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6)),
+              border: pw.Border.all(color: borderCol, width: 0.6),
+            ),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text(
+                  safeTxt(
+                      'Fiili Çalışma: ${summary.workedDays} Gün  |  Gece Vardiyası: ${summary.nightShiftCount}  |  Yıllık İzin: ${summary.annualLeaveUsed} Gün  |  Otomatik Mola Düşümü: ${summary.breakDeductedHours.toStringAsFixed(1)}s'),
+                  style: const pw.TextStyle(fontSize: 8.5, color: navyDark),
+                ),
+                if (summary.besDeductionAmount > 0 ||
+                    summary.unpaidLeaveDeductionAmount > 0 ||
+                    settings.customItems.isNotEmpty) ...[
+                  pw.SizedBox(height: 4),
+                  pw.Text(
+                    safeTxt(
+                        'Özel Kalemler: +${summary.customAdditionsTotal.toStringAsFixed(0)} TL / -${summary.customDeductionsTotal.toStringAsFixed(0)} TL  |  BES %3: -${summary.besDeductionAmount.toStringAsFixed(0)} TL  |  Ücretsiz İzin: -${summary.unpaidLeaveDeductionAmount.toStringAsFixed(0)} TL'),
+                    style: const pw.TextStyle(
+                        fontSize: 8, color: PdfColors.grey700),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          pw.SizedBox(height: 28),
+          // Resmi İmza & Kaşe Alanı
           pw.Row(
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [
               pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
-                  pw.Text(safeTxt('Personel İmza:')),
-                  pw.SizedBox(height: 28),
-                  pw.Text('______________________'),
+                  pw.Text(
+                    safeTxt('Personel Ad Soyad & İmza'),
+                    style: pw.TextStyle(
+                        fontSize: 9, fontWeight: pw.FontWeight.bold),
+                  ),
+                  pw.Text(safeTxt(settings.fullName),
+                      style: const pw.TextStyle(fontSize: 8.5)),
+                  pw.SizedBox(height: 24),
+                  pw.Text('__________________________'),
                 ],
               ),
               pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
-                  pw.Text(safeTxt('Birim Yöneticisi / İK Onay:')),
-                  pw.SizedBox(height: 28),
-                  pw.Text('______________________'),
+                  pw.Text(
+                    safeTxt('Birim Yöneticisi / İK Onay & Kaşe'),
+                    style: pw.TextStyle(
+                        fontSize: 9, fontWeight: pw.FontWeight.bold),
+                  ),
+                  pw.Text(safeTxt(settings.activeWorkplace.name),
+                      style: const pw.TextStyle(fontSize: 8.5)),
+                  pw.SizedBox(height: 24),
+                  pw.Text('__________________________'),
                 ],
               ),
             ],
           ),
-          if (!settings.hasActivePro) ...[
-            pw.SizedBox(height: 24),
-            pw.Divider(),
-            pw.Text(
-              safeTxt(
-                  'Kuzey Studio Finansal Teknolojiler • Mesai & Maaş 2027 sistemi ile oluşturulmuştur.'),
-              style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700),
-            ),
-          ],
         ],
       ),
     );

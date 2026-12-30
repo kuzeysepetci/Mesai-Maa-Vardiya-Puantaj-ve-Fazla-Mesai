@@ -384,7 +384,48 @@ void showPhotoRosterOcrSheet(BuildContext context, AppController controller) {
                     ),
                   ),
                   if (draftDays.isNotEmpty) ...[
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
+                    Builder(builder: (_) {
+                      final mCnt = draftDays
+                          .where((d) => d.shift == ShiftType.morning)
+                          .length;
+                      final eCnt = draftDays
+                          .where((d) => d.shift == ShiftType.evening)
+                          .length;
+                      final nCnt = draftDays
+                          .where((d) =>
+                              d.shift == ShiftType.night ||
+                              d.shift == ShiftType.watch24)
+                          .length;
+                      final oCnt = draftDays
+                          .where((d) =>
+                              d.shift == ShiftType.off ||
+                              d.shift == ShiftType.annualLeave)
+                          .length;
+                      return Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: theme.primary.withValues(alpha: 0.10),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                              color: theme.primary.withValues(alpha: 0.25)),
+                        ),
+                        child: Text(
+                          t(
+                            'Otomatik Algılandı: $mCnt Gündüz • $eCnt Akşam • $nCnt Gece/Nöbet • $oCnt İzin',
+                            'Auto-Detected: $mCnt Morning • $eCnt Evening • $nCnt Night • $oCnt Off',
+                          ),
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: theme.primary,
+                          ),
+                        ),
+                      );
+                    }),
+                    const SizedBox(height: 10),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
