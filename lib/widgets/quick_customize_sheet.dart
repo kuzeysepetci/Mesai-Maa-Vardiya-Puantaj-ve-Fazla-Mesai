@@ -290,8 +290,7 @@ void showQuickCustomizeSheet(BuildContext context, AppController controller) {
                         child: TextField(
                           controller: itemTitleCtrl,
                           decoration: InputDecoration(
-                            labelText: t('Kalem Adı (Örn: Yakacak / Prim)',
-                                'Item Name'),
+                            labelText: t('Kalem adı', 'Item name'),
                             border: const OutlineInputBorder(),
                             isDense: true,
                           ),
@@ -371,33 +370,39 @@ void showQuickCustomizeSheet(BuildContext context, AppController controller) {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  Row(
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: Text(
-                          t('3+ Saat Mesaide Otomatik Mola:',
-                              'Auto Break on 3h+ OT:'),
-                          style: TextStyle(
-                              fontSize: 12, color: theme.textSecondary),
+                      Text(
+                        t('3+ Saat Mesaide Otomatik Mola',
+                            'Auto Break on 3h+ OT'),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: theme.textSecondary,
                         ),
                       ),
-                      for (final m in [0, 30, 45, 60])
-                        Padding(
-                          padding: const EdgeInsets.only(left: 5),
-                          child: ChoiceChip(
-                            visualDensity: VisualDensity.compact,
-                            label: Text(m == 0 ? t('Yok', '0') : '${m}dk',
-                                style: const TextStyle(fontSize: 11)),
-                            selected: s.autoDeductBreakMinutes == m,
-                            onSelected: (_) {
-                              controller.updateSettings(
-                                s.copyWith(autoDeductBreakMinutes: m),
-                                protectHistoryOnRaise: false,
-                              );
-                              setSheetState(() {});
-                            },
-                          ),
-                        ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (final m in [0, 30, 45, 60])
+                            ChoiceChip(
+                              visualDensity: VisualDensity.compact,
+                              label: Text(m == 0 ? t('Yok', '0') : '${m}dk',
+                                  style: const TextStyle(fontSize: 11)),
+                              selected: s.autoDeductBreakMinutes == m,
+                              onSelected: (_) {
+                                controller.updateSettings(
+                                  s.copyWith(autoDeductBreakMinutes: m),
+                                  protectHistoryOnRaise: false,
+                                );
+                                setSheetState(() {});
+                              },
+                            ),
+                        ],
+                      ),
                     ],
                   ),
                   const SizedBox(height: 6),

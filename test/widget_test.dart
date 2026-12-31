@@ -132,12 +132,80 @@ void main() {
     );
 
     final ctrl = AppController();
-    // İlk açılış tamamen temiz (0 TL / boş takvim)
+    // İlk açılış tamamen temiz (0 TL / boş takvim / boş ad soyad - "Çalışan Profili" yok)
+    expect(ctrl.settings.fullName, isEmpty);
     expect(ctrl.settings.baseNetSalary, 0.0);
     expect(ctrl.settings.dailyWage, 0.0);
     expect(ctrl.settings.goalTitle, isEmpty);
     expect(ctrl.entries, isEmpty);
     expect(ctrl.shouldTriggerSmartReviewPrompt, isFalse);
+
+    // SONRAKİ İZİN TARİH ARALIĞI TESTİ (Aynı ay "9–10 Oca", ay geçişi "30 Oca–1 Şub", asla "6 Şub–7 Oca" yok!)
+    expect(
+      PayrollEngine2027.formatShortDateRange(
+        DateTime(2027, 1, 9),
+        DateTime(2027, 1, 10),
+      ),
+      '9–10 Oca',
+    );
+    expect(
+      PayrollEngine2027.formatShortDateRange(
+        DateTime(2027, 1, 30),
+        DateTime(2027, 2, 1),
+      ),
+      '30 Oca–1 Şub',
+    );
+    expect(
+      PayrollEngine2027.formatShortDateRange(
+        DateTime(2027, 2, 6),
+        DateTime(2027, 2, 7),
+      ),
+      '6–7 Şub',
+    );
+
+    // 12 AYLIK VERGİ DİLİMİ GEÇİŞ AYI TESTİ (53.202,10 TL matrah -> 5. ay Mayıs 266.010,50 > 240.000 -> %20 Geçiş Ayı!)
+    const mayCrossGross = 53202.10 / 0.85;
+    final radarMay = PayrollEngine2027.simulate12MonthTaxRadar(
+      estimatedMonthlyGross: mayCrossGross,
+    );
+    expect(radarMay[3].bracketPercent, 15); // Nisan: 212.808,40 <= 240.000 -> %15
+    expect(radarMay[4].cumulativeTaxBase, closeTo(266010.50, 1.0));
+    expect(radarMay[4].bracketPercent, 20); // Mayıs: 266.010,50 > 240.000 -> %20
+    expect(radarMay[4].isTransitionMonth, isTrue);
+
+    // 1 OCAK RESMİ TATİL TAKVİM & EKSTRE TUTARLILIĞI TESTİ
+    final janSettings = UserSettings(baseNetSalary: 45000, payCutoffDay: 1);
+    final janUnworked = PayrollEngine2027.calculatePeriodSummary(
+      year: 2027,
+      month: 1,
+      settings: janSettings,
+      entries: const {},
+    );
+    // 1 Ocak 2027 Cuma çalışılmadı -> Tatil/İzin sayılır (20 fiili + 11 izin/tatil = 31)
+    expect(janUnworked.workedDays, 20);
+    expect(janUnworked.publicHolidayOffCount, 1);
+    expect(janUnworked.publicHolidayWorkedCount, 0);
+    expect(janUnworked.totalLeaveAndOffDays, 11);
+    expect(janUnworked.workedDays + janUnworked.totalLeaveAndOffDays, 31);
+
+    // 1 Ocak 2027 Cuma çalışıldı (UBGT) -> Fiili 21 + UBGT 1 + İzin 10 = 31
+    final janWorked = PayrollEngine2027.calculatePeriodSummary(
+      year: 2027,
+      month: 1,
+      settings: janSettings,
+      entries: const {
+        '2027-01-01': DayWorkEntry(
+          dateKey: '2027-01-01',
+          shift: ShiftType.morning,
+          holidayWorked: true,
+        ),
+      },
+    );
+    expect(janWorked.workedDays, 21);
+    expect(janWorked.publicHolidayOffCount, 0);
+    expect(janWorked.publicHolidayWorkedCount, 1);
+    expect(janWorked.totalLeaveAndOffDays, 10);
+    expect(janWorked.holidayExtraPay, greaterThan(0));
 
     // 1. GÜN SAYISI MATEMATİKSEL TUTARLILIK TESTİ (Kesim günü 1 ve 15 için %100 eşitlik)
     for (final cutoff in [1, 15]) {
@@ -154,7 +222,8 @@ void main() {
       final glance = ctrl.shiftGlanceSummary;
 
       // Yevmiye modunda takvim boşken bile planlı fiili günler hesaba yansımalı (asla 0 TL değil!)
-      expect(sum.workedDays, greaterThan(18));
+      // (15 Mayıs–14 Haziran 2027 döneminde 17–19 Mayıs Kurban Bayramı + 19 Mayıs resmi tatil olduğu için 18 fiili gün)
+      expect(sum.workedDays, greaterThanOrEqualTo(18));
       expect(sum.baseEarnings, closeTo(sum.workedDays * 2000.0, 0.01));
       expect(sum.netTakeHome, closeTo(sum.baseEarnings, 0.01));
 
@@ -389,7 +458,7 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('Resmi A4 PDF'), findsOneWidget);
-    expect(find.text('Excel Tablosu (.xlsx)'), findsOneWidget);
+    expect(find.text('Excel (.xlsx)'), findsOneWidget);
     expect(find.textContaining('(Filigranlı)'), findsNothing);
     expect(tester.takeException(), isNull);
   });

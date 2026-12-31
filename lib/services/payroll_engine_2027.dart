@@ -80,6 +80,8 @@ class MonthlySummary {
   final int offCount;
   final int annualLeaveUsed;
   final int sickDays;
+  final int publicHolidayOffCount;
+  final int publicHolidayWorkedCount;
   // Tek Merkezi Vergi & Yasal Kesinti Özeti (3B Kart, Bordro, Ekstre, PNG, PDF, Excel %100 ortak)
   final double estimatedGross;
   final double sgkWorkerDeduction;
@@ -113,6 +115,8 @@ class MonthlySummary {
     this.offCount = 0,
     required this.annualLeaveUsed,
     required this.sickDays,
+    this.publicHolidayOffCount = 0,
+    this.publicHolidayWorkedCount = 0,
     this.estimatedGross = 0.0,
     this.sgkWorkerDeduction = 0.0,
     this.unemploymentDeduction = 0.0,
@@ -138,6 +142,7 @@ class TaxMonthProjection {
   final double grossSalary;
   final double cumulativeTaxBase;
   final int bracketPercent;
+  final bool isTransitionMonth;
   final double incomeTaxAfterExemption;
   final double netTakeHome;
 
@@ -147,6 +152,7 @@ class TaxMonthProjection {
     required this.grossSalary,
     required this.cumulativeTaxBase,
     required this.bracketPercent,
+    this.isTransitionMonth = false,
     required this.incomeTaxAfterExemption,
     required this.netTakeHome,
   });
@@ -321,16 +327,37 @@ class PayrollEngine2027 {
   static ShiftType resolveEffectiveShift(
     DateTime date,
     DayWorkEntry? entry,
-    WorkMode workMode,
-  ) {
+    WorkMode workMode, {
+    Map<String, PublicHolidayInfo>? remoteHolidays,
+  }) {
     if (entry != null && entry.shift != ShiftType.none) {
       return entry.shift;
     }
-    if (entry != null && entry.overtimeHours > 0) {
+    if (entry != null && (entry.overtimeHours > 0 || entry.holidayWorked)) {
       return ShiftType.morning;
+    }
+    final holiday = getHoliday(date, remoteHolidays);
+    // Tam gün resmi tatillerde (ör. 1 Ocak) kullanıcı çalışma/UBGT işaretlemediyse varsayılan izin/tatil sayılır
+    if (holiday != null && !holiday.isHalfDay) {
+      return ShiftType.off;
     }
     // Varsayılan plan: Hafta içi çalışma (Gündüz), hafta sonu dinlenme (İzin)
     return date.weekday <= DateTime.friday ? ShiftType.morning : ShiftType.off;
+  }
+
+  /// Kısa Türkçe tarih aralığı formatlayıcı (ör. "9–10 Oca" veya ay geçişinde "30 Oca–1 Şub")
+  static String formatShortDateRange(DateTime start, DateTime end) {
+    final sMonth = turkishMonths[start.month - 1].substring(0, 3);
+    final eMonth = turkishMonths[end.month - 1].substring(0, 3);
+    if (start.year == end.year &&
+        start.month == end.month &&
+        start.day == end.day) {
+      return '${start.day} $sMonth';
+    }
+    if (start.month == end.month) {
+      return '${start.day}–${end.day} $eMonth';
+    }
+    return '${start.day} $sMonth–${end.day} $eMonth';
   }
 
   /// Türkçe tarih formatı: dd.MM.yyyy (ör. 15.05.2027)
@@ -386,6 +413,8 @@ class PayrollEngine2027 {
     int offCount = 0;
     int annualLeaveUsed = 0;
     int sickDays = 0;
+    int publicHolidayOffCount = 0;
+    int publicHolidayWorkedCount = 0;
 
     DateTime cursor = start;
     while (!cursor.isAfter(end)) {
@@ -393,7 +422,12 @@ class PayrollEngine2027 {
       final key = formatDateKey(cursor);
       final entry = entries[key];
       final holiday = getHoliday(cursor, remoteHolidays);
-      final effShift = resolveEffectiveShift(cursor, entry, settings.workMode);
+      final effShift = resolveEffectiveShift(
+        cursor,
+        entry,
+        settings.workMode,
+        remoteHolidays: remoteHolidays,
+      );
 
       switch (effShift) {
         case ShiftType.morning:
@@ -414,6 +448,9 @@ class PayrollEngine2027 {
           break;
         case ShiftType.off:
           offCount++;
+          if (holiday != null && !holiday.isHalfDay) {
+            publicHolidayOffCount++;
+          }
           break;
         case ShiftType.annualLeave:
           annualLeaveUsed++;
@@ -421,6 +458,17 @@ class PayrollEngine2027 {
         case ShiftType.sickLeave:
           sickDays++;
           break;
+      }
+
+      if (holiday != null && effShift.isWorkingDay) {
+        final workedOnHoliday = (entry != null &&
+                (entry.holidayWorked ||
+                    entry.shift.isWorkingDay ||
+                    entry.overtimeHours > 0)) ||
+            !holiday.isHalfDay;
+        if (workedOnHoliday) {
+          publicHolidayWorkedCount++;
+        }
       }
 
       if (entry != null) {
@@ -436,7 +484,11 @@ class PayrollEngine2027 {
           overtimePay += netOt * hourlyRate * entry.multiplier;
         }
 
-        if (entry.holidayWorked && holiday != null) {
+        if ((entry.holidayWorked ||
+                (holiday != null &&
+                    !holiday.isHalfDay &&
+                    entry.shift.isWorkingDay)) &&
+            holiday != null) {
           final factor = holiday.isHalfDay ? 0.5 : 1.0;
           holidayExtraPay +=
               dailyNet * factor * (settings.holidayMultiplier - 1.0);
@@ -509,6 +561,8 @@ class PayrollEngine2027 {
       offCount: offCount,
       annualLeaveUsed: annualLeaveUsed,
       sickDays: sickDays,
+      publicHolidayOffCount: publicHolidayOffCount,
+      publicHolidayWorkedCount: publicHolidayWorkedCount,
       estimatedGross: estGross,
       sgkWorkerDeduction: sgkDed,
       unemploymentDeduction: unempDed,
@@ -661,8 +715,10 @@ class PayrollEngine2027 {
       final net =
           (safeGross - sgk - unemp - payableTax - stamp).clamp(0.0, double.infinity);
 
+      final prevBracket = currentBracketPercent(cumEmp);
       cumEmp += taxBase;
       cumMin += minWageTaxBase;
+      final endOfMonthBracket = currentBracketPercent(cumEmp);
 
       result.add(
         TaxMonthProjection(
@@ -670,7 +726,8 @@ class PayrollEngine2027 {
           monthName: turkishMonths[m - 1],
           grossSalary: safeGross,
           cumulativeTaxBase: cumEmp,
-          bracketPercent: currentBracketPercent(cumEmp),
+          bracketPercent: endOfMonthBracket,
+          isTransitionMonth: m > 1 && endOfMonthBracket > prevBracket,
           incomeTaxAfterExemption: payableTax,
           netTakeHome: net,
         ),
@@ -712,7 +769,12 @@ class PayrollEngine2027 {
       final d = weekStart.add(Duration(days: i));
       final key = formatDateKey(d);
       final e = entries[key];
-      final eff = resolveEffectiveShift(d, e, settings.workMode);
+      final eff = resolveEffectiveShift(
+        d,
+        e,
+        settings.workMode,
+        remoteHolidays: remoteHolidays,
+      );
       final holiday = getHoliday(d, remoteHolidays);
 
       if (eff.isWorkingDay) {
@@ -816,7 +878,7 @@ class PayrollEngine2027 {
         'Vergi dilimi etkisi düşüldükten sonra dahi yaklaşık ${unexplained.toStringAsFixed(2)} TL '
         '(≈ ${missingHoursEq.toStringAsFixed(1)} saat fazla mesai karşılığı) eksik tahakkuk görünmektedir. '
         'İlgili dönem puantaj ve bordro kalemlerimin kontrol edilmesini rica ederim.\n\n'
-        'Saygılarımla,\n${settings.fullName}';
+        'Saygılarımla,\n${settings.fullName.trim().isEmpty ? "Ad Soyad / İmza" : settings.fullName.trim()}';
 
     return PayslipAuditResult(
       expectedNet: expected,

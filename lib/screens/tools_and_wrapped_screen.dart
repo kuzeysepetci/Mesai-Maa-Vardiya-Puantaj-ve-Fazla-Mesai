@@ -205,7 +205,7 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                       child: TextField(
                         controller: deptCtrl,
                         decoration: const InputDecoration(
-                          labelText: 'Departman (Opsiyonel)',
+                          labelText: 'Departman',
                           prefixIcon:
                               Icon(Icons.apartment_outlined, size: 18),
                           border: OutlineInputBorder(),
@@ -218,7 +218,7 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                       child: TextField(
                         controller: empCtrl,
                         decoration: const InputDecoration(
-                          labelText: 'Sicil No (Opsiyonel)',
+                          labelText: 'Sicil No',
                           prefixIcon: Icon(Icons.badge_outlined, size: 18),
                           border: OutlineInputBorder(),
                           isDense: true,
@@ -257,7 +257,7 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                       }).toList();
                       ctrl.updateSettings(
                         s.copyWith(
-                          fullName: nextName.isNotEmpty ? nextName : s.fullName,
+                          fullName: nextName,
                           workplaces: updatedWorkplaces,
                           department: deptCtrl.text.trim(),
                           employeeId: empCtrl.text.trim(),
@@ -1238,11 +1238,13 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                                   const SizedBox(width: 6),
                                   kpiChip(
                                       'Gece / UBGT',
-                                      '${summary.nightShiftCount}G',
+                                      summary.publicHolidayWorkedCount > 0
+                                          ? '${summary.nightShiftCount}G / ${summary.publicHolidayWorkedCount}U'
+                                          : '${summary.nightShiftCount}G',
                                       const Color(0xFF6D28D9)),
                                   const SizedBox(width: 6),
                                   kpiChip(
-                                      'İzin Günü',
+                                      'İzin / Tatil',
                                       '${summary.totalLeaveAndOffDays}G',
                                       const Color(0xFF059669)),
                                 ],
@@ -1252,7 +1254,7 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                               padding: const EdgeInsets.symmetric(
                                   horizontal: 14, vertical: 3),
                               child: Text(
-                                'Dağılım: Gündüz ${summary.morningCount}G • Akşam ${summary.eveningCount}G • Gece ${summary.nightShiftCount}G • İzin/Rapor ${summary.totalLeaveAndOffDays}G (Toplam ${summary.totalDaysInPeriod}G)',
+                                'Dağılım: Gündüz ${summary.morningCount}G • Akşam ${summary.eveningCount}G • Gece ${summary.nightShiftCount}G • Tatil/İzin ${summary.totalLeaveAndOffDays}G${summary.publicHolidayOffCount > 0 ? " (${summary.publicHolidayOffCount} Resmi)" : ""}${summary.publicHolidayWorkedCount > 0 ? " • UBGT ${summary.publicHolidayWorkedCount}G" : ""} (Toplam ${summary.totalDaysInPeriod}G)',
                                 style: const TextStyle(
                                   color: Color(0xFF64748B),
                                   fontSize: 9.2,
@@ -1615,9 +1617,12 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
       final boundary = _statementCardBoundaryKey.currentContext
           ?.findRenderObject() as RenderRepaintBoundary?;
       final ctrl = widget.controller;
+      final personLine = ctrl.settings.fullName.trim().isEmpty
+          ? ctrl.settings.effectiveOccupationLabel
+          : '${ctrl.settings.fullName.trim()} • ${ctrl.settings.activeWorkplace.name}';
       final caption =
           'RESMİ AYLIK HAKEDİŞ & PUANTAJ BELGESİ ($monthName ${ctrl.selectedYear})\n'
-          'Personel: ${ctrl.settings.fullName} • ${ctrl.settings.activeWorkplace.name}\n'
+          'Personel: $personLine\n'
           'Fiili Çalışma: ${summary.workedDays} Gün • Fazla Mesai: +${summary.overtimeHours.toStringAsFixed(1)} Saat\n'
           'Net Ödenecek Toplam: ${formatTL(summary.netTakeHome)}';
 
@@ -1854,7 +1859,7 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                     color: theme.primary,
                   ),
                   label: const Text(
-                    'Excel Tablosu (.xlsx)',
+                    'Excel (.xlsx)',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -2096,7 +2101,7 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                     color: theme.primary,
                   ),
                   label: const Text(
-                    '12 Aylık Excel (.xlsx)',
+                    '12 Aylık Excel',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style:
@@ -2786,9 +2791,17 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
     while (!cursor.isAfter(summary.periodEnd)) {
       final key = PayrollEngine2027.formatDateKey(cursor);
       final e = ctrl.entries[key];
-      final effShift =
-          PayrollEngine2027.resolveEffectiveShift(cursor, e, settings.workMode);
+      final effShift = PayrollEngine2027.resolveEffectiveShift(
+        cursor,
+        e,
+        settings.workMode,
+        remoteHolidays: ctrl.remoteHolidays,
+      );
       final holiday = PayrollEngine2027.getHoliday(cursor, ctrl.remoteHolidays);
+      final isPublicHolidayOff = effShift == ShiftType.off &&
+          holiday != null &&
+          !holiday.isHalfDay &&
+          (e == null || e.shift == ShiftType.none);
       final normalH = effShift.isWorkingDay
           ? (effShift == ShiftType.watch24 ? 24.0 : 7.5)
           : 0.0;
@@ -2808,7 +2821,7 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
       final cells = [
         PayrollEngine2027.formatTrDate(cursor),
         safeTxt(PayrollEngine2027.turkishWeekdaysShort[cursor.weekday - 1]),
-        safeTxt(effShift.label),
+        safeTxt(isPublicHolidayOff ? 'Resmi Tatil' : effShift.label),
         normalH.toStringAsFixed(1),
         safeTxt(otText),
         safeTxt(notes.isEmpty ? '-' : notes.join(' • ')),

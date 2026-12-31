@@ -659,7 +659,7 @@ class UserSettings {
   final String? rewardedProUntilIso;
 
   const UserSettings({
-    this.fullName = 'Çalışan Profili',
+    this.fullName = '',
     this.department = '',
     this.employeeId = '',
     this.jobTitle = '',
@@ -953,8 +953,14 @@ class UserSettings {
       );
     }
 
+    final rawFullName = (json['fullName'] as String?) ?? '';
+    final normalizedFullName =
+        rawFullName.trim().toLowerCase() == 'çalışan profili'
+            ? ''
+            : rawFullName;
+
     return UserSettings(
-      fullName: (json['fullName'] as String?) ?? 'Çalışan Profili',
+      fullName: normalizedFullName,
       department: (json['department'] as String?) ?? '',
       employeeId: (json['employeeId'] as String?) ?? '',
       jobTitle: (json['jobTitle'] as String?) ?? '',

@@ -84,9 +84,7 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
 
       ctrl.updateSettings(
         s.copyWith(
-          fullName: _nameCtrl.text.trim().isEmpty
-              ? s.fullName
-              : _nameCtrl.text.trim(),
+          fullName: _nameCtrl.text.trim(),
           department: _deptCtrl.text.trim(),
           employeeId: _empIdCtrl.text.trim(),
           baseNetSalary: nextSalary.clamp(0.0, 9999999.0),
@@ -242,8 +240,9 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                 theme: theme,
                 icon: s.occupation.icon,
                 title: '1. Profil & Meslek',
-                subtitle:
-                    '${s.effectiveOccupationLabel} • ${s.fullName}',
+                subtitle: s.fullName.trim().isEmpty
+                    ? s.effectiveOccupationLabel
+                    : '${s.effectiveOccupationLabel} • ${s.fullName.trim()}',
                 initiallyExpanded: true,
                 children: [
                   const Divider(height: 14),
@@ -251,7 +250,8 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                     controller: _nameCtrl,
                     onChanged: (_) => _scheduleLiveAutoSave(),
                     decoration: const InputDecoration(
-                      labelText: 'Ad Soyad (Resmi Puantaj & Dilekçede Yer Alır)',
+                      labelText: 'Ad Soyad',
+                      hintText: 'Ad Soyad (Opsiyonel)',
                       border: OutlineInputBorder(),
                       isDense: true,
                     ),
@@ -275,9 +275,8 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                                   )
                               : null,
                           decoration: InputDecoration(
-                            labelText: s.hasActivePro
-                                ? 'Departman (İsteğe Bağlı)'
-                                : 'Departman (PRO)',
+                            labelText:
+                                s.hasActivePro ? 'Departman' : 'Departman (PRO)',
                             border: const OutlineInputBorder(),
                             isDense: true,
                           ),
@@ -300,9 +299,8 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                                   )
                               : null,
                           decoration: InputDecoration(
-                            labelText: s.hasActivePro
-                                ? 'Sicil No (İsteğe Bağlı)'
-                                : 'Sicil No (PRO)',
+                            labelText:
+                                s.hasActivePro ? 'Sicil No' : 'Sicil No (PRO)',
                             border: const OutlineInputBorder(),
                             isDense: true,
                           ),
@@ -518,7 +516,7 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                           keyboardType: TextInputType.number,
                           onChanged: (_) => _scheduleLiveAutoSave(),
                           decoration: const InputDecoration(
-                            labelText: 'Avans / Ek Kesinti (₺)',
+                            labelText: 'Avans / Kesinti',
                             border: OutlineInputBorder(),
                             isDense: true,
                           ),
@@ -2021,7 +2019,7 @@ void showProPaywallModal(
                             'Filigransız + Sicil'),
                         compareRow('12 Aylık Yıllık Toplu Rapor', 'Kilitli',
                             'Tek Tık PDF & XLSX'),
-                        compareRow('2027 Vergi Dilimi Radarı', 'Ocak–Nisan',
+                        compareRow('2027 Vergi Dilimi Radarı', 'Ocak–Mayıs',
                             '12 Ay Tam Radar'),
                         compareRow('Bordro Denetçi & İK', 'Fark Tespiti',
                             'Sınırsız İK Dilekçesi'),

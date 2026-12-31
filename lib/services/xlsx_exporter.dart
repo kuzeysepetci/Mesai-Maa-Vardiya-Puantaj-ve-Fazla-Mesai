@@ -339,9 +339,19 @@ class XlsxExporter {
     while (!cursor.isAfter(summary.periodEnd)) {
       final key = PayrollEngine2027.formatDateKey(cursor);
       final e = entries[key];
-      final effShift =
-          PayrollEngine2027.resolveEffectiveShift(cursor, e, settings.workMode);
+      final effShift = PayrollEngine2027.resolveEffectiveShift(
+        cursor,
+        e,
+        settings.workMode,
+        remoteHolidays: remoteHolidays,
+      );
       final holiday = PayrollEngine2027.getHoliday(cursor, remoteHolidays);
+      final isPublicHolidayOff = effShift == ShiftType.off &&
+          holiday != null &&
+          !holiday.isHalfDay &&
+          (e == null || e.shift == ShiftType.none);
+      final shiftDisplayLabel =
+          isPublicHolidayOff ? 'Resmi Tatil' : effShift.label;
       final isZebra = idx.isOdd;
       final txtStyle = isZebra ? 7 : 0;
       final curStyle = isZebra ? 8 : 4;
@@ -371,7 +381,7 @@ class XlsxExporter {
           PayrollEngine2027.turkishWeekdaysShort[cursor.weekday - 1],
           style: txtStyle,
         ),
-        _cellStr(r2, 2, effShift.label, style: txtStyle),
+        _cellStr(r2, 2, shiftDisplayLabel, style: txtStyle),
         _cellNum(r2, 3, normalHours, style: txtStyle),
         _cellNum(r2, 4, otRaw, style: txtStyle),
         _cellStr(r2, 5, otRaw > 0 ? '${mult}x' : '-', style: txtStyle),
@@ -435,7 +445,9 @@ class XlsxExporter {
       _cellStr(
         r,
         0,
-        '$year YILLIK TOPLU BORDRO & PUANTAJ RAPORU — ${settings.fullName}',
+        settings.fullName.trim().isEmpty
+            ? '$year YILLIK TOPLU BORDRO & PUANTAJ RAPORU'
+            : '$year YILLIK TOPLU BORDRO & PUANTAJ RAPORU — ${settings.fullName.trim()}',
         style: 1,
       ),
       for (int c = 1; c < 9; c++) _cellStr(r, c, '', style: 1),

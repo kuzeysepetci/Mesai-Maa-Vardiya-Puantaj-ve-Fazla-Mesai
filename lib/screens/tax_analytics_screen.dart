@@ -56,7 +56,7 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
     final janNet = months.first.netTakeHome;
     final decNet = months.last.netTakeHome;
     final yearEndTaxErosion = (janNet - decNet).clamp(0.0, double.infinity);
-    final isLockedTaxMonth = !isPro && _selectedInspectMonth > 4;
+    final isLockedTaxMonth = !isPro && _selectedInspectMonth > 5;
 
     return Align(
       alignment: Alignment.topCenter,
@@ -184,7 +184,7 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
                   ),
                   if (!isPro)
                     Text(
-                      'Mayıs–Aralık: PRO',
+                      'Haziran–Aralık: PRO',
                       style: TextStyle(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w800,
@@ -248,7 +248,7 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
                           ctrl,
                           contextTitle: '12 Aylık 2027 Vergi Radarı',
                           contextBenefit:
-                              'Mayıs–Aralık aylarındaki %20 ve %27 vergi dilimi maaş düşüşünü önceden gör ve sürpriz kesinti yaşama.',
+                              'Haziran–Aralık aylarındaki %20 ve %27 vergi dilimi maaş düşüşünü önceden gör ve sürpriz kesinti yaşama.',
                         ),
                         style: FilledButton.styleFrom(
                           backgroundColor: theme.secondary,
@@ -288,7 +288,9 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
-                        '%${inspected.bracketPercent} Dilim',
+                        inspected.isTransitionMonth
+                            ? '%${inspected.bracketPercent} Geçiş Ayı'
+                            : '%${inspected.bracketPercent} Dilim',
                         style: TextStyle(
                           fontWeight: FontWeight.w800,
                           fontSize: 11.5,
@@ -639,9 +641,16 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
     bool isPro,
   ) {
     final isSelected = m.month == _selectedInspectMonth;
-    final locked = !isPro && m.month > 4;
+    final locked = !isPro && m.month > 5;
     final ratio = maxNet > 0 ? (m.netTakeHome / maxNet).clamp(0.35, 1.0) : 0.7;
     final barColor = _bracketColor(m.bracketPercent, theme);
+    final barFillColor = locked
+        ? theme.surfaceAlt
+        : (isSelected
+            ? barColor
+            : (m.isTransitionMonth
+                ? barColor.withValues(alpha: 0.78)
+                : barColor.withValues(alpha: 0.45)));
 
     return GestureDetector(
       onTap: () {
@@ -677,15 +686,13 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
                 return Container(
                   height: h,
                   decoration: BoxDecoration(
-                    color: locked
-                        ? theme.surfaceAlt
-                        : (isSelected
-                            ? barColor
-                            : barColor.withValues(alpha: 0.45)),
+                    color: barFillColor,
                     borderRadius: BorderRadius.circular(6),
                     border: isSelected
                         ? Border.all(color: theme.textPrimary, width: 1.4)
-                        : Border.all(color: theme.cardBorder, width: 0.7),
+                        : (m.isTransitionMonth && !locked
+                            ? Border.all(color: barColor, width: 1.2)
+                            : Border.all(color: theme.cardBorder, width: 0.7)),
                   ),
                 );
               },

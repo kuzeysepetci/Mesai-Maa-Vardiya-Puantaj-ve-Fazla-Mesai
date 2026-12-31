@@ -189,6 +189,7 @@ class AppController extends ChangeNotifier {
       today,
       entries[PayrollEngine2027.formatDateKey(today)],
       _settings.workMode,
+      remoteHolidays: _remoteHolidays,
     );
     final netFormatted =
         '${sum.netTakeHome.toStringAsFixed(0)} ₺ Net • ${sum.workedDays} Gün';
@@ -1293,9 +1294,12 @@ class AppController extends ChangeNotifier {
             ? trEn('İyi çalışmalar', 'Good afternoon')
             : trEn('İyi akşamlar', 'Good evening'));
 
-    final monthShort =
-        PayrollEngine2027.turkishMonths[_selectedMonth - 1].substring(0, 3);
-    final todayDate = _activeTargetDay();
+    final now = DateTime.now();
+    final isViewingCurrentCalendarMonth =
+        now.year == _selectedYear && now.month == _selectedMonth;
+    final todayDate = isViewingCurrentCalendarMonth
+        ? DateTime(_selectedYear, _selectedMonth, now.day)
+        : DateTime(_selectedYear, _selectedMonth, 1);
     final periodSummary = currentSummary;
 
     ShiftType effectiveShift(DateTime d) {
@@ -1303,24 +1307,32 @@ class AppController extends ChangeNotifier {
         d,
         entries[PayrollEngine2027.formatDateKey(d)],
         _settings.workMode,
+        remoteHolidays: _remoteHolidays,
       );
     }
 
     final todayS = effectiveShift(todayDate);
+    final todayHoliday = PayrollEngine2027.getHoliday(todayDate, _remoteHolidays);
     final todayEntry = entryForDate(todayDate);
     final todayOt = todayEntry.overtimeHours > 0
         ? ' (+${todayEntry.overtimeHours.toStringAsFixed(1)}s)'
         : '';
-    final todayText = '${todayS.label} • ${todayS.hoursRange}$todayOt';
+    final todayLabel = (todayS == ShiftType.off &&
+            todayHoliday != null &&
+            !todayHoliday.isHalfDay &&
+            todayEntry.shift == ShiftType.none)
+        ? trEn('Resmi Tatil', 'Public Holiday')
+        : todayS.label;
+    final todayText = '$todayLabel • ${todayS.hoursRange}$todayOt';
 
     String nextShiftText = trEn('Planlı vardiya yok', 'No upcoming shift');
     for (int i = 1; i <= 14; i++) {
       final cand = todayDate.add(Duration(days: i));
       final s = effectiveShift(cand);
       if (s.isWorkingDay) {
-        final dayLbl = i == 1
+        final dayLbl = (i == 1 && isViewingCurrentCalendarMonth)
             ? trEn('Yarın', 'Tomorrow')
-            : '${cand.day} ${PayrollEngine2027.turkishMonths[cand.month - 1].substring(0, 3)}';
+            : PayrollEngine2027.formatShortDateRange(cand, cand);
         nextShiftText = '$dayLbl • ${s.label}';
         break;
       }
@@ -1336,15 +1348,15 @@ class AppController extends ChangeNotifier {
             !effectiveShift(cand.add(Duration(days: streak))).isWorkingDay) {
           streak++;
         }
-        final startLbl =
-            '${cand.day} ${PayrollEngine2027.turkishMonths[cand.month - 1].substring(0, 3)}';
+        final endD = cand.add(Duration(days: streak - 1));
+        final rangeText = PayrollEngine2027.formatShortDateRange(cand, endD);
         if (streak > 1) {
-          final endD = cand.add(Duration(days: streak - 1));
-          nextOffText =
-              '$startLbl–${endD.day} $monthShort • $streak ${trEn("Gün", "Days")}';
+          nextOffText = '$rangeText • $streak ${trEn("Gün", "Days")}';
         } else {
-          nextOffText =
-              '${i == 1 ? trEn("Yarın", "Tomorrow") : startLbl} • 1 ${trEn("Gün", "Day")}';
+          final singleLbl = (i == 1 && isViewingCurrentCalendarMonth)
+              ? trEn('Yarın', 'Tomorrow')
+              : rangeText;
+          nextOffText = '$singleLbl • 1 ${trEn("Gün", "Day")}';
         }
         break;
       }
@@ -1458,7 +1470,11 @@ class AppController extends ChangeNotifier {
       'AYLIK VARDİYA & ÇALIŞMA PLANI — $monthName $_selectedYear',
       'MONTHLY SHIFT & WORK ROSTER — $monthName $_selectedYear',
     ));
-    buf.writeln('${_settings.fullName} • ${_settings.activeWorkplace.name}');
+    final headerParts = [
+      if (_settings.fullName.trim().isNotEmpty) _settings.fullName.trim(),
+      _settings.activeWorkplace.name,
+    ];
+    buf.writeln(headerParts.join(' • '));
     buf.writeln(trEn(
       'Özet: ${glance.morningCount} Gündüz | ${glance.eveningCount} Akşam | ${glance.nightCount} Gece/Nöbet | ${glance.offCount} İzin',
       'Summary: ${glance.morningCount} Day | ${glance.eveningCount} Eve | ${glance.nightCount} Night | ${glance.offCount} Off',

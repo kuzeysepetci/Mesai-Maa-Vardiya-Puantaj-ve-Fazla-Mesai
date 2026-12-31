@@ -783,8 +783,7 @@ class _MainShellPageState extends State<MainShellPage> {
                 menuTile(
                   icon: Icons.widgets_rounded,
                   col: const Color(0xFF6366F1),
-                  title: t('Widget Galerisi & Ekran Düzeni',
-                      'Widget Gallery & Layout'),
+                  title: t("Ana Ekran Widget'ları", 'Home Screen Widgets'),
                   sub: t('Ana ekran telefon widgetları ve özet kutuları',
                       'Customize phone widgets and dashboard modules'),
                   onTap: () {

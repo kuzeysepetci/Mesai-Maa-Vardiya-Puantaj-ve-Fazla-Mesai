@@ -252,11 +252,19 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final holiday = PayrollEngine2027.getHoliday(date, ctrl.remoteHolidays);
     final isWeekend = date.weekday >= DateTime.saturday;
     final hasExplicitShift = entry != null && entry.shift != ShiftType.none;
-    final effectiveShift = hasExplicitShift
-        ? entry.shift
-        : (isWeekend ? ShiftType.off : ShiftType.morning);
+    final effectiveShift = PayrollEngine2027.resolveEffectiveShift(
+      date,
+      entry,
+      ctrl.settings.workMode,
+      remoteHolidays: ctrl.remoteHolidays,
+    );
+    final isPublicHolidayOff = !hasExplicitShift &&
+        effectiveShift == ShiftType.off &&
+        holiday != null &&
+        !holiday.isHalfDay;
     final hasOvertime = entry != null && entry.overtimeHours > 0;
-    final pillColor = effectiveShift.badgeColor;
+    final pillColor =
+        isPublicHolidayOff ? theme.danger : effectiveShift.badgeColor;
     final isToday = date.year == DateTime.now().year &&
         date.month == DateTime.now().month &&
         date.day == DateTime.now().day;
@@ -341,20 +349,24 @@ class _CalendarScreenState extends State<CalendarScreen> {
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(
-                  effectiveShift == ShiftType.off
-                      ? ctrl.trEn('İzin', 'Off')
-                      : (effectiveShift == ShiftType.watch24
-                          ? ctrl.trEn('Nöbet', '24h')
-                          : effectiveShift.label),
+                  isPublicHolidayOff
+                      ? ctrl.trEn('Tatil', 'Holiday')
+                      : (effectiveShift == ShiftType.off
+                          ? ctrl.trEn('İzin', 'Off')
+                          : (effectiveShift == ShiftType.watch24
+                              ? ctrl.trEn('Nöbet', '24h')
+                              : effectiveShift.label)),
                   maxLines: 1,
                   style: TextStyle(
                     color: hasExplicitShift
                         ? Colors.white
                         : (theme.isDark
                             ? Colors.white
-                            : (effectiveShift == ShiftType.off
-                                ? const Color(0xFF065F46)
-                                : const Color(0xFF0C4A6E))),
+                            : (isPublicHolidayOff
+                                ? theme.danger
+                                : (effectiveShift == ShiftType.off
+                                    ? const Color(0xFF065F46)
+                                    : const Color(0xFF0C4A6E)))),
                     fontSize: 9.2,
                     fontWeight: FontWeight.w900,
                   ),
