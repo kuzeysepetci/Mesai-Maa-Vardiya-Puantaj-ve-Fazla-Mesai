@@ -79,7 +79,7 @@ void showQuickCustomizeSheet(BuildContext context, AppController controller) {
                                   'Quick Salary, Sector & Custom Items'),
                               style: TextStyle(
                                 fontSize: 16.5,
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w700,
                                 color: theme.textPrimary,
                               ),
                             ),
@@ -457,7 +457,7 @@ void showQuickCustomizeSheet(BuildContext context, AppController controller) {
                           Text(
                             '${s.unpaidLeaveDays}G',
                             style: TextStyle(
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w700,
                               color: theme.textPrimary,
                             ),
                           ),
@@ -510,7 +510,7 @@ void showQuickCustomizeSheet(BuildContext context, AppController controller) {
                           ),
                           style: TextStyle(
                             fontSize: 16,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                             color: theme.primary,
                           ),
                         ),

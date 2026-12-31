@@ -89,7 +89,7 @@ Future<void> maybeShowSmartReviewSheet(
                                 'Hesaplama deneyiminizi puanlayın',
                                 style: TextStyle(
                                   fontSize: 17,
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w700,
                                   letterSpacing: -0.3,
                                   color: theme.textPrimary,
                                 ),

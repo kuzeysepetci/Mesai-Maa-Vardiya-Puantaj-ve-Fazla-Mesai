@@ -96,7 +96,7 @@ void showPhotoRosterOcrSheet(BuildContext context, AppController controller) {
               title: Text(
                 '${current.day} $monthName ${t("Düzenle", "Edit")}',
                 style: TextStyle(
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                   fontSize: 16,
                   color: theme.textPrimary,
                 ),
@@ -240,7 +240,7 @@ void showPhotoRosterOcrSheet(BuildContext context, AppController controller) {
                                   text: TextSpan(
                                     style: const TextStyle(
                                       fontSize: 16.5,
-                                      fontWeight: FontWeight.w900,
+                                      fontWeight: FontWeight.w700,
                                       letterSpacing: -0.2,
                                     ),
                                     children: [
@@ -279,7 +279,7 @@ void showPhotoRosterOcrSheet(BuildContext context, AppController controller) {
                                     style: TextStyle(
                                       color: Color(0xFFBAE6FD),
                                       fontSize: 9,
-                                      fontWeight: FontWeight.w900,
+                                      fontWeight: FontWeight.w700,
                                       letterSpacing: 0.6,
                                     ),
                                   ),
@@ -320,7 +320,7 @@ void showPhotoRosterOcrSheet(BuildContext context, AppController controller) {
                             style: TextStyle(
                               fontSize: 20,
                               height: 1.2,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w700,
                               letterSpacing: -0.4,
                               color: theme.textPrimary,
                             ),
@@ -838,7 +838,7 @@ void showPhotoRosterOcrSheet(BuildContext context, AppController controller) {
                                           '${item.day}',
                                           style: TextStyle(
                                             fontSize: 10,
-                                            fontWeight: FontWeight.w900,
+                                            fontWeight: FontWeight.w700,
                                             color: theme.textPrimary,
                                           ),
                                         ),
@@ -846,7 +846,7 @@ void showPhotoRosterOcrSheet(BuildContext context, AppController controller) {
                                           item.shift.shortCode,
                                           style: TextStyle(
                                             fontSize: 10.5,
-                                            fontWeight: FontWeight.w900,
+                                            fontWeight: FontWeight.w700,
                                             color: item.shift.badgeColor,
                                           ),
                                         ),
@@ -855,7 +855,7 @@ void showPhotoRosterOcrSheet(BuildContext context, AppController controller) {
                                             '+${item.overtime.toStringAsFixed(item.overtime % 1 == 0 ? 0 : 1)}s',
                                             style: TextStyle(
                                               fontSize: 8.5,
-                                              fontWeight: FontWeight.w900,
+                                              fontWeight: FontWeight.w700,
                                               color: theme.secondary,
                                             ),
                                           ),
@@ -888,7 +888,7 @@ void showPhotoRosterOcrSheet(BuildContext context, AppController controller) {
                                   t('Doğrula ve $monthName Takvimine Aktar',
                                       'Confirm & Import to $monthName'),
                                   style: const TextStyle(
-                                      fontWeight: FontWeight.w900,
+                                      fontWeight: FontWeight.w700,
                                       fontSize: 14),
                                 ),
                               ),

@@ -182,7 +182,7 @@ class AppToastCard extends StatelessWidget {
                     style: TextStyle(
                       color: textCol,
                       fontSize: 12.5,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                       letterSpacing: -0.1,
                     ),
                   ),

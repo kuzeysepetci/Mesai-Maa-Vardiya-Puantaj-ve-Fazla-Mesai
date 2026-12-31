@@ -610,7 +610,7 @@ class _LiquidPulseClockRingState extends State<LiquidPulseClockRing>
                       _formatDuration(widget.elapsedSeconds),
                       style: TextStyle(
                         fontSize: 26,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w800,
                         letterSpacing: 0.5,
                         fontFeatures: const [FontFeature.tabularFigures()],
                         color: widget.theme.textPrimary,
@@ -786,7 +786,7 @@ class AnimatedRadialGauge extends StatelessWidget {
                     centerValue,
                     style: TextStyle(
                       fontSize: 16.5,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                       fontFeatures: const [FontFeature.tabularFigures()],
                       color: theme.textPrimary,
                     ),

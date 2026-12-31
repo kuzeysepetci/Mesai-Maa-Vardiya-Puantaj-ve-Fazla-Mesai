@@ -749,7 +749,7 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                                   'PRO',
                                   style: TextStyle(
                                     fontSize: 9.5,
-                                    fontWeight: FontWeight.w900,
+                                    fontWeight: FontWeight.w700,
                                     color: theme.secondary,
                                   ),
                                 ),
@@ -1213,7 +1213,7 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                       'KUZEY STUDIO',
                       style: TextStyle(
                         fontSize: 12,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                         letterSpacing: 0.9,
                         color: theme.secondary,
                       ),
@@ -1532,7 +1532,7 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                           : 'KUZEY STUDIO  •  2027 LANSMAN AVANTAJI',
                       style: const TextStyle(
                         color: Color(0xFF6EE7B7),
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                         fontSize: 10.5,
                         letterSpacing: 0.9,
                       ),
@@ -1543,7 +1543,7 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                           : 'Mesai & Maaş PRO Kurumsal Paket',
                       style: const TextStyle(
                         color: Colors.white,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                         fontSize: 16.5,
                         letterSpacing: -0.2,
                       ),
@@ -1567,7 +1567,7 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                     style: TextStyle(
                       color: Color(0xFF6EE7B7),
                       fontSize: 10,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
@@ -1607,7 +1607,7 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                   label: const Text(
                     'PRO Paketleri İncele',
                     style: TextStyle(
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                       fontSize: 12.5,
                     ),
                   ),
@@ -1839,7 +1839,7 @@ void showProPaywallModal(
                       textAlign: TextAlign.end,
                       style: TextStyle(
                         fontSize: 10.8,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                         color: theme.primary,
                       ),
                     ),
@@ -1902,7 +1902,7 @@ void showProPaywallModal(
                                   contextTitle,
                                   style: TextStyle(
                                     fontSize: 12,
-                                    fontWeight: FontWeight.w900,
+                                    fontWeight: FontWeight.w700,
                                     color: theme.primary,
                                   ),
                                 ),
@@ -1939,7 +1939,7 @@ void showProPaywallModal(
                               'MESAİ & MAAŞ 2027 PRO',
                               style: TextStyle(
                                 fontSize: 10,
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w700,
                                 letterSpacing: 0.8,
                                 color: theme.secondary,
                               ),
@@ -1950,7 +1950,7 @@ void showProPaywallModal(
                               style: TextStyle(
                                 fontSize: 16.5,
                                 height: 1.22,
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w700,
                                 color: theme.textPrimary,
                               ),
                             ),
@@ -1983,7 +1983,7 @@ void showProPaywallModal(
                                 'ÖZELLİK',
                                 style: TextStyle(
                                   fontSize: 9.5,
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w700,
                                   color: theme.textSecondary,
                                 ),
                               ),
@@ -1995,7 +1995,7 @@ void showProPaywallModal(
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   fontSize: 9.5,
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w700,
                                   color: theme.textSecondary,
                                 ),
                               ),
@@ -2007,7 +2007,7 @@ void showProPaywallModal(
                                 textAlign: TextAlign.end,
                                 style: TextStyle(
                                   fontSize: 9.5,
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w700,
                                   color: theme.primary,
                                 ),
                               ),
@@ -2094,7 +2094,7 @@ void showProPaywallModal(
                                             style: const TextStyle(
                                               color: Colors.white,
                                               fontSize: 8.8,
-                                              fontWeight: FontWeight.w900,
+                                              fontWeight: FontWeight.w700,
                                             ),
                                           ),
                                         ),
@@ -2127,7 +2127,7 @@ void showProPaywallModal(
                                 Text(
                                   plans[i].$3,
                                   style: TextStyle(
-                                    fontWeight: FontWeight.w900,
+                                    fontWeight: FontWeight.w700,
                                     fontSize: 13.5,
                                     color: theme.primary,
                                   ),
@@ -2181,7 +2181,7 @@ void showProPaywallModal(
                                 ? 'Reklamları Kapat (${plans[1].$3})'
                                 : 'Seçili Paketi Aç (${plans[selectedPlan].$3})'),
                         style: const TextStyle(
-                            fontWeight: FontWeight.w900, fontSize: 14),
+                            fontWeight: FontWeight.w700, fontSize: 14),
                       ),
                     ),
                   ),

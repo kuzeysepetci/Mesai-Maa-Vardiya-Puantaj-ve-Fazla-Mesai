@@ -83,7 +83,7 @@ void showShiftSwapSheet(BuildContext context, AppController controller) {
                       t('Vardiya Takası & Devir', 'Offer or Swap Shift'),
                       style: TextStyle(
                         fontSize: 19,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                         letterSpacing: -0.3,
                         color: theme.textPrimary,
                       ),
@@ -393,7 +393,7 @@ void showShiftSwapSheet(BuildContext context, AppController controller) {
                       child: Text(
                         t('Takası Kaydet ve Takvime İşle', 'Save Shift Swap'),
                         style: const TextStyle(
-                            fontWeight: FontWeight.w900, fontSize: 14),
+                            fontWeight: FontWeight.w700, fontSize: 14),
                       ),
                     ),
                   ),

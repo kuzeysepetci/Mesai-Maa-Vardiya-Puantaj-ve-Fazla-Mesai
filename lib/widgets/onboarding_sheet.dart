@@ -134,7 +134,7 @@ void showQuickOnboardingSheet(
                           'ADIM ${step + 1} / 3',
                           style: TextStyle(
                             fontSize: 10.5,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                             letterSpacing: 0.6,
                             color: theme.primary,
                           ),
@@ -191,7 +191,7 @@ void showQuickOnboardingSheet(
                       'Mesleğini Seç veya Yaz',
                       style: TextStyle(
                         fontSize: 19.5,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                         letterSpacing: -0.3,
                         color: theme.textPrimary,
                       ),
@@ -298,7 +298,7 @@ void showQuickOnboardingSheet(
                         label: const Text(
                           'Devam Et',
                           style: TextStyle(
-                              fontWeight: FontWeight.w900, fontSize: 14.5),
+                              fontWeight: FontWeight.w700, fontSize: 14.5),
                         ),
                       ),
                     ),
@@ -309,7 +309,7 @@ void showQuickOnboardingSheet(
                       'Maaş & Çalışma Düzenin',
                       style: TextStyle(
                         fontSize: 19.5,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                         letterSpacing: -0.3,
                         color: theme.textPrimary,
                       ),
@@ -456,7 +456,7 @@ void showQuickOnboardingSheet(
                           setSheetState(() => modeConvertNotice = null),
                       style: TextStyle(
                         fontSize: 18,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                         color: theme.textPrimary,
                       ),
                       decoration: InputDecoration(
@@ -628,7 +628,7 @@ void showQuickOnboardingSheet(
                             label: const Text(
                               'Özeti Gör',
                               style: TextStyle(
-                                  fontWeight: FontWeight.w900, fontSize: 14),
+                                  fontWeight: FontWeight.w700, fontSize: 14),
                             ),
                           ),
                         ),
@@ -641,7 +641,7 @@ void showQuickOnboardingSheet(
                       'Kişisel Bordron Hazır',
                       style: TextStyle(
                         fontSize: 19.5,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                         letterSpacing: -0.3,
                         color: theme.textPrimary,
                       ),
@@ -739,7 +739,7 @@ void showQuickOnboardingSheet(
                             label: const Text(
                               'Kendi Bordromu Başlat',
                               style: TextStyle(
-                                  fontWeight: FontWeight.w900, fontSize: 14.5),
+                                  fontWeight: FontWeight.w700, fontSize: 14.5),
                             ),
                           ),
                         ),

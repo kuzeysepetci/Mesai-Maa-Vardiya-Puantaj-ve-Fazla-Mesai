@@ -149,7 +149,7 @@ void showWidgetCenterSheet(BuildContext context, AppController controller) {
                                   'Home Screen Widgets'),
                               style: TextStyle(
                                 fontSize: 16.5,
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w700,
                                 color: theme.textPrimary,
                               ),
                             ),
@@ -207,7 +207,7 @@ void showWidgetCenterSheet(BuildContext context, AppController controller) {
                                     style: const TextStyle(
                                       color: Colors.white,
                                       fontSize: 13,
-                                      fontWeight: FontWeight.w900,
+                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
                                   Text(
@@ -356,7 +356,7 @@ void showWidgetCenterSheet(BuildContext context, AppController controller) {
                                     '$dNum',
                                     style: TextStyle(
                                       fontSize: 7.5,
-                                      fontWeight: FontWeight.w900,
+                                      fontWeight: FontWeight.w700,
                                       color: isToday
                                           ? const Color(0xFF0F172A)
                                           : Colors.white,
@@ -411,7 +411,7 @@ void showWidgetCenterSheet(BuildContext context, AppController controller) {
                               style: const TextStyle(
                                 color: Color(0xFF6EE7B7),
                                 fontSize: 10,
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w700,
                                 letterSpacing: 0.6,
                               ),
                             ),
@@ -480,7 +480,7 @@ void showWidgetCenterSheet(BuildContext context, AppController controller) {
                         'Customize Visible Overview Modules'),
                     style: TextStyle(
                       fontSize: 13,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                       color: theme.textPrimary,
                     ),
                   ),
@@ -547,7 +547,7 @@ Widget _widgetLegendRow(Color dotColor, String label, String count) {
         style: const TextStyle(
           color: Colors.white,
           fontSize: 11.5,
-          fontWeight: FontWeight.w900,
+          fontWeight: FontWeight.w700,
           fontFeatures: [FontFeature.tabularFigures()],
         ),
       ),
@@ -578,7 +578,7 @@ Widget _dayStackPill({
             style: TextStyle(
               color: fg,
               fontSize: 10.5,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ),

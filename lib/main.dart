@@ -244,7 +244,7 @@ class _LaunchSplashWrapperState extends State<_LaunchSplashWrapper> {
                                   style: TextStyle(
                                     color: Color(0xFF6EE7B7),
                                     fontSize: 10,
-                                    fontWeight: FontWeight.w900,
+                                    fontWeight: FontWeight.w700,
                                     letterSpacing: 1.0,
                                   ),
                                 ),
@@ -256,7 +256,7 @@ class _LaunchSplashWrapperState extends State<_LaunchSplashWrapper> {
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 25,
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w800,
                                   letterSpacing: -0.5,
                                 ),
                               ),
@@ -442,7 +442,7 @@ class _MainShellPageState extends State<MainShellPage> {
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: 16.5,
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w700,
                                   letterSpacing: -0.3,
                                   color: theme.textPrimary,
                                 ),
@@ -476,7 +476,7 @@ class _MainShellPageState extends State<MainShellPage> {
                               ctrl.isEnglish ? 'EN' : 'TR',
                               style: TextStyle(
                                 fontSize: 10.5,
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w700,
                                 letterSpacing: 0.4,
                                 color: theme.primary,
                               ),
@@ -569,7 +569,7 @@ class _MainShellPageState extends State<MainShellPage> {
                           t('PRO Aç', 'Unlock PRO'),
                           style: TextStyle(
                             fontSize: 11.5,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                             color: theme.primary,
                           ),
                         ),
@@ -739,7 +739,7 @@ class _MainShellPageState extends State<MainShellPage> {
                     t('Hızlı Menü & Akıllı Araçlar', 'Quick Menu & Tools'),
                     style: TextStyle(
                       fontSize: 16.5,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                       color: theme.textPrimary,
                     ),
                   ),

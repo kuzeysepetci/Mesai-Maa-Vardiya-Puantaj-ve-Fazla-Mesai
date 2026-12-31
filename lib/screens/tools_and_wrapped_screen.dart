@@ -152,7 +152,7 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                             'Belgede Görünecek Bilgiler',
                             style: TextStyle(
                               fontSize: 17,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w700,
                               letterSpacing: -0.3,
                               color: theme.textPrimary,
                             ),
@@ -766,7 +766,7 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                   style: TextStyle(
                     color: accent,
                     fontSize: 12,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
@@ -799,7 +799,7 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                 style: const TextStyle(
                   color: Color(0xFF08203E),
                   fontSize: 10.2,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                   letterSpacing: 0.4,
                 ),
               ),
@@ -840,7 +840,7 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                             style: TextStyle(
                               color: Colors.white.withValues(alpha: 0.92),
                               fontSize: 10.5,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w700,
                               letterSpacing: 0.8,
                             ),
                           ),
@@ -882,7 +882,7 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 31,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w800,
                               letterSpacing: -0.6,
                               fontFeatures: [FontFeature.tabularFigures()],
                             ),
@@ -1036,7 +1036,7 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                                             style: TextStyle(
                                               color: Colors.white,
                                               fontSize: 11.2,
-                                              fontWeight: FontWeight.w900,
+                                              fontWeight: FontWeight.w700,
                                               letterSpacing: 0.5,
                                             ),
                                           ),
@@ -1354,7 +1354,7 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                                               color: Color(0xFFD1FAE5),
                                               fontSize: 10.2,
                                               height: 1.25,
-                                              fontWeight: FontWeight.w900,
+                                              fontWeight: FontWeight.w700,
                                               letterSpacing: 0.4,
                                             ),
                                           ),
@@ -1370,7 +1370,7 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                                               style: const TextStyle(
                                                 color: Colors.white,
                                                 fontSize: 19,
-                                                fontWeight: FontWeight.w900,
+                                                fontWeight: FontWeight.w700,
                                                 fontFeatures: [
                                                   FontFeature.tabularFigures()
                                                 ],
@@ -1481,7 +1481,7 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                                       color: const Color(0xFF08203E)
                                           .withValues(alpha: 0.055),
                                       fontSize: 17.5,
-                                      fontWeight: FontWeight.w900,
+                                      fontWeight: FontWeight.w700,
                                       letterSpacing: 0.5,
                                     ),
                                   ),
@@ -1797,7 +1797,7 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                       : (credits > 0 ? '$credits FİLİGRANSIZ HAK' : 'STANDART'),
                   style: TextStyle(
                     fontSize: 9.5,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                     color: isPro
                         ? theme.primary
                         : (credits > 0 ? theme.accent : theme.secondary),
@@ -2028,7 +2028,7 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                   isPro ? 'PRO AKTİF' : 'PRO',
                   style: TextStyle(
                     fontSize: 9.5,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                     color: theme.secondary,
                   ),
                 ),

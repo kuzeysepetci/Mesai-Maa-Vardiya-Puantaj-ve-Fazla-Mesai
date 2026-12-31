@@ -87,7 +87,7 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
                         '2027 Kümülatif Gelir Vergisi & İstisna Radarı',
                         style: TextStyle(
                           color: Colors.white,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                           fontSize: 15.5,
                         ),
                       ),
@@ -256,7 +256,7 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
                         ),
                         child: const Text(
                           'Aç',
-                          style: TextStyle(fontWeight: FontWeight.w900),
+                          style: TextStyle(fontWeight: FontWeight.w700),
                         ),
                       ),
                     ],
@@ -596,7 +596,7 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
                           label: const Text(
                             'Resmi İK Dilekçesini Oluştur (PRO)',
                             style: TextStyle(
-                                fontWeight: FontWeight.w900, fontSize: 12),
+                                fontWeight: FontWeight.w700, fontSize: 12),
                           ),
                         ),
                       ),

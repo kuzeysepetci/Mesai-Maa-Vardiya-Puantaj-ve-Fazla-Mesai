@@ -322,7 +322,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   '${date.day}',
                   style: TextStyle(
                     fontSize: 12.2,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                     color: holiday != null
                         ? theme.danger
                         : (isWeekend
@@ -368,7 +368,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                     ? const Color(0xFF065F46)
                                     : const Color(0xFF0C4A6E)))),
                     fontSize: 9.2,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
@@ -380,7 +380,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   '+${entry.overtimeHours.toStringAsFixed(entry.overtimeHours % 1 == 0 ? 0 : 1)}s',
                   style: TextStyle(
                     fontSize: 9.5,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                     color: theme.secondary,
                   ),
                 ),
@@ -459,7 +459,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           child: Text(
                             log.dateKey.substring(8),
                             style: TextStyle(
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w700,
                               fontSize: 12,
                               color: theme.textPrimary,
                             ),
@@ -490,7 +490,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         Text(
                           '+${formatTL(log.overtimeHours * hourly * log.multiplier + log.bonusAmount, decimals: 0)}',
                           style: TextStyle(
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                             fontSize: 13,
                             color: theme.primary,
                           ),
@@ -647,7 +647,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           '${b.annualLeaveNeededDays % 1 == 0 ? b.annualLeaveNeededDays.toInt().toString() : b.annualLeaveNeededDays.toString().replaceAll(".", ",")} Gün İzin → ${b.totalVacationDays} Gün',
                           style: TextStyle(
                             fontSize: 10,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                             color: theme.primary,
                           ),
                         ),
@@ -692,7 +692,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
               '${PayrollEngine2027.turkishMonths[month - 1]} $year',
               style: TextStyle(
                 fontSize: 18,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w700,
                 color: theme.textPrimary,
               ),
             ),
@@ -736,7 +736,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       'BETA',
                       style: TextStyle(
                         fontSize: 8.5,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                         letterSpacing: 0.4,
                         color: theme.primary,
                       ),
@@ -1191,7 +1191,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           '${date.day} ${PayrollEngine2027.turkishMonths[date.month - 1]} ${date.year}',
                           style: TextStyle(
                             fontSize: 18,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                             color: theme.textPrimary,
                           ),
                         ),
@@ -1206,7 +1206,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           child: Text(
                             '+${formatTL(estPay)}',
                             style: TextStyle(
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w700,
                               color: theme.primary,
                             ),
                           ),
@@ -1269,7 +1269,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           '${draft.overtimeHours.toStringAsFixed(1)} ${t("Saat", "h")}',
                           style: TextStyle(
                             fontSize: 15,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                             color: theme.secondary,
                           ),
                         ),
@@ -1490,7 +1490,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                             'Smart Shift Rotation Wizard'),
                         style: TextStyle(
                           fontSize: 17,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                           color: theme.textPrimary,
                         ),
                       ),

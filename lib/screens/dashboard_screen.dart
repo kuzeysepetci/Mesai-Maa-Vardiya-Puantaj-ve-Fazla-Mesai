@@ -407,7 +407,7 @@ class DashboardScreen extends StatelessWidget {
                 icon: const Icon(Icons.workspace_premium_rounded, size: 14),
                 label: const Text(
                   'PRO',
-                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5),
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 11.5),
                 ),
                 style: FilledButton.styleFrom(
                   backgroundColor: theme.secondary,
@@ -431,7 +431,7 @@ class DashboardScreen extends StatelessWidget {
                   'PRO',
                   style: TextStyle(
                     fontSize: 10.5,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                     letterSpacing: 0.5,
                     color: theme.primary,
                   ),
@@ -633,7 +633,7 @@ class DashboardScreen extends StatelessWidget {
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 33,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w800,
                         letterSpacing: -0.7,
                         fontFeatures: [FontFeature.tabularFigures()],
                       ),
@@ -909,7 +909,7 @@ class DashboardScreen extends StatelessWidget {
               '$remainingLeave / $totalLeave ${t("Gün", "Days")}',
               style: TextStyle(
                 fontSize: 17,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w700,
                 color: theme.textPrimary,
               ),
             ),
@@ -1002,7 +1002,7 @@ class DashboardScreen extends StatelessWidget {
               t('%70 AVANTAJ', '70% VALUE'),
               style: TextStyle(
                 fontSize: 10.5,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w700,
                 color: theme.secondary,
               ),
             ),
@@ -1335,7 +1335,7 @@ class DashboardScreen extends StatelessWidget {
                               : t('Bugün Dinlenme Günü', 'Day Off Today'),
                           style: TextStyle(
                             fontSize: 18,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                             letterSpacing: -0.4,
                             color: theme.textPrimary,
                           ),
@@ -1380,7 +1380,7 @@ class DashboardScreen extends StatelessWidget {
                             : glance.nextShiftText,
                         style: TextStyle(
                           fontSize: 14.5,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                           fontFeatures: const [FontFeature.tabularFigures()],
                           color: theme.textPrimary,
                         ),
@@ -1493,7 +1493,7 @@ class DashboardScreen extends StatelessWidget {
                                   : '0s'),
                           style: TextStyle(
                             fontSize: 14,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                             color: theme.textPrimary,
                           ),
                         ),
@@ -1523,7 +1523,7 @@ class DashboardScreen extends StatelessWidget {
                           formatTL(dailyEst, decimals: 0, masked: masked),
                           style: TextStyle(
                             fontSize: 14.5,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                             fontFeatures: const [FontFeature.tabularFigures()],
                             color: theme.textPrimary,
                           ),
@@ -1565,7 +1565,7 @@ class DashboardScreen extends StatelessWidget {
                 t('Hızlı İşlemler', 'Quick Actions'),
                 style: TextStyle(
                   fontSize: 16.5,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                   letterSpacing: -0.3,
                   color: theme.textPrimary,
                 ),
@@ -2153,7 +2153,7 @@ class DashboardScreen extends StatelessWidget {
                       t('Bu Hafta', 'This Week'),
                       style: TextStyle(
                         fontSize: 16.5,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                         letterSpacing: -0.3,
                         color: theme.textPrimary,
                       ),
@@ -2219,7 +2219,7 @@ class DashboardScreen extends StatelessWidget {
                       '$weekShiftCount ${t("Gün", "Days")}',
                       style: TextStyle(
                         fontSize: 14,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                         color: theme.textPrimary,
                       ),
                     ),
@@ -2244,7 +2244,7 @@ class DashboardScreen extends StatelessWidget {
                       '${weekHours.toStringAsFixed(1)}s',
                       style: TextStyle(
                         fontSize: 14,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                         color: theme.textPrimary,
                       ),
                     ),
@@ -2269,7 +2269,7 @@ class DashboardScreen extends StatelessWidget {
                       formatTL(weeklyEstPay, decimals: 0, masked: masked),
                       style: TextStyle(
                         fontSize: 14,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                         fontFeatures: const [FontFeature.tabularFigures()],
                         color: theme.accent,
                       ),
@@ -2329,7 +2329,7 @@ class DashboardScreen extends StatelessWidget {
                                 '$dNum',
                                 style: TextStyle(
                                   fontSize: 12.5,
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w700,
                                   color: theme.textPrimary,
                                 ),
                               ),
@@ -2352,7 +2352,7 @@ class DashboardScreen extends StatelessWidget {
                                             : effectiveShift.label),
                                     style: const TextStyle(
                                       fontSize: 9,
-                                      fontWeight: FontWeight.w900,
+                                      fontWeight: FontWeight.w700,
                                       color: Colors.white,
                                     ),
                                   ),
