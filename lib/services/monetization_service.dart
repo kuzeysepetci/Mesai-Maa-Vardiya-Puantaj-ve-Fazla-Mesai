@@ -50,24 +50,34 @@ class MonetizationService {
     }
 
     // 2. Google Play Billing / App Store IAP dinleyicisini başlat
+    await _ensureStoreConnected(silentRestore: true);
+  }
+
+  Future<bool> _ensureStoreConnected({bool silentRestore = false}) async {
+    if (!MonetizationConfig.isMobilePlatform) return false;
+    if (_storeAvailable && _purchaseSub != null) return true;
     try {
       final iap = InAppPurchase.instance;
       _storeAvailable = await iap.isAvailable();
       if (_storeAvailable) {
-        _purchaseSub = iap.purchaseStream.listen(
+        _purchaseSub ??= iap.purchaseStream.listen(
           _handlePurchaseUpdates,
           onError: (Object err) {
             debugPrint('IAP stream error: $err');
           },
         );
         await refreshStoreProducts();
-        // Telefon değişimi veya yeniden kurulumda mevcut PRO/Reklamsız lisansını sessizce kurtar
-        unawaited(iap.restorePurchases().catchError((Object e) {
-          debugPrint('Silent restore skipped: $e');
-        }));
+        if (silentRestore) {
+          // Telefon değişimi veya yeniden kurulumda mevcut PRO/Reklamsız lisansını sessizce kurtar
+          unawaited(iap.restorePurchases().catchError((Object e) {
+            debugPrint('Silent restore skipped: $e');
+          }));
+        }
       }
+      return _storeAvailable;
     } catch (e) {
       debugPrint('IAP init skipped: $e');
+      return false;
     }
   }
 
@@ -99,6 +109,9 @@ class MonetizationService {
   Future<bool> buyProduct(String productId) async {
     if (!MonetizationConfig.isMobilePlatform) {
       return false; // Web/Chrome test önizleme
+    }
+    if (!_storeAvailable) {
+      await _ensureStoreConnected();
     }
     if (!_storeAvailable) {
       _onStatusMessage?.call(
@@ -151,14 +164,30 @@ class MonetizationService {
 
   /// Google Play ve App Store politikası gereği ZORUNLU "Satın Alımları Geri Yükle"
   Future<void> restorePurchases() async {
-    if (!MonetizationConfig.isMobilePlatform || !_storeAvailable) {
+    if (!MonetizationConfig.isMobilePlatform) {
       _onStatusMessage?.call(
         'Satın alım geri yükleme yalnızca Google Play / App Store yüklü mobil cihazda çalışır.',
       );
       return;
     }
-    await InAppPurchase.instance.restorePurchases();
-    _onStatusMessage?.call('Mağaza satın alım kayıtları kontrol ediliyor...');
+    if (!_storeAvailable) {
+      await _ensureStoreConnected();
+    }
+    if (!_storeAvailable) {
+      _onStatusMessage?.call(
+        'Google Play mağaza bağlantısı kurulamadı. İnternet bağlantınızı kontrol edip tekrar deneyin.',
+      );
+      return;
+    }
+    try {
+      await InAppPurchase.instance.restorePurchases();
+      _onStatusMessage?.call('Mağaza satın alım kayıtları kontrol ediliyor...');
+    } catch (e) {
+      debugPrint('IAP restorePurchases error: $e');
+      _onStatusMessage?.call(
+        'Satın alımlar şu an kontrol edilemedi. Lütfen daha sonra tekrar deneyin.',
+      );
+    }
   }
 
   Future<void> _handlePurchaseUpdates(List<PurchaseDetails> purchases) async {
@@ -363,12 +392,19 @@ class _RealAdBannerWidgetState extends State<RealAdBannerWidget> {
         size: AdSize.banner,
         request: const AdRequest(),
         listener: BannerAdListener(
-          onAdLoaded: (_) {
-            if (mounted) setState(() => _loaded = true);
+          onAdLoaded: (ad) {
+            if (!mounted) {
+              ad.dispose();
+              return;
+            }
+            setState(() => _loaded = true);
           },
           onAdFailedToLoad: (ad, err) {
             ad.dispose();
             _bannerAd = null;
+            if (mounted && _loaded) {
+              setState(() => _loaded = false);
+            }
           },
         ),
       )..load();
