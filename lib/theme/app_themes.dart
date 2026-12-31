@@ -52,65 +52,11 @@ class AppThemePreset {
       onSurface: textPrimary,
     );
 
-    final baseTypography = isDark
-        ? Typography.material2021().white
-        : Typography.material2021().black;
-    final fintechTextTheme = baseTypography.copyWith(
-      displayLarge: baseTypography.displayLarge?.copyWith(
-        color: textPrimary,
-        fontWeight: FontWeight.w900,
-        letterSpacing: -1.1,
-        fontFeatures: const [FontFeature.tabularFigures()],
-      ),
-      displayMedium: baseTypography.displayMedium?.copyWith(
-        color: textPrimary,
-        fontWeight: FontWeight.w900,
-        letterSpacing: -0.9,
-        fontFeatures: const [FontFeature.tabularFigures()],
-      ),
-      headlineMedium: baseTypography.headlineMedium?.copyWith(
-        color: textPrimary,
-        fontWeight: FontWeight.w900,
-        letterSpacing: -0.6,
-        fontFeatures: const [FontFeature.tabularFigures()],
-      ),
-      titleLarge: baseTypography.titleLarge?.copyWith(
-        color: textPrimary,
-        fontWeight: FontWeight.w800,
-        letterSpacing: -0.35,
-      ),
-      titleMedium: baseTypography.titleMedium?.copyWith(
-        color: textPrimary,
-        fontWeight: FontWeight.w800,
-        letterSpacing: -0.2,
-      ),
-      bodyLarge: baseTypography.bodyLarge?.copyWith(
-        color: textPrimary,
-        height: 1.38,
-        fontFeatures: const [FontFeature.tabularFigures()],
-      ),
-      bodyMedium: baseTypography.bodyMedium?.copyWith(
-        color: textPrimary,
-        height: 1.36,
-        fontFeatures: const [FontFeature.tabularFigures()],
-      ),
-      bodySmall: baseTypography.bodySmall?.copyWith(
-        color: textSecondary,
-        height: 1.35,
-        fontFeatures: const [FontFeature.tabularFigures()],
-      ),
-      labelLarge: baseTypography.labelLarge?.copyWith(
-        fontWeight: FontWeight.w800,
-        letterSpacing: -0.1,
-      ),
-    );
-
     return ThemeData(
       useMaterial3: true,
       brightness: brightness,
       scaffoldBackgroundColor: Colors.transparent,
       colorScheme: colorScheme,
-      textTheme: fintechTextTheme,
       cardColor: surface,
       dividerColor: cardBorder,
       appBarTheme: AppBarTheme(
