@@ -11,6 +11,7 @@ import '../services/safe_share_helper.dart';
 import '../state/app_controller.dart';
 import '../theme/app_themes.dart';
 import '../widgets/animated_effects.dart';
+import '../widgets/app_toast.dart';
 import '../widgets/brand_logo.dart';
 import '../widgets/onboarding_sheet.dart';
 
@@ -227,7 +228,7 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 1060),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 168),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
             StaggeredReveal(
               index: 0,
@@ -656,24 +657,32 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 14),
-                  SizedBox(
+                  const SizedBox(height: 12),
+                  Container(
                     width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: () {
-                        _scheduleLiveAutoSave(immediate: true);
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                                'Tüm parametreler anında kaydedildi ve 3B Maaş Kartı güncellendi.'),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 11, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: theme.accent.withValues(alpha: 0.09),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                          color: theme.accent.withValues(alpha: 0.25)),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.sync_rounded, size: 15, color: theme.accent),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Tüm değişiklikler anlık kaydedilir ve 3B Maaş Kartına otomatik yansır.',
+                            style: TextStyle(
+                              fontSize: 11.2,
+                              fontWeight: FontWeight.w700,
+                              color: theme.accent,
+                            ),
                           ),
-                        );
-                      },
-                      icon: const Icon(Icons.check_rounded, size: 18),
-                      label: const Text(
-                        'Anında Uygula & Onayla',
-                        style: TextStyle(fontWeight: FontWeight.w800),
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -961,12 +970,12 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
             );
             if (mounted) setState(() {});
             if (v && !granted && context.mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text(
-                    'Bildirim izni eksik; vardiya hatırlatmaları için telefon ayarlarından izin verin.',
-                  ),
-                ),
+              AppToast.show(
+                context,
+                title: 'Bildirim İzni Gerekli',
+                message:
+                    'Vardiya hatırlatmaları için telefon ayarlarından bildirim izni verin.',
+                type: AppToastType.warning,
               );
             }
           },
@@ -1046,12 +1055,12 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                   await PlatformBridge.requestNotificationPermission();
               if (mounted) setState(() {});
               if (!granted && context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      'Bildirim izni eksik; telefon ayarlarından Mesai & Maaş bildirimlerine izin verin.',
-                    ),
-                  ),
+                AppToast.show(
+                  context,
+                  title: 'Bildirim İzni Eksik',
+                  message:
+                      'Telefon ayarlarından Mesai & Maaş bildirimlerine izin verin.',
+                  type: AppToastType.warning,
                 );
                 return;
               }
@@ -1147,16 +1156,20 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
         ),
         const SizedBox(height: 8),
         paramTile(
-          '2027 Asgari Ücret (Brüt / Net)',
-          '${formatTL(PayrollEngine2027.minWageGross2027, decimals: 0)} Brüt • ${formatTL(PayrollEngine2027.minWageNet2027, decimals: 0)} Net',
+          '2027 Asgari Ücret (Resmi Gazete)',
+          '${formatTL(PayrollEngine2027.minWageGross2027, decimals: 2)} Brüt • ${formatTL(PayrollEngine2027.minWageNet2027, decimals: 2)} Net',
         ),
         paramTile(
-          'Gelir Vergisi Dilimleri',
-          '%15 (240B) • %20 (500B) • %27 (1,9M) • %35 (6,7M)',
+          '2027 SGK Prime Esas Kazanç Tavanı (9 Kat)',
+          '${formatTL(PayrollEngine2027.sgkCeilingMonthly2027, decimals: 0)} • Maks. %15 İşçi Primi: ${formatTL(PayrollEngine2027.maxWorkerPremiumMonthly2027, decimals: 2)}',
         ),
         paramTile(
-          'Günlük Yemek İstisnası',
-          '${PayrollEngine2027.dailyMealTaxExemption2027.toStringAsFixed(0)} ₺ / gün + KDV',
+          '2027 Gelir Vergisi Dilimleri',
+          '%15 (240B) • %20 (500B) • %27 (1,9M) • %35 (6,7M) • %40',
+        ),
+        paramTile(
+          'Günlük Yemek & Yol Vergi İstisnası',
+          'Yemek: ${PayrollEngine2027.dailyMealTaxExemption2027.toStringAsFixed(0)} ₺ + KDV (${PayrollEngine2027.dailyMealTaxExemptionInclKdv2027.toStringAsFixed(0)} ₺) • Yol: ${PayrollEngine2027.dailyCommuteTaxExemption2027.toStringAsFixed(0)} ₺',
         ),
         paramTile(
           '2027 Kıdem Tazminatı Tavanı',
@@ -1164,7 +1177,7 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
         ),
         paramTile(
           '4857 Yıllık Mesai Sınırı',
-          '${PayrollEngine2027.legalAnnualOvertimeLimit.toStringAsFixed(0)} saat / yıl (225s baz)',
+          '${PayrollEngine2027.legalAnnualOvertimeLimit.toStringAsFixed(0)} saat / yıl (225s baz • 1,5x / 2,0x)',
         ),
         const SizedBox(height: 4),
         Text(
@@ -1300,14 +1313,13 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
               final ok =
                   widget.controller.importBackupJson(pasteCtrl.text.trim());
               Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    ok
-                        ? 'Yedek verileri başarıyla geri yüklendi.'
-                        : 'Geçersiz yedek formatı.',
-                  ),
-                ),
+              AppToast.show(
+                context,
+                title: ok ? 'Yedek Geri Yüklendi' : 'Hatalı Yedek Dosyası',
+                message: ok
+                    ? 'Tüm bordro ve vardiya verileriniz başarıyla geri yüklendi.'
+                    : 'Geçersiz JSON yedek formatı.',
+                type: ok ? AppToastType.success : AppToastType.error,
               );
             },
             child: const Text('Geri Yükle'),
@@ -1724,12 +1736,12 @@ Future<void> showRewardedWatermarkFreeAd(
   timer?.cancel();
   controller.grantOneWatermarkFreeExport();
   if (context.mounted) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          '+1 tek seferlik filigransız PDF / Excel / PNG paylaşma hakkı tanımlandı!',
-        ),
-      ),
+    AppToast.show(
+      context,
+      title: '+1 Temiz Çıktı Hakkı',
+      message:
+          'Tek seferlik filigransız PDF / Excel / PNG paylaşım hakkı tanımlandı.',
+      type: AppToastType.success,
     );
   }
 }
@@ -2153,15 +2165,14 @@ void showProPaywallModal(
                           Navigator.pop(ctx);
                         }
                         if (!handledByStore && context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                productId ==
-                                        MonetizationConfig.productIdRemoveAds
-                                    ? 'Tüm reklamlar ömür boyu kaldırıldı (Web Test Modu).'
-                                    : 'Mesai & Maaş 2027 PRO etkinleştirildi (Web Test Modu).',
-                              ),
-                            ),
+                          AppToast.show(
+                            context,
+                            title: 'Paket Aktifleştirildi',
+                            message: productId ==
+                                    MonetizationConfig.productIdRemoveAds
+                                ? 'Tüm reklamlar ömür boyu kaldırıldı (Web Test Modu).'
+                                : 'Mesai & Maaş 2027 PRO etkinleştirildi (Web Test Modu).',
+                            type: AppToastType.success,
                           );
                         }
                       },

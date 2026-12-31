@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import '../theme/app_themes.dart';
+import 'app_toast.dart';
 
 String formatTL(double amount, {int decimals = 2, bool masked = false}) {
   if (masked) return '₺ ••••••';
@@ -938,7 +939,7 @@ class _ConfettiBurstOverlayState extends State<ConfettiBurstOverlay>
             },
           ),
         ),
-        // Üst Bildirim Kapsülü
+        // Kurumsal Pastel Üst Bildirim Kartı (Siyah kapsül kaldırıldı; beyaz ikon rozetli + × kapatmalı)
         AnimatedBuilder(
           animation: _islandCtrl,
           builder: (context, _) {
@@ -949,91 +950,30 @@ class _ConfettiBurstOverlayState extends State<ConfettiBurstOverlay>
             final v = _islandCtrl.value;
             double slideT = 1.0;
             if (v < 0.12) {
-              slideT = Curves.easeOutBack.transform(v / 0.12);
+              slideT = Curves.easeOutCubic.transform(v / 0.12);
             } else if (v > 0.86) {
               slideT =
                   Curves.easeInCubic.transform((1.0 - v) / 0.14).clamp(0.0, 1.0);
             }
+            final toastType = AppToast.inferTypeFromText(
+              widget.notificationTitle ?? '',
+              widget.notificationBody ?? '',
+            );
             return SafeArea(
+              bottom: false,
               child: Align(
                 alignment: Alignment.topCenter,
                 child: Transform.translate(
-                  offset: Offset(0, -85 + (97 * slideT)),
+                  offset: Offset(0, -76 + (86 * slideT)),
                   child: Opacity(
                     opacity: slideT.clamp(0.0, 1.0),
                     child: Material(
                       color: Colors.transparent,
-                      child: Container(
-                        constraints: const BoxConstraints(maxWidth: 420),
-                        margin: const EdgeInsets.symmetric(horizontal: 16),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 12),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF090E1A),
-                          borderRadius: BorderRadius.circular(28),
-                          border: Border.all(
-                            color: const Color(0xFF10E898)
-                                .withValues(alpha: 0.55),
-                            width: 1.3,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.55),
-                              blurRadius: 24,
-                              offset: const Offset(0, 10),
-                            ),
-                            BoxShadow(
-                              color: const Color(0xFF10E898)
-                                  .withValues(alpha: 0.20),
-                              blurRadius: 18,
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(8),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF10E898)
-                                    .withValues(alpha: 0.18),
-                                shape: BoxShape.circle,
-                              ),
-                              child: const Icon(
-                                Icons.notifications_active_rounded,
-                                color: Color(0xFF10E898),
-                                size: 18,
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            Flexible(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    widget.notificationTitle!,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 12.5,
-                                    ),
-                                  ),
-                                  if (widget.notificationBody != null)
-                                    Text(
-                                      widget.notificationBody!,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: Color(0xFF94A3B8),
-                                        fontSize: 11.5,
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
+                      child: AppToastCard(
+                        title: widget.notificationTitle,
+                        message: widget.notificationBody ?? '',
+                        type: toastType,
+                        onClose: () => _islandCtrl.stop(),
                       ),
                     ),
                   ),

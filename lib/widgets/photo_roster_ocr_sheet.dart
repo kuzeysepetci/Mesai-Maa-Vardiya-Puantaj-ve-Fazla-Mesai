@@ -314,24 +314,24 @@ void showPhotoRosterOcrSheet(BuildContext context, AppController controller) {
                           ),
                           children: [
                           Text(
-                            t('Harika! Çizelgeni\ntaramaya hazırız',
-                                'Perfect! Everything is\nready to get started'),
+                            t('Vardiya Çizelgesini Tara',
+                                'Scan Shift Roster'),
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              fontSize: 22,
+                              fontSize: 20,
                               height: 1.2,
                               fontWeight: FontWeight.w900,
                               letterSpacing: -0.4,
                               color: theme.textPrimary,
                             ),
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 6),
                           Text(
-                            t('Fotoğraf çek veya çizelge dosyanı seç,\ngerisini biz otomatik yerleştirip halledelim!',
-                                'Take a photo or upload your calendar,\nwe\'ll handle the rest!'),
+                            t('Aylık çizelge fotoğrafını çekin veya galeriden seçin; vardiya ve mesai kayıtlarını otomatik çıkaralım.',
+                                'Take a photo or choose a roster image to automatically extract shifts and overtime.'),
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              fontSize: 12.5,
+                              fontSize: 12.2,
                               height: 1.38,
                               color: theme.textSecondary,
                             ),

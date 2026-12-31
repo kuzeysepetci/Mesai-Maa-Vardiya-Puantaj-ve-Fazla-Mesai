@@ -34,7 +34,18 @@ void main() {
     expect(MonetizationConfig.allProductIds.length, 4);
     expect(MonetizationConfig.useTestAdUnits, isTrue);
 
-    // 2027 Merkezi Mevzuat Brüt -> Net (%14 SGK + %1 İşsizlik = %15) kuruşu kuruşuna tutarlı
+    // 2027 Resmi Gazete (31 Aralık 2026) Kesinleşen Rakamlar Doğrulaması
+    expect(Legislation2027Config.minWageGross2027, 42966.0);
+    expect(Legislation2027Config.minWageNet2027, 36521.10);
+    expect(Legislation2027Config.minWageDailyGross2027, closeTo(1432.20, 0.01));
+    expect(Legislation2027Config.sgkCeilingMonthly2027, 386694.0);
+    expect(
+      Legislation2027Config.maxWorkerPremiumMonthly2027,
+      closeTo(58004.10, 0.01),
+    );
+    expect(Legislation2027Config.dailyMealTaxExemption2027, 380.0);
+    expect(Legislation2027Config.dailyMealTaxExemptionInclKdv2027, 418.0);
+    expect(Legislation2027Config.dailyCommuteTaxExemption2027, 200.0);
     expect(
       Legislation2027Config.minWageNet2027,
       closeTo(Legislation2027Config.minWageGross2027 * 0.85, 0.001),
@@ -46,6 +57,70 @@ void main() {
         0,
       ),
       closeTo(Legislation2027Config.minWageNet2027, 0.01),
+    );
+
+    // 2027 SGK Prime Esas Kazanç Tavanı (386.694 TL -> Maks 58.004,10 TL işçi primi)
+    const highGross = 500000.0;
+    final radarHigh = PayrollEngine2027.simulate12MonthTaxRadar(
+      estimatedMonthlyGross: highGross,
+    );
+    expect(radarHigh.length, 12);
+    final highSummary = PayrollEngine2027.calculatePeriodSummary(
+      year: 2027,
+      month: 1,
+      settings: UserSettings(baseNetSalary: 320000),
+      entries: const {},
+    );
+    expect(highSummary.estimatedGross,
+        greaterThan(Legislation2027Config.sgkCeilingMonthly2027));
+    expect(
+      highSummary.sgkWorkerDeduction + highSummary.unemploymentDeduction,
+      closeTo(Legislation2027Config.maxWorkerPremiumMonthly2027, 0.05),
+    );
+    // 240B / 500B / 1.9M / 6.7M 2027 vergi dilimi geçiş testi
+    expect(PayrollEngine2027.currentBracketPercent(200000), 15);
+    expect(PayrollEngine2027.currentBracketPercent(300000), 20);
+    expect(PayrollEngine2027.currentBracketPercent(1000000), 27);
+    expect(PayrollEngine2027.currentBracketPercent(3000000), 35);
+    expect(PayrollEngine2027.currentBracketPercent(7000000), 40);
+
+    // 1.0x Normal Saatlik vs 1.5x Fazla Mesai ve Gerçek 7 Günlük "Bu Hafta" Hesabı
+    const monthlySalary = 45000.0;
+    final s45 = UserSettings(baseNetSalary: monthlySalary, payCutoffDay: 1);
+    final normalHourly = s45.hourlyNetRateForSalary(monthlySalary); // 200 TL
+    expect(normalHourly, closeTo(200.0, 0.01));
+    expect(normalHourly * 1.5, closeTo(300.0, 0.01));
+    final refMonday = DateTime(2027, 6, 7); // Pazartesi
+    final s45Sum = PayrollEngine2027.calculatePeriodSummary(
+      year: 2027,
+      month: 6,
+      settings: s45,
+      entries: const {},
+    );
+    final weekBase = PayrollEngine2027.calculateWeekBreakdown(
+      weekStart: refMonday,
+      settings: s45,
+      periodSummary: s45Sum,
+      entries: const {},
+    );
+    final keyMon = PayrollEngine2027.formatDateKey(refMonday);
+    final weekWithOt = PayrollEngine2027.calculateWeekBreakdown(
+      weekStart: refMonday,
+      settings: s45,
+      periodSummary: s45Sum,
+      entries: {
+        keyMon: DayWorkEntry(
+          dateKey: keyMon,
+          shift: ShiftType.morning,
+          overtimeHours: 2.0,
+          multiplier: 1.5,
+        ),
+      },
+    );
+    expect(weekWithOt.totalHours - weekBase.totalHours, closeTo(2.0, 0.01));
+    expect(
+      weekWithOt.estimatedPay - weekBase.estimatedPay,
+      closeTo(2.0 * normalHourly * 1.5, 0.5),
     );
 
     // Sınır durum testleri: 0 TL ve dev maaş çökmemeli
@@ -425,7 +500,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 250));
     }
 
-    // Akıllı 5 Yıldız Geri Bildirim BottomSheet taşma testi (360x800 dar ekranda)
+    // Ciddi 5 Yıldızlı Değerlendirme Çekmecesi testi (360x800 dar ekranda)
     tester.view.physicalSize = const Size(360, 800);
     await tester.pumpWidget(MesaiMaas2027App(controller: controller));
     await tester.pump();
@@ -434,9 +509,15 @@ void main() {
     maybeShowSmartReviewSheet(reviewCtx, controller);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Mesai & Maaş 2027 işine yaradı mı?'), findsOneWidget);
-    expect(find.text('Çok Beğendim'), findsOneWidget);
-    expect(find.text('Geliştirilmeli'), findsOneWidget);
+    expect(find.text('Hesaplama deneyiminizi puanlayın'), findsOneWidget);
+    // 2 yıldız seçilince mağazaya gitmeden inline geri bildirim kutusu açılmalı
+    await tester.tap(find.byKey(const ValueKey('review_star_2')));
+    await tester.pump();
+    expect(find.text('Neyi iyileştirelim?'), findsOneWidget);
+    // 5 yıldız seçilince Google Play değerlendirme butonu aktif olmalı
+    await tester.tap(find.byKey(const ValueKey('review_star_5')));
+    await tester.pump();
+    expect(find.text('Google Play\'de Değerlendir'), findsOneWidget);
     expect(tester.takeException(), isNull);
     Navigator.of(reviewCtx).pop();
     await tester.pump();

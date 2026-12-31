@@ -70,7 +70,7 @@ class DashboardScreen extends StatelessWidget {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1060),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 168),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
               children: [
                 StaggeredReveal(
                   index: 0,
@@ -2114,24 +2114,18 @@ class DashboardScreen extends StatelessWidget {
         : ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
     final masked = controller.settings.hideBalances;
     final summary = controller.currentSummary;
-    final weeklyEstPay = summary.netTakeHome / 4.2;
-
-    int weekShiftCount = 0;
-    double weekHours = 0;
-    for (int i = 0; i < 7; i++) {
-      final dNum = (startDay + i).clamp(1, daysInMonth);
-      final d = DateTime(controller.selectedYear, controller.selectedMonth, dNum);
-      final e = controller.entryForDate(d);
-      final eff = e.shift != ShiftType.none
-          ? e.shift
-          : (d.weekday >= DateTime.saturday ? ShiftType.off : ShiftType.morning);
-      if (eff.isWorkingDay) {
-        weekShiftCount++;
-        weekHours += (eff == ShiftType.watch24 ? 24.0 : 7.5) + e.overtimeHours;
-      } else {
-        weekHours += e.overtimeHours;
-      }
-    }
+    final weekStart =
+        DateTime(controller.selectedYear, controller.selectedMonth, startDay);
+    final weekStats = PayrollEngine2027.calculateWeekBreakdown(
+      weekStart: weekStart,
+      settings: controller.settings,
+      periodSummary: summary,
+      entries: controller.entries,
+      remoteHolidays: controller.remoteHolidays,
+    );
+    final weeklyEstPay = weekStats.estimatedPay;
+    final weekShiftCount = weekStats.shiftCount;
+    final weekHours = weekStats.totalHours;
 
     return Container(
       padding: const EdgeInsets.all(16),

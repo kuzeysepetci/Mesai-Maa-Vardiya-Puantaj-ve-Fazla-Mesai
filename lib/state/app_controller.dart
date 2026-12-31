@@ -531,7 +531,11 @@ class AppController extends ChangeNotifier {
     _syncAndroidHomeWidget();
   }
 
-  void applyOccupationPreset(OccupationType occ, {bool applySuggestedBreak = false}) {
+  void applyOccupationPreset(
+    OccupationType occ, {
+    bool applySuggestedBreak = false,
+    bool notify = true,
+  }) {
     updateSettings(
       _settings.copyWith(
         occupation: occ,
@@ -550,13 +554,15 @@ class AppController extends ChangeNotifier {
     );
     _celebrationSignal++;
     notifyListeners();
-    unawaited(dispatchRealNotification(
-      title: trEn(
-        '${occ.label} Profili Uygulandı',
-        '${occ.label} Preset Applied',
-      ),
-      body: occ.shortRuleNote,
-    ));
+    if (notify) {
+      unawaited(dispatchRealNotification(
+        title: trEn(
+          '${occ.label} Profili Uygulandı',
+          '${occ.label} Preset Applied',
+        ),
+        body: occ.shortRuleNote,
+      ));
+    }
   }
 
   void addCustomPayrollItem({
@@ -1060,6 +1066,14 @@ class AppController extends ChangeNotifier {
       _celebrationSignal++;
       notifyListeners();
     }
+    final cutoffLabel = payCutoffDay == 1 ? 'Ayın 1\'i' : 'Ayın $payCutoffDay\'i';
+    unawaited(dispatchRealNotification(
+      title: trEn('Kişisel Bordro Profili Hazır', 'Personal Payroll Ready'),
+      body: trEn(
+        '${_settings.effectiveOccupationLabel} • ${workMode.title} • Hesap kesim: $cutoffLabel',
+        '${_settings.effectiveOccupationLabel} • ${workMode.title} • Cutoff: Day $payCutoffDay',
+      ),
+    ));
   }
 
   void setTheme(String themeId) {

@@ -6,6 +6,7 @@ import '../services/safe_share_helper.dart';
 import '../state/app_controller.dart';
 import '../theme/app_themes.dart';
 import '../widgets/animated_effects.dart';
+import '../widgets/app_toast.dart';
 import 'settings_and_pro_screen.dart';
 
 class TaxAnalyticsScreen extends StatefulWidget {
@@ -62,7 +63,7 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 1060),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 168),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
         StaggeredReveal(
           index: 0,
@@ -133,7 +134,7 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
-                        '2027 Yemek İstisnası: ${PayrollEngine2027.dailyMealTaxExemption2027.toStringAsFixed(0)} ₺/gün + KDV',
+                        '2027 Yemek: ${PayrollEngine2027.dailyMealTaxExemption2027.toStringAsFixed(0)} ₺ + KDV (${PayrollEngine2027.dailyMealTaxExemptionInclKdv2027.toStringAsFixed(0)} ₺) • Yol: ${PayrollEngine2027.dailyCommuteTaxExemption2027.toStringAsFixed(0)} ₺',
                         style: const TextStyle(
                           color: Color(0xFF6EE7B7),
                           fontSize: 10.5,
@@ -558,8 +559,11 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
                               subject: 'Resmi İK Bordro İnceleme Dilekçesi',
                             );
                             if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text(res.message)),
+                              AppToast.show(
+                                context,
+                                title: 'İK Dilekçesi',
+                                message: res.message,
+                                type: AppToastType.success,
                               );
                             }
                           },

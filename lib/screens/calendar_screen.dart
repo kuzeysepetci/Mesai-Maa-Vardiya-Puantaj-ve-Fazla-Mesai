@@ -130,7 +130,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1060),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 168),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
               children: [
                 StaggeredReveal(
                   index: 0,
@@ -313,25 +313,29 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 Text(
                   '${date.day}',
                   style: TextStyle(
-                    fontSize: 11.5,
+                    fontSize: 12.2,
                     fontWeight: FontWeight.w900,
                     color: holiday != null
                         ? theme.danger
-                        : (isWeekend ? theme.secondary : theme.textPrimary),
+                        : (isWeekend
+                            ? (theme.isDark
+                                ? const Color(0xFFFBBF24)
+                                : const Color(0xFFB45309))
+                            : theme.textPrimary),
                   ),
                 ),
                 if (holiday != null)
                   Icon(Icons.star_rounded, size: 10, color: theme.danger),
               ],
             ),
-            // Tam genişlik renkli vardiya etiket çubuğu
+            // Tam genişlik yüksek kontrastlı vardiya etiket çubuğu
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2.2),
+              padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2.5),
               decoration: BoxDecoration(
                 color: hasExplicitShift
                     ? pillColor
-                    : pillColor.withValues(alpha: theme.isDark ? 0.28 : 0.16),
+                    : pillColor.withValues(alpha: theme.isDark ? 0.36 : 0.22),
                 borderRadius: BorderRadius.circular(5),
               ),
               child: FittedBox(
@@ -346,8 +350,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   style: TextStyle(
                     color: hasExplicitShift
                         ? Colors.white
-                        : (theme.isDark ? Colors.white70 : pillColor),
-                    fontSize: 9,
+                        : (theme.isDark
+                            ? Colors.white
+                            : (effectiveShift == ShiftType.off
+                                ? const Color(0xFF065F46)
+                                : const Color(0xFF0C4A6E))),
+                    fontSize: 9.2,
                     fontWeight: FontWeight.w900,
                   ),
                 ),

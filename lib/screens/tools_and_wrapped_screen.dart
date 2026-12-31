@@ -14,6 +14,7 @@ import '../services/xlsx_exporter.dart';
 import '../state/app_controller.dart';
 import '../theme/app_themes.dart';
 import '../widgets/animated_effects.dart';
+import '../widgets/app_toast.dart';
 import '../widgets/brand_logo.dart';
 import '../widgets/smart_review_sheet.dart';
 import 'settings_and_pro_screen.dart';
@@ -70,14 +71,6 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
     return v.isEmpty || v == 'ana iş yerim' || v == 'ana is yerim';
   }
 
-  static String _formalName(UserSettings s) =>
-      _isPlaceholderName(s.fullName) ? '__________________' : s.fullName.trim();
-
-  static String _formalWorkplace(UserSettings s) =>
-      _isPlaceholderWorkplace(s.activeWorkplace.name)
-          ? '__________________'
-          : s.activeWorkplace.name.trim();
-
   /// Türk para formatı: 55.555,00 ₺ (unicode destekliyse ₺, yoksa TL)
   static String _fmtTrCurrency(
     double amount, {
@@ -115,100 +108,185 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
     final deptCtrl = TextEditingController(text: s.department);
     final empCtrl = TextEditingController(text: s.employeeId);
 
-    showDialog<void>(
+    showModalBottomSheet<void>(
       context: context,
-      builder: (dCtx) => AlertDialog(
-        backgroundColor: theme.surface,
-        title: Text(
-          'Belgede Görünecek Bilgiler',
-          style: TextStyle(
-            fontSize: 15.5,
-            fontWeight: FontWeight.w900,
-            color: theme.textPrimary,
+      isScrollControlled: true,
+      backgroundColor: theme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            14,
+            20,
+            MediaQuery.of(ctx).viewInsets.bottom +
+                MediaQuery.of(ctx).viewPadding.bottom +
+                16,
           ),
-        ),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: nameCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Ad Soyad',
-                  hintText: 'Örn. Ahmet Yılmaz',
-                  border: OutlineInputBorder(),
-                  isDense: true,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 38,
+                    height: 4,
+                    margin: const EdgeInsets.only(bottom: 14),
+                    decoration: BoxDecoration(
+                      color: theme.cardBorder,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                controller: wpCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'İş Yeri / Firma Adı',
-                  hintText: 'Örn. Anadolu Üretim A.Ş.',
-                  border: OutlineInputBorder(),
-                  isDense: true,
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Belgede Görünecek Bilgiler',
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: -0.3,
+                              color: theme.textPrimary,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            'PDF, Excel ve PNG puantaj belgelerinin resmi antetine yansıyacak personel bilgileri.',
+                            style: TextStyle(
+                              fontSize: 11.8,
+                              color: theme.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => Navigator.pop(ctx),
+                      icon: Icon(Icons.close_rounded,
+                          size: 20, color: theme.textSecondary),
+                    ),
+                  ],
                 ),
-              ),
-              if (s.hasActivePro) ...[
-                const SizedBox(height: 10),
+                const SizedBox(height: 14),
                 TextField(
-                  controller: deptCtrl,
+                  controller: nameCtrl,
                   decoration: const InputDecoration(
-                    labelText: 'Departman (PRO)',
+                    labelText: 'Ad Soyad',
+                    hintText: 'Örn. Ahmet Yılmaz',
+                    prefixIcon: Icon(Icons.person_outline_rounded, size: 19),
                     border: OutlineInputBorder(),
                     isDense: true,
                   ),
                 ),
                 const SizedBox(height: 10),
                 TextField(
-                  controller: empCtrl,
+                  controller: wpCtrl,
                   decoration: const InputDecoration(
-                    labelText: 'Sicil No (PRO)',
+                    labelText: 'İş Yeri / Firma Adı',
+                    hintText: 'Örn. Anadolu Üretim A.Ş.',
+                    prefixIcon: Icon(Icons.business_outlined, size: 19),
                     border: OutlineInputBorder(),
                     isDense: true,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: deptCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Departman (Opsiyonel)',
+                          prefixIcon:
+                              Icon(Icons.apartment_outlined, size: 18),
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: empCtrl,
+                        decoration: const InputDecoration(
+                          labelText: 'Sicil No (Opsiyonel)',
+                          prefixIcon: Icon(Icons.badge_outlined, size: 18),
+                          border: OutlineInputBorder(),
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF0F172A),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    onPressed: () {
+                      final nextName = nameCtrl.text.trim();
+                      final nextWp = wpCtrl.text.trim();
+                      final updatedWorkplaces = s.workplaces.map((w) {
+                        if (w.id == s.activeWorkplaceId && nextWp.isNotEmpty) {
+                          return WorkplaceProfile(
+                            id: w.id,
+                            name: nextWp,
+                            workMode: w.workMode,
+                            baseNetSalary: w.baseNetSalary,
+                            dailyWage: w.dailyWage,
+                            monthlyAllowances: w.monthlyAllowances,
+                          );
+                        }
+                        return w;
+                      }).toList();
+                      ctrl.updateSettings(
+                        s.copyWith(
+                          fullName: nextName.isNotEmpty ? nextName : s.fullName,
+                          workplaces: updatedWorkplaces,
+                          department: deptCtrl.text.trim(),
+                          employeeId: empCtrl.text.trim(),
+                        ),
+                        protectHistoryOnRaise: false,
+                      );
+                      Navigator.pop(ctx);
+                      AppToast.show(
+                        context,
+                        title: 'Belge Bilgileri Güncellendi',
+                        message:
+                            'Yeni personel ve iş yeri bilgileri PNG, PDF ve Excel çıktısına uygulandı.',
+                        type: AppToastType.success,
+                      );
+                    },
+                    icon: const Icon(Icons.check_rounded, size: 18),
+                    label: const Text(
+                      'Kaydet ve Belgeye Uygula',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13.5,
+                      ),
+                    ),
                   ),
                 ),
               ],
-            ],
+            ),
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dCtx),
-            child: const Text('İptal'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final nextName = nameCtrl.text.trim();
-              final nextWp = wpCtrl.text.trim();
-              final updatedWorkplaces = s.workplaces.map((w) {
-                if (w.id == s.activeWorkplaceId && nextWp.isNotEmpty) {
-                  return WorkplaceProfile(
-                    id: w.id,
-                    name: nextWp,
-                    workMode: w.workMode,
-                    baseNetSalary: w.baseNetSalary,
-                    dailyWage: w.dailyWage,
-                    monthlyAllowances: w.monthlyAllowances,
-                  );
-                }
-                return w;
-              }).toList();
-              ctrl.updateSettings(
-                s.copyWith(
-                  fullName: nextName.isNotEmpty ? nextName : s.fullName,
-                  workplaces: updatedWorkplaces,
-                  department: s.hasActivePro ? deptCtrl.text.trim() : s.department,
-                  employeeId: s.hasActivePro ? empCtrl.text.trim() : s.employeeId,
-                ),
-                protectHistoryOnRaise: false,
-              );
-              Navigator.pop(dCtx);
-            },
-            child: const Text('Uygula'),
-          ),
-        ],
       ),
     );
   }
@@ -245,7 +323,7 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 1060),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 168),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
             // Telefonda kaybolmayı önleyen 2'li Segmented Alt Sekme Seçici
             Container(
@@ -930,128 +1008,214 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            // 1) ÜST KURUMSAL ANTET (Koyu Lacivert / Slate)
+                            // 1) KESKİN KURUMSAL ANTRASİT BAŞLIK ŞERİDİ (Kutu içinde kutu yok)
                             Container(
                               padding:
-                                  const EdgeInsets.fromLTRB(16, 15, 16, 14),
-                              decoration: const BoxDecoration(
-                                gradient: LinearGradient(
-                                  colors: [
-                                    Color(0xFF071B34),
-                                    Color(0xFF0F3460),
-                                  ],
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                ),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                                  const EdgeInsets.fromLTRB(15, 12, 15, 11),
+                              color: const Color(0xFF0F172A),
+                              child: Row(
                                 children: [
-                                  Row(
-                                    children: [
-                                      const BrandLogoMark(
-                                        size: 32,
-                                        primary: Color(0xFF10E898),
-                                        secondary: Color(0xFF38BDF8),
-                                      ),
-                                      const SizedBox(width: 10),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            const Text(
-                                              'AYLIK PUANTAJ VE BORDRO ÖZETİ',
-                                              style: TextStyle(
-                                                color: Colors.white,
-                                                fontSize: 11.2,
-                                                fontWeight: FontWeight.w900,
-                                                letterSpacing: 0.55,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 2),
-                                            Text(
-                                              'Dönem: $periodRangeTr',
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(
-                                                color: Color(0xFF93C5FD),
-                                                fontSize: 10.2,
-                                                fontWeight: FontWeight.w700,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.end,
-                                        children: [
-                                          Text(
-                                            createdDateStr,
-                                            style: const TextStyle(
-                                              color: Color(0xFF6EE7B7),
-                                              fontSize: 10.2,
-                                              fontWeight: FontWeight.w800,
-                                            ),
-                                          ),
-                                          Text(
-                                            docCode,
-                                            style: TextStyle(
-                                              color: Colors.white
-                                                  .withValues(alpha: 0.68),
-                                              fontSize: 8.8,
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ],
+                                  const BrandLogoMark(
+                                    size: 26,
+                                    primary: Color(0xFF10E898),
+                                    secondary: Color(0xFF38BDF8),
                                   ),
-                                  const SizedBox(height: 11),
-                                  Container(
-                                    width: double.infinity,
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 10, vertical: 8),
-                                    decoration: BoxDecoration(
-                                      color:
-                                          Colors.white.withValues(alpha: 0.08),
-                                      borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(
-                                        color: Colors.white
-                                            .withValues(alpha: 0.14),
-                                      ),
-                                    ),
+                                  const SizedBox(width: 9),
+                                  Expanded(
                                     child: Column(
                                       crossAxisAlignment:
                                           CrossAxisAlignment.start,
                                       children: [
+                                        const FittedBox(
+                                          fit: BoxFit.scaleDown,
+                                          alignment: Alignment.centerLeft,
+                                          child: Text(
+                                            'AYLIK PUANTAJ VE BORDRO ÖZETİ',
+                                            maxLines: 1,
+                                            softWrap: false,
+                                            style: TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 11.2,
+                                              fontWeight: FontWeight.w900,
+                                              letterSpacing: 0.5,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 1.5),
                                         Text(
-                                          _isPlaceholderName(
-                                                  ctrl.settings.fullName)
-                                              ? 'Ad Soyad: __________________'
-                                              : ctrl.settings.fullName,
+                                          'Dönem: $periodRangeTr',
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: const TextStyle(
-                                            color: Colors.white,
-                                            fontSize: 12.2,
-                                            fontWeight: FontWeight.w900,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          '${ctrl.settings.effectiveOccupationLabel} • ${_formalWorkplace(ctrl.settings)}${deptInfo.isNotEmpty ? " • $deptInfo" : ""}',
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            color: Colors.white
-                                                .withValues(alpha: 0.80),
-                                            fontSize: 9.8,
+                                            color: Color(0xFF94A3B8),
+                                            fontSize: 9.6,
                                             fontWeight: FontWeight.w600,
                                           ),
                                         ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      Text(
+                                        docCode,
+                                        style: const TextStyle(
+                                          color: Color(0xFF6EE7B7),
+                                          fontSize: 9.5,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                      Text(
+                                        createdDateStr,
+                                        style: const TextStyle(
+                                          color: Color(0xFFCBD5E1),
+                                          fontSize: 8.8,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                            // 1B) 3 SÜTUNLU AÇIK ZEMİNLİ KURUMSAL BİLGİ BANDI (AD SOYAD | MESLEK | İŞ YERİ)
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 9),
+                              decoration: const BoxDecoration(
+                                color: Color(0xFFF8FAFC),
+                                border: Border(
+                                  bottom: BorderSide(
+                                    color: Color(0xFFE2E8F0),
+                                    width: 1,
+                                  ),
+                                ),
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        const Text(
+                                          'AD SOYAD',
+                                          style: TextStyle(
+                                            color: Color(0xFF64748B),
+                                            fontSize: 7.8,
+                                            fontWeight: FontWeight.w800,
+                                            letterSpacing: 0.4,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 3),
+                                        if (_isPlaceholderName(
+                                            ctrl.settings.fullName))
+                                          Container(
+                                            margin:
+                                                const EdgeInsets.only(top: 8),
+                                            height: 1,
+                                            width: 72,
+                                            color: const Color(0xFF94A3B8),
+                                          )
+                                        else
+                                          Text(
+                                            ctrl.settings.fullName.trim(),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              color: Color(0xFF0F172A),
+                                              fontSize: 10.2,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                  Container(
+                                    width: 1,
+                                    height: 26,
+                                    margin: const EdgeInsets.symmetric(
+                                        horizontal: 8),
+                                    color: const Color(0xFFE2E8F0),
+                                  ),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        const Text(
+                                          'MESLEK / BİRİM',
+                                          style: TextStyle(
+                                            color: Color(0xFF64748B),
+                                            fontSize: 7.8,
+                                            fontWeight: FontWeight.w800,
+                                            letterSpacing: 0.4,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          deptInfo.isNotEmpty
+                                              ? '${ctrl.settings.effectiveOccupationLabel} • $deptInfo'
+                                              : ctrl.settings
+                                                  .effectiveOccupationLabel,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: Color(0xFF0F172A),
+                                            fontSize: 10.0,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Container(
+                                    width: 1,
+                                    height: 26,
+                                    margin: const EdgeInsets.symmetric(
+                                        horizontal: 8),
+                                    color: const Color(0xFFE2E8F0),
+                                  ),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        const Text(
+                                          'İŞ YERİ / FİRMA',
+                                          style: TextStyle(
+                                            color: Color(0xFF64748B),
+                                            fontSize: 7.8,
+                                            fontWeight: FontWeight.w800,
+                                            letterSpacing: 0.4,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 3),
+                                        if (_isPlaceholderWorkplace(
+                                            ctrl.settings.activeWorkplace.name))
+                                          Container(
+                                            margin:
+                                                const EdgeInsets.only(top: 8),
+                                            height: 1,
+                                            width: 72,
+                                            color: const Color(0xFF94A3B8),
+                                          )
+                                        else
+                                          Text(
+                                            ctrl.settings.activeWorkplace.name
+                                                .trim(),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              color: Color(0xFF0F172A),
+                                              fontSize: 10.0,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
                                       ],
                                     ),
                                   ),
@@ -1110,12 +1274,12 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                                         masked: masked),
                                   ),
                                   _officialVoucherRow(
-                                    'Fazla Çalışma (+${summary.overtimeHours.toStringAsFixed(1)} Saat)',
+                                    'Fazla Çalışma (${ctrl.settings.weekdayMultiplier}x • +${summary.overtimeHours.toStringAsFixed(1)}s)',
                                     '+${formatTL(summary.overtimePay, masked: masked)}',
                                     valColor: const Color(0xFF0B4F9F),
                                   ),
                                   _officialVoucherRow(
-                                    'Resmi Tatil (UBGT) & Gece Farkı',
+                                    'Resmi Tatil (UBGT ${ctrl.settings.holidayMultiplier}x) & Gece Farkı',
                                     '+${formatTL(summary.holidayExtraPay + summary.nightShiftBonusPay, masked: masked)}',
                                     valColor: const Color(0xFF0B4F9F),
                                   ),
@@ -1495,8 +1659,13 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
               body: msg,
             );
             if (context.mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(msg)),
+              AppToast.show(
+                context,
+                title: usedOneTimeCredit
+                    ? 'Filigransız PNG Kaydedildi'
+                    : 'PNG Belge Kaydedildi',
+                message: msg,
+                type: AppToastType.success,
               );
               await maybeShowSmartReviewSheet(context, ctrl);
             }
@@ -1516,8 +1685,11 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
               body: res.message,
             );
             if (context.mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(res.message)),
+              AppToast.show(
+                context,
+                title: 'Belge Paylaşımı',
+                message: res.message,
+                type: res.shared ? AppToastType.success : AppToastType.info,
               );
               if (res.shared) {
                 await maybeShowSmartReviewSheet(context, ctrl);
@@ -1530,9 +1702,11 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
       await SafeShareHelper.shareText(text: caption);
     } catch (_) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-              content: Text('Resmi hesap belgesi dışa aktarıma hazırlandı.')),
+        AppToast.show(
+          context,
+          title: 'Belge Hazırlandı',
+          message: 'Resmi hesap belgesi dışa aktarıma hazırlandı.',
+          type: AppToastType.info,
         );
       }
     } finally {
@@ -1994,7 +2168,12 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
       body: msg,
     );
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      AppToast.show(
+        context,
+        title: 'Excel (.xlsx) Hazır',
+        message: msg,
+        type: AppToastType.success,
+      );
       await maybeShowSmartReviewSheet(context, ctrl);
     }
   }
@@ -2028,7 +2207,12 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
     }
     ctrl.markExportSucceeded();
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      AppToast.show(
+        context,
+        title: '12 Aylık Excel Hazır',
+        message: msg,
+        type: AppToastType.success,
+      );
       await maybeShowSmartReviewSheet(context, ctrl);
     }
   }
@@ -2531,11 +2715,11 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
     final pdfTheme = unicodeReady
         ? pw.ThemeData.withFont(base: regularFont, bold: boldFont)
         : null;
-    const navyDark = PdfColor.fromInt(0xFF08203E);
+    const charcoalDark = PdfColor.fromInt(0xFF0F172A);
     const royalBlue = PdfColor.fromInt(0xFF0B4F9F);
     const mintGreen = PdfColor.fromInt(0xFF059669);
-    const lightTint = PdfColor.fromInt(0xFFF1F5FB);
-    const borderCol = PdfColor.fromInt(0xFFCBD5E1);
+    const lightTint = PdfColor.fromInt(0xFFF8FAFC);
+    const borderCol = PdfColor.fromInt(0xFFE2E8F0);
     final bool isCleanPdf =
         settings.hasActivePro || ctrl.consumeWatermarkFreeExportIfAvailable();
     final periodRangeTr =
@@ -2549,8 +2733,19 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
             settings.effectiveBaseSalaryForMonth(
                 ctrl.selectedYear, ctrl.selectedMonth),
           );
-    final formalPerson = _formalName(settings);
-    final formalWp = _formalWorkplace(settings);
+    final hasPersonName = !_isPlaceholderName(settings.fullName);
+    final hasWorkplaceName =
+        !_isPlaceholderWorkplace(settings.activeWorkplace.name);
+    final formalPerson = hasPersonName ? settings.fullName.trim() : '';
+    final formalWp = hasWorkplaceName ? settings.activeWorkplace.name.trim() : '';
+    final deptAndId = [
+      if (settings.department.trim().isNotEmpty) settings.department.trim(),
+      if (settings.employeeId.trim().isNotEmpty)
+        'Sicil: ${settings.employeeId.trim()}',
+    ].join(' • ');
+    final roleLine = deptAndId.isEmpty
+        ? settings.effectiveOccupationLabel
+        : '${settings.effectiveOccupationLabel} ($deptAndId)';
     String fm(double v, {int decimals = 2}) =>
         _fmtTrCurrency(v, decimals: decimals, unicode: unicodeReady);
 
@@ -2632,7 +2827,7 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                 child: pw.Text(
                   c,
                   maxLines: 1,
-                  style: const pw.TextStyle(fontSize: 6.6, color: navyDark),
+                  style: const pw.TextStyle(fontSize: 6.6, color: charcoalDark),
                 ),
               ),
           ],
@@ -2645,7 +2840,7 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
     // Koyu vurgulu TOPLAM satırı
     dayTableRows.add(
       pw.TableRow(
-        decoration: const pw.BoxDecoration(color: navyDark),
+        decoration: const pw.BoxDecoration(color: charcoalDark),
         children: [
           for (final tCell in [
             safeTxt('TOPLAM'),
@@ -2727,7 +2922,7 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                       style: pw.TextStyle(
                         fontSize: 28,
                         fontWeight: pw.FontWeight.bold,
-                        color: navyDark,
+                        color: charcoalDark,
                       ),
                     ),
                   ),
@@ -2739,90 +2934,181 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
         build: (pw.Context ctx) => pw.Column(
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
-            // 1) Kurumsal Antet Başlık
+            // 1) Kurumsal Tek Satır Antrasit Antet + 3 Sütunlu Kimlik Bandı
             pw.Container(
-              padding:
-                  const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-              decoration: const pw.BoxDecoration(
-                color: navyDark,
-                borderRadius: pw.BorderRadius.all(pw.Radius.circular(7)),
+              decoration: pw.BoxDecoration(
+                borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6)),
+                border: pw.Border.all(color: borderCol, width: 0.6),
               ),
-              child: pw.Row(
-                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+              child: pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
-                  pw.Expanded(
-                    child: pw.Column(
-                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  pw.Container(
+                    padding: const pw.EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 7),
+                    decoration: const pw.BoxDecoration(
+                      color: charcoalDark,
+                      borderRadius: pw.BorderRadius.vertical(
+                        top: pw.Radius.circular(5.5),
+                      ),
+                    ),
+                    child: pw.Row(
+                      mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                      crossAxisAlignment: pw.CrossAxisAlignment.center,
                       children: [
                         pw.Text(
                           safeTxt('AYLIK PUANTAJ VE BORDRO ÖZETİ'),
                           style: pw.TextStyle(
-                            fontSize: 11.5,
+                            fontSize: 10.5,
                             fontWeight: pw.FontWeight.bold,
                             color: PdfColors.white,
+                            letterSpacing: 0.3,
                           ),
                         ),
-                        pw.SizedBox(height: 3),
-                        pw.Text(
-                          safeTxt(
-                            'Ad Soyad: $formalPerson  •  Meslek: ${settings.effectiveOccupationLabel}',
-                          ),
-                          style: const pw.TextStyle(
-                            fontSize: 7.8,
-                            color: PdfColor.fromInt(0xFFE2E8F0),
+                        pw.Row(
+                          children: [
+                            pw.Text(
+                              safeTxt('$monthName ${ctrl.selectedYear}'),
+                              style: pw.TextStyle(
+                                fontSize: 8.6,
+                                fontWeight: pw.FontWeight.bold,
+                                color: const PdfColor.fromInt(0xFF6EE7B7),
+                              ),
+                            ),
+                            pw.SizedBox(width: 8),
+                            pw.Text(
+                              safeTxt('$docCode • $createdTr'),
+                              style: const pw.TextStyle(
+                                fontSize: 6.8,
+                                color: PdfColor.fromInt(0xFFCBD5E1),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  pw.Container(
+                    color: lightTint,
+                    padding: const pw.EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 5.5),
+                    child: pw.Row(
+                      crossAxisAlignment: pw.CrossAxisAlignment.start,
+                      children: [
+                        pw.Expanded(
+                          child: pw.Column(
+                            crossAxisAlignment: pw.CrossAxisAlignment.start,
+                            children: [
+                              pw.Text(
+                                safeTxt('AD SOYAD'),
+                                style: pw.TextStyle(
+                                  fontSize: 5.8,
+                                  fontWeight: pw.FontWeight.bold,
+                                  color: PdfColors.grey600,
+                                ),
+                              ),
+                              pw.SizedBox(height: 2),
+                              if (hasPersonName)
+                                pw.Text(
+                                  safeTxt(formalPerson),
+                                  style: pw.TextStyle(
+                                    fontSize: 8,
+                                    fontWeight: pw.FontWeight.bold,
+                                    color: charcoalDark,
+                                  ),
+                                )
+                              else
+                                pw.Container(
+                                  margin: const pw.EdgeInsets.only(top: 6),
+                                  height: 0.7,
+                                  width: 115,
+                                  color: const PdfColor.fromInt(0xFF94A3B8),
+                                ),
+                            ],
                           ),
                         ),
-                        pw.Text(
-                          safeTxt(
-                            'İş Yeri: $formalWp${settings.department.trim().isNotEmpty ? "  •  Dept: ${settings.department.trim()}" : ""}${settings.employeeId.trim().isNotEmpty ? "  •  Sicil: ${settings.employeeId.trim()}" : ""}',
+                        pw.Container(
+                          width: 0.6,
+                          height: 18,
+                          color: borderCol,
+                          margin: const pw.EdgeInsets.symmetric(horizontal: 8),
+                        ),
+                        pw.Expanded(
+                          child: pw.Column(
+                            crossAxisAlignment: pw.CrossAxisAlignment.start,
+                            children: [
+                              pw.Text(
+                                safeTxt('MESLEK / BİRİM'),
+                                style: pw.TextStyle(
+                                  fontSize: 5.8,
+                                  fontWeight: pw.FontWeight.bold,
+                                  color: PdfColors.grey600,
+                                ),
+                              ),
+                              pw.SizedBox(height: 2),
+                              pw.Text(
+                                safeTxt(roleLine),
+                                style: pw.TextStyle(
+                                  fontSize: 7.6,
+                                  fontWeight: pw.FontWeight.bold,
+                                  color: charcoalDark,
+                                ),
+                              ),
+                            ],
                           ),
-                          style: const pw.TextStyle(
-                            fontSize: 7.3,
-                            color: PdfColor.fromInt(0xFF94A3B8),
+                        ),
+                        pw.Container(
+                          width: 0.6,
+                          height: 18,
+                          color: borderCol,
+                          margin: const pw.EdgeInsets.symmetric(horizontal: 8),
+                        ),
+                        pw.Expanded(
+                          child: pw.Column(
+                            crossAxisAlignment: pw.CrossAxisAlignment.start,
+                            children: [
+                              pw.Text(
+                                safeTxt('İŞ YERİ / FİRMA'),
+                                style: pw.TextStyle(
+                                  fontSize: 5.8,
+                                  fontWeight: pw.FontWeight.bold,
+                                  color: PdfColors.grey600,
+                                ),
+                              ),
+                              pw.SizedBox(height: 2),
+                              if (hasWorkplaceName)
+                                pw.Text(
+                                  safeTxt(formalWp),
+                                  style: pw.TextStyle(
+                                    fontSize: 8,
+                                    fontWeight: pw.FontWeight.bold,
+                                    color: charcoalDark,
+                                  ),
+                                )
+                              else
+                                pw.Container(
+                                  margin: const pw.EdgeInsets.only(top: 6),
+                                  height: 0.7,
+                                  width: 115,
+                                  color: const PdfColor.fromInt(0xFF94A3B8),
+                                ),
+                            ],
                           ),
                         ),
                       ],
                     ),
                   ),
-                  pw.Column(
-                    crossAxisAlignment: pw.CrossAxisAlignment.end,
-                    children: [
-                      pw.Text(
-                        safeTxt('$monthName ${ctrl.selectedYear}'),
-                        style: pw.TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: pw.FontWeight.bold,
-                          color: const PdfColor.fromInt(0xFF6EE7B7),
-                        ),
-                      ),
-                      pw.Text(
-                        safeTxt('Dönem: $periodRangeTr'),
-                        style: const pw.TextStyle(
-                          fontSize: 7,
-                          color: PdfColor.fromInt(0xFFCBD5E1),
-                        ),
-                      ),
-                      pw.Text(
-                        safeTxt('Tarih: $createdTr • Belge No: $docCode'),
-                        style: const pw.TextStyle(
-                          fontSize: 6.8,
-                          color: PdfColor.fromInt(0xFF94A3B8),
-                        ),
-                      ),
-                    ],
-                  ),
                 ],
               ),
             ),
-            pw.SizedBox(height: 6),
+            pw.SizedBox(height: 5),
             // 2) 4'lü Finansal Özet Kartları (Türk Para Formatı)
             pw.Row(
               children: [
                 pdfKpiBox(
                   'Ana Maaş / Baz (${summary.workedDays}G)',
                   fm(summary.baseEarnings),
-                  navyDark,
+                  charcoalDark,
                 ),
                 pw.SizedBox(width: 6),
                 pdfKpiBox(
@@ -2834,7 +3120,7 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                 pdfKpiBox(
                   'Yan Hak - Kesintiler',
                   fm(summary.allowances - summary.deductions),
-                  navyDark,
+                  charcoalDark,
                 ),
                 pw.SizedBox(width: 6),
                 pdfKpiBox(
@@ -2849,7 +3135,7 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
             pw.Container(
               width: double.infinity,
               padding:
-                  const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                  const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 4.5),
               decoration: pw.BoxDecoration(
                 color: lightTint,
                 borderRadius: const pw.BorderRadius.all(pw.Radius.circular(5)),
@@ -2860,12 +3146,12 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                 children: [
                   pw.Text(
                     safeTxt(
-                      'Saatlik Baz: ${fm(hourlyRate)}/s  |  4857 Çarpan: FM ${settings.weekdayMultiplier}x / UBGT ${settings.holidayMultiplier}x  |  Gece Farkı: +%${settings.nightShiftBonusPercent.toStringAsFixed(0)}  |  2027 Vergi Dilimi: %${summary.taxBracketPercent}',
+                      'Dönem: $periodRangeTr  |  Saatlik 1.0x: ${fm(hourlyRate)}/s  |  4857 FM ${settings.weekdayMultiplier}x / UBGT ${settings.holidayMultiplier}x  |  Gece +%${settings.nightShiftBonusPercent.toStringAsFixed(0)}  |  2027 Dilim: %${summary.taxBracketPercent}',
                     ),
                     style: pw.TextStyle(
-                      fontSize: 6.9,
+                      fontSize: 6.7,
                       fontWeight: pw.FontWeight.bold,
-                      color: navyDark,
+                      color: charcoalDark,
                     ),
                   ),
                   pw.SizedBox(height: 1.5),
@@ -2874,12 +3160,12 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                       'Tahmini Brüt: ${fm(summary.estimatedGross, decimals: 0)}  |  SGK %14: ${fm(summary.sgkWorkerDeduction, decimals: 0)}  |  İşsizlik %1: ${fm(summary.unemploymentDeduction, decimals: 0)}  |  Gelir V.: ${fm(summary.incomeTaxAfterExemption, decimals: 0)}  |  Damga V.: ${fm(summary.stampTaxAfterExemption, decimals: 0)}',
                     ),
                     style: const pw.TextStyle(
-                        fontSize: 6.6, color: PdfColors.grey700),
+                        fontSize: 6.5, color: PdfColors.grey700),
                   ),
                 ],
               ),
             ),
-            pw.SizedBox(height: 6),
+            pw.SizedBox(height: 5),
             // 4) Gün Gün 31 Günlük Puantaj Tablosu + TOPLAM Satırı
             pw.Table(
               border: pw.TableBorder.all(color: borderCol, width: 0.35),
@@ -2900,7 +3186,7 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                 pw.Expanded(
                   child: pw.Container(
                     padding: const pw.EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 7),
+                        horizontal: 10, vertical: 6.5),
                     decoration: pw.BoxDecoration(
                       color: lightTint,
                       borderRadius:
@@ -2913,16 +3199,24 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                         pw.Text(
                           safeTxt('Çalışan İmzası'),
                           style: pw.TextStyle(
-                              fontSize: 7.8,
+                              fontSize: 7.6,
                               fontWeight: pw.FontWeight.bold,
-                              color: navyDark),
+                              color: charcoalDark),
                         ),
-                        pw.Text(
-                          safeTxt(formalPerson),
-                          style: const pw.TextStyle(
-                              fontSize: 7.2, color: PdfColors.grey700),
-                        ),
-                        pw.SizedBox(height: 16),
+                        if (hasPersonName)
+                          pw.Text(
+                            safeTxt(formalPerson),
+                            style: const pw.TextStyle(
+                                fontSize: 7.0, color: PdfColors.grey700),
+                          )
+                        else
+                          pw.Container(
+                            margin: const pw.EdgeInsets.only(top: 7, bottom: 2),
+                            height: 0.6,
+                            width: 110,
+                            color: const PdfColor.fromInt(0xFF94A3B8),
+                          ),
+                        pw.SizedBox(height: 14),
                         pw.Divider(height: 1, color: borderCol),
                       ],
                     ),
@@ -2932,7 +3226,7 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                 pw.Expanded(
                   child: pw.Container(
                     padding: const pw.EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 7),
+                        horizontal: 10, vertical: 6.5),
                     decoration: pw.BoxDecoration(
                       color: lightTint,
                       borderRadius:
@@ -2945,16 +3239,24 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                         pw.Text(
                           safeTxt('İK / Birim Onayı'),
                           style: pw.TextStyle(
-                              fontSize: 7.8,
+                              fontSize: 7.6,
                               fontWeight: pw.FontWeight.bold,
-                              color: navyDark),
+                              color: charcoalDark),
                         ),
-                        pw.Text(
-                          safeTxt(formalWp),
-                          style: const pw.TextStyle(
-                              fontSize: 7.2, color: PdfColors.grey700),
-                        ),
-                        pw.SizedBox(height: 16),
+                        if (hasWorkplaceName)
+                          pw.Text(
+                            safeTxt(formalWp),
+                            style: const pw.TextStyle(
+                                fontSize: 7.0, color: PdfColors.grey700),
+                          )
+                        else
+                          pw.Container(
+                            margin: const pw.EdgeInsets.only(top: 7, bottom: 2),
+                            height: 0.6,
+                            width: 110,
+                            color: const PdfColor.fromInt(0xFF94A3B8),
+                          ),
+                        pw.SizedBox(height: 14),
                         pw.Divider(height: 1, color: borderCol),
                       ],
                     ),
@@ -2989,7 +3291,7 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                     style: pw.TextStyle(
                       fontSize: 6.8,
                       fontWeight: pw.FontWeight.bold,
-                      color: navyDark,
+                      color: charcoalDark,
                     ),
                   ),
                 ],
@@ -3013,8 +3315,12 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
       );
       ctrl.markExportSucceeded();
       if (context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(res.message)));
+        AppToast.show(
+          context,
+          title: 'PDF Paylaşımı',
+          message: res.message,
+          type: res.shared ? AppToastType.success : AppToastType.info,
+        );
         if (res.shared) {
           await maybeShowSmartReviewSheet(context, ctrl);
         }
@@ -3134,7 +3440,13 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                 pw.SizedBox(height: 4),
                 pw.Text(
                   safeTxt(
-                    '${_formalName(settings)} • ${settings.effectiveOccupationLabel} • ${_formalWorkplace(settings)}',
+                    [
+                      if (!_isPlaceholderName(settings.fullName))
+                        settings.fullName.trim(),
+                      settings.effectiveOccupationLabel,
+                      if (!_isPlaceholderWorkplace(settings.activeWorkplace.name))
+                        settings.activeWorkplace.name.trim(),
+                    ].join(' • '),
                   ),
                   style: const pw.TextStyle(
                     fontSize: 8.5,

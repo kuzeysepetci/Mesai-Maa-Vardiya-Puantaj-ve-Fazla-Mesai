@@ -676,8 +676,13 @@ void showQuickOnboardingSheet(
                             theme,
                           ),
                           _summaryRow(
-                            'Saatlik Mesai Bazı',
-                            '${formatTL(hourlyRate)}/s (${selectedOcc.defaultWeekdayMult}x)',
+                            'Normal Saatlik (1.0x)',
+                            '${formatTL(hourlyRate)}/s',
+                            theme,
+                          ),
+                          _summaryRow(
+                            'Fazla Mesai (${selectedOcc.defaultWeekdayMult}x)',
+                            '${formatTL(hourlyRate * selectedOcc.defaultWeekdayMult)}/s',
                             theme,
                           ),
                           _summaryRow(
@@ -714,7 +719,10 @@ void showQuickOnboardingSheet(
                                   notify: false,
                                 );
                               } else {
-                                controller.applyOccupationPreset(selectedOcc);
+                                controller.applyOccupationPreset(
+                                  selectedOcc,
+                                  notify: false,
+                                );
                               }
                               controller.completeQuickOnboarding(
                                 fullName: controller.settings.fullName,

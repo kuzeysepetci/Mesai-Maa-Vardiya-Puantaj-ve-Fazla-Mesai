@@ -165,8 +165,16 @@ class PayrollEngine2027 {
       Legislation2027Config.legalAnnualOvertimeLimit;
   static const double severanceCeiling2027 =
       Legislation2027Config.severanceCeiling2027;
+  static const double sgkCeilingMonthly2027 =
+      Legislation2027Config.sgkCeilingMonthly2027;
+  static const double maxWorkerPremiumMonthly2027 =
+      Legislation2027Config.maxWorkerPremiumMonthly2027;
   static const double dailyMealTaxExemption2027 =
       Legislation2027Config.dailyMealTaxExemption2027;
+  static const double dailyMealTaxExemptionInclKdv2027 =
+      Legislation2027Config.dailyMealTaxExemptionInclKdv2027;
+  static const double dailyCommuteTaxExemption2027 =
+      Legislation2027Config.dailyCommuteTaxExemption2027;
 
   static const List<(double limit, double rate)> taxBrackets2027 =
       Legislation2027Config.taxBrackets2027;
@@ -462,8 +470,9 @@ class PayrollEngine2027 {
       estimatedMonthlyGross: estGross,
     );
     final currentTaxMonth = taxProjection[(month - 1).clamp(0, 11)];
-    final sgkDed = estGross * Legislation2027Config.sgkEmployeeRate;
-    final unempDed = estGross * Legislation2027Config.unemploymentEmployeeRate;
+    final sgkBasis = estGross.clamp(0.0, sgkCeilingMonthly2027);
+    final sgkDed = sgkBasis * Legislation2027Config.sgkEmployeeRate;
+    final unempDed = sgkBasis * Legislation2027Config.unemploymentEmployeeRate;
     final stampTaxAfterEx = estGross > minWageGross2027
         ? (estGross - minWageGross2027) * Legislation2027Config.stampTaxRate
         : 0.0;
@@ -598,8 +607,9 @@ class PayrollEngine2027 {
     double prevCumulativeMinWage,
   ) {
     if (gross <= 0 || gross.isNaN || gross.isInfinite) return 0.0;
-    final sgk = gross * Legislation2027Config.sgkEmployeeRate;
-    final unemployment = gross * Legislation2027Config.unemploymentEmployeeRate;
+    final sgkBase = gross.clamp(0.0, sgkCeilingMonthly2027);
+    final sgk = sgkBase * Legislation2027Config.sgkEmployeeRate;
+    final unemployment = sgkBase * Legislation2027Config.unemploymentEmployeeRate;
     final taxBase = gross - sgk - unemployment;
 
     final rawIncomeTax =
@@ -636,8 +646,9 @@ class PayrollEngine2027 {
         minWageGross2027 * (1.0 - Legislation2027Config.totalWorkerPremiumRate);
 
     for (int m = 1; m <= 12; m++) {
-      final sgk = safeGross * Legislation2027Config.sgkEmployeeRate;
-      final unemp = safeGross * Legislation2027Config.unemploymentEmployeeRate;
+      final sgkBase = safeGross.clamp(0.0, sgkCeilingMonthly2027);
+      final sgk = sgkBase * Legislation2027Config.sgkEmployeeRate;
+      final unemp = sgkBase * Legislation2027Config.unemploymentEmployeeRate;
       final taxBase = safeGross - sgk - unemp;
 
       final rawTax = calculateProgressiveTax(cumEmp, taxBase);
@@ -666,6 +677,80 @@ class PayrollEngine2027 {
       );
     }
     return result;
+  }
+
+  /// "Bu Hafta" kartı için gerçek 7 günlük vardiya + fazla mesai + prim + gece/UBGT toplamı
+  static ({int shiftCount, double totalHours, double estimatedPay})
+      calculateWeekBreakdown({
+    required DateTime weekStart,
+    required UserSettings settings,
+    required MonthlySummary periodSummary,
+    required Map<String, DayWorkEntry> entries,
+    Map<String, PublicHolidayInfo>? remoteHolidays,
+  }) {
+    final effectiveBase = settings.effectiveBaseSalaryForMonth(
+      weekStart.year,
+      weekStart.month,
+    );
+    final hourlyRate = settings.workMode == WorkMode.dailyWage
+        ? (settings.dailyWage / 7.5)
+        : settings.hourlyNetRateForSalary(effectiveBase);
+    final dailyBasePay = settings.workMode == WorkMode.dailyWage
+        ? settings.dailyWage
+        : (periodSummary.workedDays > 0
+            ? periodSummary.baseEarnings / periodSummary.workedDays
+            : effectiveBase / 22.0);
+    final breakDeductH = settings.autoDeductBreakMinutes > 0
+        ? settings.autoDeductBreakMinutes / 60.0
+        : 0.0;
+
+    int shiftCount = 0;
+    double totalHours = 0;
+    double totalPay = 0;
+
+    for (int i = 0; i < 7; i++) {
+      final d = weekStart.add(Duration(days: i));
+      final key = formatDateKey(d);
+      final e = entries[key];
+      final eff = resolveEffectiveShift(d, e, settings.workMode);
+      final holiday = getHoliday(d, remoteHolidays);
+
+      if (eff.isWorkingDay) {
+        shiftCount++;
+        totalHours += (eff == ShiftType.watch24 ? 24.0 : 7.5);
+        totalPay += dailyBasePay;
+      }
+      if (eff == ShiftType.night || eff == ShiftType.watch24) {
+        final dailyForNight = settings.workMode == WorkMode.dailyWage
+            ? settings.dailyWage
+            : effectiveBase / 30.0;
+        totalPay += dailyForNight * (settings.nightShiftBonusPercent / 100.0);
+      }
+      if (e != null) {
+        if (e.overtimeHours > 0) {
+          final deducted = (breakDeductH > 0 && e.overtimeHours >= 3.0)
+              ? breakDeductH
+              : 0.0;
+          final netOt = (e.overtimeHours - deducted).clamp(0.0, 24.0);
+          totalHours += netOt;
+          totalPay += netOt * hourlyRate * e.multiplier;
+        }
+        if (e.holidayWorked && holiday != null) {
+          final factor = holiday.isHalfDay ? 0.5 : 1.0;
+          final dailyForHol = settings.workMode == WorkMode.dailyWage
+              ? settings.dailyWage
+              : effectiveBase / 30.0;
+          totalPay += dailyForHol * factor * (settings.holidayMultiplier - 1.0);
+        }
+        totalPay += e.bonusAmount;
+      }
+    }
+
+    return (
+      shiftCount: shiftCount,
+      totalHours: totalHours,
+      estimatedPay: totalPay,
+    );
   }
 
   // FAZ 2 SÜPER SİLAHI: Akıllı Bordro & Maaş Fark Dedektörü

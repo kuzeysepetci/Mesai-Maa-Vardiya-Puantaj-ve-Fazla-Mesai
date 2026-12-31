@@ -100,16 +100,23 @@ void showWidgetCenterSheet(BuildContext context, AppController controller) {
             ),
           ];
 
-          return DraggableScrollableSheet(
-            expand: false,
-            initialChildSize: 0.86,
-            minChildSize: 0.55,
-            maxChildSize: 0.94,
-            builder: (_, scrollCtrl) {
-              return ListView(
-                controller: scrollCtrl,
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 28),
-                children: [
+          return SafeArea(
+            top: false,
+            child: DraggableScrollableSheet(
+              expand: false,
+              initialChildSize: 0.86,
+              minChildSize: 0.55,
+              maxChildSize: 0.94,
+              builder: (_, scrollCtrl) {
+                return ListView(
+                  controller: scrollCtrl,
+                  padding: EdgeInsets.fromLTRB(
+                    20,
+                    14,
+                    20,
+                    MediaQuery.of(ctx).viewPadding.bottom + 24,
+                  ),
+                  children: [
                   Center(
                     child: Container(
                       width: 40,
@@ -138,8 +145,8 @@ void showWidgetCenterSheet(BuildContext context, AppController controller) {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              t('Global Widget Galerisi & Ekran Düzeni',
-                                  'Global Widgets & Layout Studio'),
+                              t('Ana Ekran Widget\'ları',
+                                  'Home Screen Widgets'),
                               style: TextStyle(
                                 fontSize: 16.5,
                                 fontWeight: FontWeight.w900,
@@ -147,8 +154,8 @@ void showWidgetCenterSheet(BuildContext context, AppController controller) {
                               ),
                             ),
                             Text(
-                              t('Çoklu telefon widget görünümleri ve Özet ekranı modülleri.',
-                                  'Multiple glanceable phone widget layouts and dashboard customization.'),
+                              t('Telefon widget görünümleri ve Özet ekranı modülleri.',
+                                  'Phone widget previews and dashboard module toggles.'),
                               style: TextStyle(
                                   fontSize: 11.5, color: theme.textSecondary),
                             ),
@@ -256,7 +263,7 @@ void showWidgetCenterSheet(BuildContext context, AppController controller) {
                   // ── WIDGET 2 & 3: YAN YANA 2x2 STACKED PILLS + MİNİ RENKLİ AY TAKVİMİ ──
                   LayoutBuilder(
                     builder: (context, constraints) {
-                      final stackVertically = constraints.maxWidth < 340;
+                      final stackVertically = constraints.maxWidth < 460;
                       final stackedPillsCard = Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
@@ -506,6 +513,7 @@ void showWidgetCenterSheet(BuildContext context, AppController controller) {
                 ],
               );
             },
+          ),
           );
         },
       );
