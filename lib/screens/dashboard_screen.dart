@@ -565,7 +565,7 @@ class DashboardScreen extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  '${controller.settings.occupation.label.toUpperCase()} • ${controller.settings.activeWorkplace.name.toUpperCase()}',
+                  '${controller.settings.effectiveOccupationLabel.toUpperCase()} • ${controller.settings.activeWorkplace.name.toUpperCase()}',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -831,7 +831,9 @@ class DashboardScreen extends StatelessWidget {
               ],
             ),
             Text(
-              controller.settings.goalTitle,
+              controller.settings.goalTitle.trim().isEmpty
+                  ? t('Hedef Belirle', 'Set Savings Goal')
+                  : controller.settings.goalTitle,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
@@ -932,6 +934,8 @@ class DashboardScreen extends StatelessWidget {
 
   Widget _buildQuickSetupBanner(BuildContext context, AppThemePreset theme) {
     final t = controller.trEn;
+    final isEmptyStart = controller.settings.baseNetSalary <= 0 &&
+        controller.settings.dailyWage <= 0;
     return StyledCard(
       theme: theme,
       onTap: () => showQuickOnboardingSheet(context, controller),
@@ -954,8 +958,11 @@ class DashboardScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  t('Kendi Maaş & Vardiya Hesabınızı Kurun (20 sn)',
-                      'Configure Your Salary & Shift Vault (20s)'),
+                  isEmptyStart
+                      ? t('15 Saniyede Kişisel Bordronu Başlat',
+                          'Start Your Personal Payroll (15s)')
+                      : t('Maaş & Vardiya Kurulumunu Güncelle',
+                          'Update Salary & Shift Setup'),
                   style: TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 13,
@@ -963,8 +970,8 @@ class DashboardScreen extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  t('2027 asgari ücret veya sözleşme maaşınızı tek dokunuşla tanımlayın.',
-                      'Set your net salary, cutoff day, and 90-day shift cycle.'),
+                  t('Mesleğini ve maaşını gir, 2027 bordro kuralların otomatik ayarlansın.',
+                      'Pick your job and salary to configure 2027 payroll rules automatically.'),
                   style: TextStyle(fontSize: 11.5, color: theme.textSecondary),
                 ),
               ],

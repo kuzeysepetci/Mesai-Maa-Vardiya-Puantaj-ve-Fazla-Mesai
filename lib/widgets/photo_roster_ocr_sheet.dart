@@ -20,7 +20,11 @@ void showPhotoRosterOcrSheet(BuildContext context, AppController controller) {
   bool autoPlaceAfterScan = false;
 
   final ocrTextCtrl = TextEditingController();
-  List<({int day, ShiftType shift, double overtime})> draftDays = [];
+  final rowSearchCtrl = TextEditingController();
+  List<({String name, String rawRow})> detectedPersonRows = [];
+  String? selectedPersonName;
+  List<({int day, ShiftType shift, double overtime, bool uncertain})>
+      draftDays = [];
 
   const cycleOrder = [
     ShiftType.morning,
@@ -29,7 +33,21 @@ void showPhotoRosterOcrSheet(BuildContext context, AppController controller) {
     ShiftType.watch24,
     ShiftType.off,
     ShiftType.annualLeave,
+    ShiftType.sickLeave,
   ];
+
+  void hydrateFromRecognizedText(String rawText) {
+    ocrTextCtrl.text = rawText;
+    detectedPersonRows = controller.extractRosterRowsFromOcrText(rawText);
+    if (detectedPersonRows.length >= 2) {
+      selectedPersonName = detectedPersonRows.first.name;
+      draftDays =
+          controller.parseScheduleFromOcrText(detectedPersonRows.first.rawRow);
+    } else {
+      selectedPersonName = null;
+      draftDays = controller.parseScheduleFromOcrText(rawText);
+    }
+  }
 
   Future<void> runScan({
     required bool fromCamera,
@@ -45,9 +63,10 @@ void showPhotoRosterOcrSheet(BuildContext context, AppController controller) {
       previewBytes = res.bytes;
       pickedFileName = res.fileName;
       usedLiveOcr = res.usedLiveOcrEngine;
-      ocrTextCtrl.text = res.recognizedText;
-      draftDays = controller.parseScheduleFromOcrText(res.recognizedText);
-      if (autoPlaceAfterScan && draftDays.isNotEmpty) {
+      hydrateFromRecognizedText(res.recognizedText);
+      if (autoPlaceAfterScan &&
+          draftDays.isNotEmpty &&
+          detectedPersonRows.length < 2) {
         controller.applyVerifiedOcrSchedule(draftDays);
         Navigator.pop(ctx);
         return;
@@ -152,6 +171,7 @@ void showPhotoRosterOcrSheet(BuildContext context, AppController controller) {
                         day: current.day,
                         shift: tempShift,
                         overtime: tempOt,
+                        uncertain: false,
                       );
                     });
                     Navigator.pop(dCtx);
@@ -192,7 +212,7 @@ void showPhotoRosterOcrSheet(BuildContext context, AppController controller) {
             builder: (_, scrollCtrl) {
               return Column(
                 children: [
-                  // ── SHIFT2CAL KOYU ÜST BAR ──
+                  // ── KOYU ÜST BAR ──
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
                     child: Row(
@@ -272,16 +292,14 @@ void showPhotoRosterOcrSheet(BuildContext context, AppController controller) {
                       ],
                     ),
                   ),
-                  // ── YÜKSELEN FERAH BEYAZ SAYFA ──
+                  // ── YÜKSELEN FERAH SAYFA ──
                   Expanded(
-                    child: Container(
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        color: sheetBg,
-                        borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(30),
-                        ),
+                    child: Material(
+                      color: sheetBg,
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(30),
                       ),
+                      clipBehavior: Clip.antiAlias,
                       child: ListView(
                         controller: scrollCtrl,
                         padding: EdgeInsets.fromLTRB(
@@ -449,16 +467,17 @@ void showPhotoRosterOcrSheet(BuildContext context, AppController controller) {
                                 : () {
                                     HapticFeedback.selectionClick();
                                     final pattern =
-                                        controller.settings.occupation ==
-                                                OccupationType.healthcare
-                                            ? '24 İ İ 24 İ İ'
-                                            : 'G G A A N N İ İ';
+                                        (controller.settings.occupation ==
+                                                    OccupationType.healthcare ||
+                                                controller
+                                                        .settings.occupation ==
+                                                    OccupationType.emergency112)
+                                            ? 'Ayşe Yılmaz: 24 İ İ 24 İ İ 24 İ İ\nMehmet Kaya: G G A A N N İ İ G'
+                                            : 'Ahmet Demir: G G A A N N İ İ\nZeynep Kaya: 08-16 08-16 16-24 16-24 24-08 24-08 HT HT';
                                     pickedFileName =
                                         'Ornek_Aylik_Vardiya_Listesi.jpg';
                                     usedLiveOcr = true;
-                                    ocrTextCtrl.text = pattern;
-                                    draftDays = controller
-                                        .parseScheduleFromOcrText(pattern);
+                                    hydrateFromRecognizedText(pattern);
                                     setSheetState(() {});
                                   },
                             child: Container(
@@ -613,12 +632,80 @@ void showPhotoRosterOcrSheet(BuildContext context, AppController controller) {
                               ),
                             ),
                             const SizedBox(height: 10),
+                            if (detectedPersonRows.length >= 2) ...[
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(11),
+                                decoration: BoxDecoration(
+                                  color: tileBg,
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(color: tileBorder),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      t(
+                                        'Çoklu Personel Algılandı — Kendi Satırını Seç:',
+                                        'Multiple Staff Detected — Pick Your Row:',
+                                      ),
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: theme.textPrimary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 7),
+                                    TextField(
+                                      controller: rowSearchCtrl,
+                                      onChanged: (_) => setSheetState(() {}),
+                                      decoration: InputDecoration(
+                                        hintText: t('İsim ara...', 'Search name...'),
+                                        prefixIcon:
+                                            const Icon(Icons.search_rounded, size: 17),
+                                        isDense: true,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Wrap(
+                                      spacing: 6,
+                                      runSpacing: 6,
+                                      children: [
+                                        for (final row in detectedPersonRows.where(
+                                          (r) => r.name.toLowerCase().contains(
+                                                rowSearchCtrl.text
+                                                    .trim()
+                                                    .toLowerCase(),
+                                              ),
+                                        ))
+                                          ChoiceChip(
+                                            label: Text(row.name,
+                                                style: const TextStyle(
+                                                    fontSize: 11.5)),
+                                            selected:
+                                                selectedPersonName == row.name,
+                                            onSelected: (_) {
+                                              HapticFeedback.selectionClick();
+                                              setSheetState(() {
+                                                selectedPersonName = row.name;
+                                                draftDays = controller
+                                                    .parseScheduleFromOcrText(
+                                                        row.rawRow);
+                                              });
+                                            },
+                                          ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                            ],
                             TextField(
                               controller: ocrTextCtrl,
                               maxLines: 2,
                               onChanged: (val) {
-                                draftDays =
-                                    controller.parseScheduleFromOcrText(val);
+                                hydrateFromRecognizedText(val);
                                 setSheetState(() {});
                               },
                               decoration: InputDecoration(
@@ -646,6 +733,8 @@ void showPhotoRosterOcrSheet(BuildContext context, AppController controller) {
                                       d.shift == ShiftType.off ||
                                       d.shift == ShiftType.annualLeave)
                                   .length;
+                              final uncCnt =
+                                  draftDays.where((d) => d.uncertain).length;
                               return Container(
                                 width: double.infinity,
                                 padding: const EdgeInsets.symmetric(
@@ -656,8 +745,8 @@ void showPhotoRosterOcrSheet(BuildContext context, AppController controller) {
                                 ),
                                 child: Text(
                                   t(
-                                    'Otomatik Algılandı: $mCnt Gündüz • $eCnt Akşam • $nCnt Gece/Nöbet • $oCnt İzin',
-                                    'Auto-Detected: $mCnt Day • $eCnt Eve • $nCnt Night • $oCnt Off',
+                                    'Özet (${draftDays.length} Gün): $mCnt Gündüz • $eCnt Akşam • $nCnt Gece • $oCnt İzin${uncCnt > 0 ? " • $uncCnt Belirsiz (Sarı)" : ""}',
+                                    'Detected (${draftDays.length}d): $mCnt Day • $eCnt Eve • $nCnt Night • $oCnt Off${uncCnt > 0 ? " • $uncCnt Check" : ""}',
                                   ),
                                   style: TextStyle(
                                     fontSize: 11,
@@ -704,6 +793,7 @@ void showPhotoRosterOcrSheet(BuildContext context, AppController controller) {
                                         day: item.day,
                                         shift: nextShift,
                                         overtime: item.overtime,
+                                        uncertain: false,
                                       );
                                     });
                                   },
@@ -717,15 +807,23 @@ void showPhotoRosterOcrSheet(BuildContext context, AppController controller) {
                                   },
                                   child: Container(
                                     decoration: BoxDecoration(
-                                      color: item.shift.badgeColor
-                                          .withValues(alpha: 0.16),
+                                      color: item.uncertain
+                                          ? const Color(0xFFF59E0B)
+                                              .withValues(alpha: 0.18)
+                                          : item.shift.badgeColor
+                                              .withValues(alpha: 0.16),
                                       borderRadius: BorderRadius.circular(10),
                                       border: Border.all(
-                                        color: item.overtime > 0
-                                            ? theme.secondary
-                                            : item.shift.badgeColor
-                                                .withValues(alpha: 0.7),
-                                        width: item.overtime > 0 ? 1.5 : 1.0,
+                                        color: item.uncertain
+                                            ? const Color(0xFFD97706)
+                                            : (item.overtime > 0
+                                                ? theme.secondary
+                                                : item.shift.badgeColor
+                                                    .withValues(alpha: 0.7)),
+                                        width: (item.uncertain ||
+                                                item.overtime > 0)
+                                            ? 1.7
+                                            : 1.0,
                                       ),
                                     ),
                                     child: Column(

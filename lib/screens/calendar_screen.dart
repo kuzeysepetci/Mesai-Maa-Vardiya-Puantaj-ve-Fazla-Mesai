@@ -914,12 +914,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 menuRow(
                   icon: Icons.ios_share_rounded,
                   iconColor: const Color(0xFF10B981),
-                  title: (ctrl.settings.hasActivePro ||
-                          ctrl.settings.freeWatermarkFreeExports > 0)
-                      ? t('Filigransız Vardiya Çizelgesi Paylaş',
-                          'Share Clean Roster Summary')
-                      : t('Aile & Ekip Vardiya Çizelgesi Paylaş (Filigranlı)',
-                          'Share Roster Summary'),
+                  title: t('Vardiya Özeti Paylaş', 'Share Roster Summary'),
                   subtitle: t(
                       'Düzenli aylık özet metnini WhatsApp / Telegram\'a gönder',
                       'Send clean monthly roster summary via WhatsApp or chat'),

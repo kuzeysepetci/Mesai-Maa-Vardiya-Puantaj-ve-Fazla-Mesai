@@ -188,43 +188,70 @@ extension WorkModeExt on WorkMode {
 
 enum OccupationType {
   factory,
+  cncTechnician,
   healthcare,
+  emergency112,
   security,
   publicWorker4D,
-  retail,
-  whiteCollar,
-  dailyContractor,
+  marketCashier,
+  cafeBarista,
+  hotelTourism,
   logisticsDriver,
+  warehouseCargo,
+  courierDelivery,
+  constructionSite,
   callCenter,
-  hospitality,
+  retailSales,
+  pharmacyTech,
+  whiteCollar,
+  softwareEngineering,
   education,
+  cleaningServices,
 }
 
 extension OccupationTypeExt on OccupationType {
   String get label {
     switch (this) {
       case OccupationType.factory:
-        return 'Fabrika & Sanayi';
+        return 'Fabrika & Üretim';
+      case OccupationType.cncTechnician:
+        return 'CNC / Torna & Tekniker';
       case OccupationType.healthcare:
         return 'Sağlık & Hemşire';
+      case OccupationType.emergency112:
+        return '112 / Acil Sağlık';
       case OccupationType.security:
         return 'Özel Güvenlik (5188)';
       case OccupationType.publicWorker4D:
-        return 'Kamu İşçisi (4/D)';
-      case OccupationType.retail:
-        return 'Perakende & Market';
-      case OccupationType.whiteCollar:
-        return 'Beyaz Yaka & Ofis';
-      case OccupationType.dailyContractor:
-        return 'Şantiye & Kurye';
+        return '4/D Kamu İşçisi';
+      case OccupationType.marketCashier:
+        return 'Market & Kasiyer';
+      case OccupationType.cafeBarista:
+        return 'Kafe / Restoran / Barista';
+      case OccupationType.hotelTourism:
+        return 'Otel & Turizm';
       case OccupationType.logisticsDriver:
-        return 'Lojistik & Şoför';
+        return 'Lojistik & Tır Şoförü';
+      case OccupationType.warehouseCargo:
+        return 'Depo & Kargo';
+      case OccupationType.courierDelivery:
+        return 'Kurye & Dağıtım';
+      case OccupationType.constructionSite:
+        return 'Şantiye & İnşaat';
       case OccupationType.callCenter:
         return 'Çağrı Merkezi';
-      case OccupationType.hospitality:
-        return 'Otel, Kafe & Turizm';
+      case OccupationType.retailSales:
+        return 'Mağaza & Satış Danışmanı';
+      case OccupationType.pharmacyTech:
+        return 'Eczane Teknisyeni';
+      case OccupationType.whiteCollar:
+        return 'Beyaz Yaka & Ofis';
+      case OccupationType.softwareEngineering:
+        return 'Yazılım / Mühendislik';
       case OccupationType.education:
         return 'Öğretmen & Ek Ders';
+      case OccupationType.cleaningServices:
+        return 'Temizlik & Hizmet';
     }
   }
 
@@ -232,26 +259,44 @@ extension OccupationTypeExt on OccupationType {
     switch (this) {
       case OccupationType.factory:
         return '225s baz • 1.5x/2.0x mesai • +%10 gece • 30dk mola';
+      case OccupationType.cncTechnician:
+        return '225s baz • 3 vardiya • 1.5x/2.0x mesai • +%10 gece';
       case OccupationType.healthcare:
         return '24/48 nöbet • Ayın 15\'i kesim • +%15 gece • 45dk mola';
+      case OccupationType.emergency112:
+        return '24s nöbet • Ayın 15\'i kesim • +%15 gece • UBGT 2.0x';
       case OccupationType.security:
         return '5188 nöbet/vardiya • UBGT çift yevmiye • 30dk mola';
       case OccupationType.publicWorker4D:
         return 'Ayın 15\'i kesim • TİS 1.6x mesai • +%20 gece • 52g Tediye';
-      case OccupationType.retail:
+      case OccupationType.marketCashier:
         return 'Esnek vardiya • Resmi tatil 2.0x • 30dk mola';
-      case OccupationType.whiteCollar:
-        return '195s (40s/hafta) baz • 1.5x mesai • 60dk öğle molası';
-      case OccupationType.dailyContractor:
-        return 'Günlük yevmiye × fiili gün + saatlik mesai hesabı';
+      case OccupationType.cafeBarista:
+        return 'Esnek vardiya • UBGT 2.0x • Bahşiş / prim takibi';
+      case OccupationType.hotelTourism:
+        return 'Turizm vardiya • Gece +%10 • UBGT 2.0x • 45dk mola';
       case OccupationType.logisticsDriver:
         return '225s baz • Sefer/yol mesaisi 1.5x • Gece +%10';
+      case OccupationType.warehouseCargo:
+        return '225s baz • Vardiya & gece +%10 • 30dk mola';
+      case OccupationType.courierDelivery:
+        return 'Günlük yevmiye/paket × fiili gün + ek mesai';
+      case OccupationType.constructionSite:
+        return 'Günlük yevmiye × fiili gün + saatlik mesai hesabı';
       case OccupationType.callCenter:
         return 'Esnek vardiya • Gece +%10 • 45dk vardiya molası';
-      case OccupationType.hospitality:
-        return 'Turizm vardiya • UBGT 2.0x + bahşiş/prim takibi';
+      case OccupationType.retailSales:
+        return 'AVM/mağaza vardiya • UBGT 2.0x • Satış primi takibi';
+      case OccupationType.pharmacyTech:
+        return '225s baz • Eczane nöbeti 1.5x/2.0x • 30dk mola';
+      case OccupationType.whiteCollar:
+        return '195s (40s/hafta) baz • 1.5x mesai • 60dk öğle molası';
+      case OccupationType.softwareEngineering:
+        return '195s (40s/hafta) baz • 1.5x/2.0x nöbet & mesai';
       case OccupationType.education:
         return 'Ayın 15\'i kesim • 180s baz • Saatlik ek ders hesabı';
+      case OccupationType.cleaningServices:
+        return '225s baz • 1.5x/2.0x mesai • +%10 gece • 30dk mola';
     }
   }
 
@@ -259,27 +304,45 @@ extension OccupationTypeExt on OccupationType {
   String get helperTip {
     switch (this) {
       case OccupationType.factory:
-        return 'İpucu: 4857 İş Kanunu\'na göre aylık maaşınız 225 saate bölünerek 1 saatlik net ücretiniz bulunur; hafta içi mesai %50 zamlı (1.5x) hesaplanır.';
+        return '4857 İş Kanunu\'na göre aylık maaş 225 saate bölünerek 1 saatlik net ücret bulunur; hafta içi mesai %50 (1.5x), resmi tatil %100 (2.0x) hesaplanır.';
+      case OccupationType.cncTechnician:
+        return 'CNC, torna ve bakım teknikerleri için 3 vardiya (08-16 / 16-24 / 24-08) ve +%10 gece farkı hazır tanımlandı.';
       case OccupationType.healthcare:
-        return 'İpucu: Hastane ve kamu sağlık personeli için hesap kesim günü otomatik Ayın 15\'i yapıldı. Takvimden "24s Nöbet" fırçasıyla nöbetlerinizi tek dokunuşla boyayabilirsiniz.';
+        return 'Hastane ve sağlık personeli için kesim günü Ayın 15\'i yapıldı. Takvimden "24s Nöbet" fırçasıyla nöbetlerinizi tek dokunuşla boyayabilirsiniz.';
+      case OccupationType.emergency112:
+        return '112 ve acil sağlık ekipleri için 24 saatlik nöbet + +%15 gece farkı + Ayın 15\'i kesim düzeni aktif edildi.';
       case OccupationType.security:
-        return 'İpucu: 5188 Özel Güvenlik çalışanlarında resmi tatil (UBGT) mesaileri çift yevmiye (2.0x) sayılır; 8/12/24 saatlik nöbetlerinizi döngü sihirbazından 90 güne yayabilirsiniz.';
+        return '5188 Özel Güvenlik çalışanlarında resmi tatil (UBGT) mesaileri çift yevmiye (2.0x) sayılır; 8/12/24 saatlik döngünüzü 90 güne yayabilirsiniz.';
       case OccupationType.publicWorker4D:
-        return 'İpucu: 4/D Sürekli İşçiler için kesim günü Ayın 15\'i, TİS mesai çarpanı 1.6x ve gece farkı +%20 ayarlandı. Ekstre -> Hesaplama Araçları altından 52 günlük İlave Tediye taksitinizi de görebilirsiniz.';
-      case OccupationType.retail:
-        return 'İpucu: Zincir market ve AVM vardiyalarında AVM kapanış uzamalarını ve resmi bayram mesailerini (2.0x) gün bazında ekleyerek eksik ödemeyi bordro denetçisinde yakalayabilirsiniz.';
-      case OccupationType.whiteCollar:
-        return 'İpucu: Haftalık 40 saat çalışan kurumsal ofislerde baz süre 195 saattir (saatlik mesai birim ücretiniz daha yüksektir). Fazla mesai yerine 1.5 kat serbest zaman iznini Ekstre sekmesinden görebilirsiniz.';
-      case OccupationType.dailyContractor:
-        return 'İpucu: Yevmiye modunda yalnızca fiili çalıştığınız günler × günlük yevmiye toplanır; üzerine yaptığınız saatlik mesailer ve primler eklenir.';
+        return '4/D Sürekli İşçiler için kesim günü Ayın 15\'i, TİS mesai 1.6x ve gece farkı +%20 ayarlandı. Ekstre -> 2027 Hesaplayıcılar altından 52 günlük Tediye tutarınızı görebilirsiniz.';
+      case OccupationType.marketCashier:
+        return 'Zincir market ve kasiyer vardiyalarında resmi tatil (2.0x) ve kapanış uzamalarını gün bazında işleyerek bordro farkını anında yakalayabilirsiniz.';
+      case OccupationType.cafeBarista:
+        return 'Kafe, restoran ve barista çalışanları günlük bahşiş/prim tutarlarını takvimde "Ek Prim (₺)" kutusuna girerek gerçek net gelirini takip edebilir.';
+      case OccupationType.hotelTourism:
+        return 'Otel ve turizm sektöründe yoğun sezon mesaileri ve resmi bayram çalışmaları (2.0x) otomatik hesaplanır.';
       case OccupationType.logisticsDriver:
-        return 'İpucu: Depo, sevkiyat ve uzun yol şoförleri için sefer primlerinizi takvimde gün içine "Ek Prim (₺)" olarak girebilir, yükleme beklemelerini mesaiye dahil edebilirsiniz.';
+        return 'Tır/kamyon şoförleri ve lojistik personeli sefer primlerini gün içine "Ek Prim" olarak ekleyebilir.';
+      case OccupationType.warehouseCargo:
+        return 'Depo, forklift ve kargo çalışanları için gece vardiyası farkı (+%10) ve 30 dk otomatik mola düşümü hazır.';
+      case OccupationType.courierDelivery:
+        return 'Kurye & dağıtım modunda günlük yevmiye/kazanç × fiili gün toplanır; üzerine saatlik mesai ve paket primleri eklenir.';
+      case OccupationType.constructionSite:
+        return 'Şantiye & inşaat yevmiye modunda yalnızca fiili çalıştığınız günler × günlük yevmiye toplanır; ek saatler ayrıca hesaplanır.';
       case OccupationType.callCenter:
-        return 'İpucu: Çağrı merkezi gece vardiyaları ve resmi tatil çağrı nöbetleri otomatik zamlı hesaplanır; hedef primlerinizi Özel Kalem olarak ekleyebilirsiniz.';
-      case OccupationType.hospitality:
-        return 'İpucu: Otel, restoran ve kafe çalışanları günlük bahşiş / kuver paylarını takvimde "Ek Prim" kutusuna girerek ay sonu gerçek toplam gelirini net görebilir.';
+        return 'Çağrı merkezi gece vardiyaları ve resmi tatil çağrı nöbetleri otomatik zamlı hesaplanır; hedef primlerinizi Özel Kalem olarak ekleyebilirsiniz.';
+      case OccupationType.retailSales:
+        return 'AVM ve mağaza satış danışmanları aylık satış primlerini Özel Kalem veya günlük Ek Prim olarak kaydedebilir.';
+      case OccupationType.pharmacyTech:
+        return 'Eczane teknisyenleri nöbetçi eczane akşam/gece mesailerini ve resmi tatil çalışmalarını tek dokunuşla bordroya işleyebilir.';
+      case OccupationType.whiteCollar:
+        return 'Haftalık 40 saat çalışan kurumsal ofislerde baz süre 195 saattir; fazla mesai yerine 1.5 kat serbest zaman iznini Ekstre sekmesinden görebilirsiniz.';
+      case OccupationType.softwareEngineering:
+        return 'Yazılım ve mühendislik ekipleri için 195s baz (40s/hafta) ve çağrı/on-call mesailerini takip düzeni ayarlandı.';
       case OccupationType.education:
-        return 'İpucu: Ek ders ve özel ders saatlerinizi takvime mesai saati olarak işleyerek ayın 15\'i kesimli net ek ders hakedişinizi ve vergi dilimi etkisini takip edebilirsiniz.';
+        return 'Ek ders ve etüt saatlerinizi takvime mesai saati olarak işleyerek ayın 15\'i kesimli net ek ders hakedişinizi takip edebilirsiniz.';
+      case OccupationType.cleaningServices:
+        return 'Temizlik ve hizmet personeli için 4857 standart 225s baz, hafta içi 1.5x ve resmi tatil 2.0x kuralları tanımlandı.';
     }
   }
 
@@ -287,35 +350,55 @@ extension OccupationTypeExt on OccupationType {
     switch (this) {
       case OccupationType.factory:
         return Icons.precision_manufacturing_rounded;
+      case OccupationType.cncTechnician:
+        return Icons.build_circle_outlined;
       case OccupationType.healthcare:
         return Icons.local_hospital_rounded;
+      case OccupationType.emergency112:
+        return Icons.medical_services_outlined;
       case OccupationType.security:
         return Icons.shield_outlined;
       case OccupationType.publicWorker4D:
         return Icons.account_balance_rounded;
-      case OccupationType.retail:
-        return Icons.storefront_rounded;
-      case OccupationType.whiteCollar:
-        return Icons.business_center_outlined;
-      case OccupationType.dailyContractor:
-        return Icons.engineering_rounded;
+      case OccupationType.marketCashier:
+        return Icons.shopping_cart_outlined;
+      case OccupationType.cafeBarista:
+        return Icons.local_cafe_outlined;
+      case OccupationType.hotelTourism:
+        return Icons.hotel_outlined;
       case OccupationType.logisticsDriver:
         return Icons.local_shipping_outlined;
+      case OccupationType.warehouseCargo:
+        return Icons.inventory_2_outlined;
+      case OccupationType.courierDelivery:
+        return Icons.delivery_dining_outlined;
+      case OccupationType.constructionSite:
+        return Icons.engineering_rounded;
       case OccupationType.callCenter:
         return Icons.headset_mic_outlined;
-      case OccupationType.hospitality:
-        return Icons.restaurant_outlined;
+      case OccupationType.retailSales:
+        return Icons.storefront_rounded;
+      case OccupationType.pharmacyTech:
+        return Icons.medication_outlined;
+      case OccupationType.whiteCollar:
+        return Icons.business_center_outlined;
+      case OccupationType.softwareEngineering:
+        return Icons.code_rounded;
       case OccupationType.education:
         return Icons.school_outlined;
+      case OccupationType.cleaningServices:
+        return Icons.cleaning_services_outlined;
     }
   }
 
   WorkMode get defaultWorkMode {
     switch (this) {
       case OccupationType.whiteCollar:
+      case OccupationType.softwareEngineering:
       case OccupationType.education:
         return WorkMode.monthlySalary;
-      case OccupationType.dailyContractor:
+      case OccupationType.constructionSite:
+      case OccupationType.courierDelivery:
         return WorkMode.dailyWage;
       default:
         return WorkMode.shiftWorker;
@@ -325,6 +408,7 @@ extension OccupationTypeExt on OccupationType {
   int get defaultCutoffDay {
     if (this == OccupationType.publicWorker4D ||
         this == OccupationType.healthcare ||
+        this == OccupationType.emergency112 ||
         this == OccupationType.education) {
       return 15;
     }
@@ -332,7 +416,10 @@ extension OccupationTypeExt on OccupationType {
   }
 
   int get defaultMonthlyHours {
-    if (this == OccupationType.whiteCollar) return 195;
+    if (this == OccupationType.whiteCollar ||
+        this == OccupationType.softwareEngineering) {
+      return 195;
+    }
     if (this == OccupationType.education) return 180;
     return 225;
   }
@@ -345,9 +432,12 @@ extension OccupationTypeExt on OccupationType {
       case OccupationType.publicWorker4D:
         return 20.0;
       case OccupationType.healthcare:
+      case OccupationType.emergency112:
         return 15.0;
       case OccupationType.whiteCollar:
-      case OccupationType.dailyContractor:
+      case OccupationType.softwareEngineering:
+      case OccupationType.constructionSite:
+      case OccupationType.courierDelivery:
       case OccupationType.education:
         return 0.0;
       default:
@@ -358,9 +448,12 @@ extension OccupationTypeExt on OccupationType {
   int get suggestedBreakMinutes {
     switch (this) {
       case OccupationType.whiteCollar:
+      case OccupationType.softwareEngineering:
         return 60;
       case OccupationType.healthcare:
+      case OccupationType.emergency112:
       case OccupationType.callCenter:
+      case OccupationType.hotelTourism:
         return 45;
       default:
         return 30;
@@ -433,10 +526,10 @@ class WorkplaceProfile {
         (w) => w.name == json['workMode'],
         orElse: () => WorkMode.shiftWorker,
       ),
-      baseNetSalary: (json['baseNetSalary'] as num?)?.toDouble() ?? 44500.0,
-      dailyWage: (json['dailyWage'] as num?)?.toDouble() ?? 1850.0,
+      baseNetSalary: (json['baseNetSalary'] as num?)?.toDouble() ?? 0.0,
+      dailyWage: (json['dailyWage'] as num?)?.toDouble() ?? 0.0,
       monthlyAllowances:
-          (json['monthlyAllowances'] as num?)?.toDouble() ?? 4200.0,
+          (json['monthlyAllowances'] as num?)?.toDouble() ?? 0.0,
     );
   }
 }
@@ -521,7 +614,6 @@ class DayWorkEntry {
 class UserSettings {
   static const List<String> defaultDashboardWidgets = [
     'week_strip',
-    'advisor',
   ];
 
   final String fullName;
@@ -529,6 +621,7 @@ class UserSettings {
   final String employeeId;
   final String jobTitle;
   final OccupationType occupation;
+  final String customOccupationLabel;
   final String activeWorkplaceId;
   final List<WorkplaceProfile> workplaces;
   final WorkMode workMode;
@@ -569,29 +662,30 @@ class UserSettings {
     this.fullName = 'Çalışan Profili',
     this.department = '',
     this.employeeId = '',
-    this.jobTitle = 'Vardiya & Üretim Uzmanı',
+    this.jobTitle = '',
     this.occupation = OccupationType.factory,
+    this.customOccupationLabel = '',
     this.activeWorkplaceId = 'main',
     this.workplaces = const [
       WorkplaceProfile(
         id: 'main',
         name: 'Ana İş Yerim',
         workMode: WorkMode.shiftWorker,
-        baseNetSalary: 44500.0,
-        dailyWage: 1850.0,
-        monthlyAllowances: 4200.0,
+        baseNetSalary: 0.0,
+        dailyWage: 0.0,
+        monthlyAllowances: 0.0,
       ),
     ],
     this.workMode = WorkMode.shiftWorker,
-    this.baseNetSalary = 44500.0,
-    this.dailyWage = 1850.0,
+    this.baseNetSalary = 0.0,
+    this.dailyWage = 0.0,
     this.monthlyStandardHours = 225,
     this.payCutoffDay = 1,
     this.weekdayMultiplier = 1.5,
     this.weekendMultiplier = 2.0,
     this.holidayMultiplier = 2.0,
     this.nightShiftBonusPercent = 10.0,
-    this.monthlyAllowances = 4200.0,
+    this.monthlyAllowances = 0.0,
     this.monthlyDeductions = 0.0,
     this.customItems = const [],
     this.autoDeductBreakMinutes = 0,
@@ -600,9 +694,9 @@ class UserSettings {
     this.monthlySalaryHistory = const {},
     this.enabledDashboardWidgets = defaultDashboardWidgets,
     this.annualLeaveEntitlement = 14,
-    this.goalTitle = 'Yaz Tatili & Yeni Telefon',
-    this.goalTargetAmount = 35000.0,
-    this.workplaceLocationName = 'Organize Sanayi / Merkez Kampüs',
+    this.goalTitle = '',
+    this.goalTargetAmount = 0.0,
+    this.workplaceLocationName = '',
     this.smartShiftAlarmEnabled = true,
     this.alarmMinutesBeforeShift = 60,
     this.geofenceReminderEnabled = false,
@@ -616,6 +710,10 @@ class UserSettings {
     this.freeWatermarkFreeExports = 0,
     this.rewardedProUntilIso,
   });
+
+  String get effectiveOccupationLabel => customOccupationLabel.trim().isNotEmpty
+      ? customOccupationLabel.trim()
+      : occupation.label;
 
   WorkplaceProfile get activeWorkplace {
     return workplaces.firstWhere(
@@ -666,6 +764,7 @@ class UserSettings {
     String? employeeId,
     String? jobTitle,
     OccupationType? occupation,
+    String? customOccupationLabel,
     String? activeWorkplaceId,
     List<WorkplaceProfile>? workplaces,
     WorkMode? workMode,
@@ -708,6 +807,8 @@ class UserSettings {
       employeeId: employeeId ?? this.employeeId,
       jobTitle: jobTitle ?? this.jobTitle,
       occupation: occupation ?? this.occupation,
+      customOccupationLabel:
+          customOccupationLabel ?? this.customOccupationLabel,
       activeWorkplaceId: activeWorkplaceId ?? this.activeWorkplaceId,
       workplaces: workplaces ?? this.workplaces,
       workMode: workMode ?? this.workMode,
@@ -763,6 +864,7 @@ class UserSettings {
         'employeeId': employeeId,
         'jobTitle': jobTitle,
         'occupation': occupation.name,
+        'customOccupationLabel': customOccupationLabel,
         'activeWorkplaceId': activeWorkplaceId,
         'workplaces': workplaces.map((w) => w.toJson()).toList(),
         'workMode': workMode.name,
@@ -811,9 +913,9 @@ class UserSettings {
               id: 'main',
               name: 'Ana İş Yerim',
               workMode: WorkMode.shiftWorker,
-              baseNetSalary: 44500.0,
-              dailyWage: 1850.0,
-              monthlyAllowances: 4200.0,
+              baseNetSalary: 0.0,
+              dailyWage: 0.0,
+              monthlyAllowances: 0.0,
             ),
           ];
 
@@ -840,23 +942,32 @@ class UserSettings {
         ? 'corporate_bank_light'
         : ((json['themeId'] as String?) ?? 'corporate_bank_light');
 
+    OccupationType resolveOccupation(dynamic rawOcc) {
+      final s = rawOcc?.toString() ?? '';
+      if (s == 'retail') return OccupationType.marketCashier;
+      if (s == 'hospitality') return OccupationType.cafeBarista;
+      if (s == 'dailyContractor') return OccupationType.constructionSite;
+      return OccupationType.values.firstWhere(
+        (o) => o.name == s,
+        orElse: () => OccupationType.factory,
+      );
+    }
+
     return UserSettings(
       fullName: (json['fullName'] as String?) ?? 'Çalışan Profili',
       department: (json['department'] as String?) ?? '',
       employeeId: (json['employeeId'] as String?) ?? '',
-      jobTitle: (json['jobTitle'] as String?) ?? 'Vardiya & Üretim Uzmanı',
-      occupation: OccupationType.values.firstWhere(
-        (o) => o.name == json['occupation'],
-        orElse: () => OccupationType.factory,
-      ),
+      jobTitle: (json['jobTitle'] as String?) ?? '',
+      occupation: resolveOccupation(json['occupation']),
+      customOccupationLabel: (json['customOccupationLabel'] as String?) ?? '',
       activeWorkplaceId: (json['activeWorkplaceId'] as String?) ?? 'main',
       workplaces: parsedWorkplaces,
       workMode: WorkMode.values.firstWhere(
         (m) => m.name == json['workMode'],
         orElse: () => WorkMode.shiftWorker,
       ),
-      baseNetSalary: (json['baseNetSalary'] as num?)?.toDouble() ?? 44500.0,
-      dailyWage: (json['dailyWage'] as num?)?.toDouble() ?? 1850.0,
+      baseNetSalary: (json['baseNetSalary'] as num?)?.toDouble() ?? 0.0,
+      dailyWage: (json['dailyWage'] as num?)?.toDouble() ?? 0.0,
       monthlyStandardHours: (json['monthlyStandardHours'] as int?) ?? 225,
       payCutoffDay: (json['payCutoffDay'] as int?) ?? 1,
       weekdayMultiplier:
@@ -868,7 +979,7 @@ class UserSettings {
       nightShiftBonusPercent:
           (json['nightShiftBonusPercent'] as num?)?.toDouble() ?? 10.0,
       monthlyAllowances:
-          (json['monthlyAllowances'] as num?)?.toDouble() ?? 4200.0,
+          (json['monthlyAllowances'] as num?)?.toDouble() ?? 0.0,
       monthlyDeductions:
           (json['monthlyDeductions'] as num?)?.toDouble() ?? 0.0,
       customItems: parsedCustom,
@@ -879,11 +990,10 @@ class UserSettings {
       monthlySalaryHistory: parsedHist,
       enabledDashboardWidgets: parsedWidgets,
       annualLeaveEntitlement: (json['annualLeaveEntitlement'] as int?) ?? 14,
-      goalTitle: (json['goalTitle'] as String?) ?? 'Yaz Tatili & Yeni Telefon',
+      goalTitle: (json['goalTitle'] as String?) ?? '',
       goalTargetAmount:
-          (json['goalTargetAmount'] as num?)?.toDouble() ?? 35000.0,
-      workplaceLocationName: (json['workplaceLocationName'] as String?) ??
-          'Organize Sanayi / Merkez Kampüs',
+          (json['goalTargetAmount'] as num?)?.toDouble() ?? 0.0,
+      workplaceLocationName: (json['workplaceLocationName'] as String?) ?? '',
       smartShiftAlarmEnabled:
           (json['smartShiftAlarmEnabled'] as bool?) ?? true,
       alarmMinutesBeforeShift:

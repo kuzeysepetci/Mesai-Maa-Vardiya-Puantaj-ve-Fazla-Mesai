@@ -1,56 +1,48 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import '../models/work_models.dart';
+import '../services/occupation_matcher.dart';
 import '../services/payroll_engine_2027.dart';
 import '../state/app_controller.dart';
 import '../widgets/animated_effects.dart';
 
-/// 2 Adımlı Sade İlk Açılış Kurulumu:
-/// Adım 1: Meslek / Sektör Seç -> Adım 2: Aylık Net veya Brüt Maaş Gir -> "Başla"
+/// 3 Adımlı Hızlı ve Kişisel İlk Açılış Kurulum Sihirbazı (15–20 sn):
+/// Adım 1: Mesleğini Seç veya Kendi Mesleğini Yaz (otomatik profil eşleştirme)
+/// Adım 2: Maaş (Net / Brüt / Yevmiye), Çalışma Modeli ve Hesap Kesim Günü
+/// Adım 3: Kişisel Özet & "Kendi Bordromu Başlat" (köşede opsiyonel "Örnek veriyle göz at")
 void showQuickOnboardingSheet(
   BuildContext context,
   AppController controller, {
   bool isFirstLaunch = false,
 }) {
   final theme = controller.currentTheme;
-  int step = 0; // 0: Sektör Seç, 1: Net/Brüt Maaş Gir
+  int step = 0; // 0: Meslek, 1: Maaş & Tip, 2: Hazır
   OccupationType selectedOcc = controller.settings.occupation;
+  WorkMode selectedMode = controller.settings.workMode;
+  int cutoffDay = controller.settings.payCutoffDay;
   bool isGrossInput = false;
+
+  final customJobCtrl = TextEditingController(
+    text: controller.settings.customOccupationLabel,
+  );
+  String? autoMatchNote;
+
+  final initialPay = controller.settings.workMode == WorkMode.dailyWage
+      ? controller.settings.dailyWage
+      : controller.settings.baseNetSalary;
   final amountCtrl = TextEditingController(
-    text: controller.settings.baseNetSalary.toStringAsFixed(0),
+    text: initialPay > 0 ? initialPay.toStringAsFixed(0) : '',
   );
 
-  const sectorChoices = <(OccupationType, String, String)>[
-    (
-      OccupationType.factory,
-      'Fabrika',
-      '225s baz • 1.5x mesai • +%10 gece',
-    ),
-    (
-      OccupationType.healthcare,
-      'Sağlık / Hemşire',
-      'Ayın 15\'i kesim • 24/48 nöbet • +%15 gece',
-    ),
-    (
-      OccupationType.security,
-      'Özel Güvenlik 5188',
-      '8/12/24 nöbet • UBGT 2.0x • 30dk mola',
-    ),
-    (
-      OccupationType.publicWorker4D,
-      '4/D Kamu',
-      'Ayın 15\'i kesim • TİS 1.6x • +%20 gece',
-    ),
-    (
-      OccupationType.retail,
-      'Market / Mağaza',
-      'Esnek vardiya • Resmi tatil 2.0x',
-    ),
-    (
-      OccupationType.whiteCollar,
-      'Özel Sektör',
-      '195s baz (40s/hafta) • Sabit maaş + mesai',
-    ),
+  const popularSectors = <OccupationType>[
+    OccupationType.factory,
+    OccupationType.cncTechnician,
+    OccupationType.healthcare,
+    OccupationType.security,
+    OccupationType.publicWorker4D,
+    OccupationType.marketCashier,
+    OccupationType.cafeBarista,
+    OccupationType.whiteCollar,
   ];
 
   showModalBottomSheet(
@@ -65,34 +57,49 @@ void showQuickOnboardingSheet(
     builder: (ctx) {
       return StatefulBuilder(
         builder: (ctx, setSheetState) {
-          final parsedAmount = double.tryParse(
-                amountCtrl.text
-                    .trim()
-                    .replaceAll('.', '')
-                    .replaceAll(',', '.'),
-              ) ??
-              PayrollEngine2027.minWageNet2027;
-          final resolvedNet = isGrossInput
-              ? PayrollEngine2027.calculateSingleMonthNetFromGross(
-                  parsedAmount.clamp(1000.0, 999999.0),
-                  0,
-                  0,
-                )
-              : parsedAmount.clamp(1000.0, 999999.0);
+          final rawText = amountCtrl.text
+              .trim()
+              .replaceAll('.', '')
+              .replaceAll(',', '.');
+          final parsedAmount = double.tryParse(rawText) ?? 0.0;
 
-          return Padding(
-            padding: EdgeInsets.fromLTRB(
-              20,
-              18,
-              20,
-              MediaQuery.of(ctx).viewInsets.bottom + 24,
+          final resolvedNet = selectedMode == WorkMode.dailyWage
+              ? (parsedAmount * 26.0)
+              : (isGrossInput && parsedAmount > 0
+                  ? PayrollEngine2027.calculateSingleMonthNetFromGross(
+                      parsedAmount.clamp(0.0, 9999999.0),
+                      0,
+                      0,
+                    )
+                  : parsedAmount.clamp(0.0, 9999999.0));
+          final resolvedDaily = selectedMode == WorkMode.dailyWage
+              ? parsedAmount.clamp(0.0, 999999.0)
+              : (resolvedNet / 30.0);
+          final hourlyRate = selectedMode == WorkMode.dailyWage
+              ? (resolvedDaily / 7.5)
+              : (resolvedNet / selectedOcc.defaultMonthlyHours);
+          final displayJob = customJobCtrl.text.trim().isNotEmpty
+              ? customJobCtrl.text.trim()
+              : selectedOcc.label;
+
+          return ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(ctx).size.height * 0.90,
             ),
-            child: SingleChildScrollView(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                16,
+                20,
+                MediaQuery.of(ctx).viewInsets.bottom + 22,
+              ),
+              child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Container(
                         padding: const EdgeInsets.symmetric(
@@ -102,7 +109,7 @@ void showQuickOnboardingSheet(
                           borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
-                          step == 0 ? 'ADIM 1 / 2' : 'ADIM 2 / 2',
+                          'ADIM ${step + 1} / 3',
                           style: TextStyle(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w900,
@@ -111,31 +118,36 @@ void showQuickOnboardingSheet(
                           ),
                         ),
                       ),
-                      const Spacer(),
-                      if (!isFirstLaunch)
+                      const SizedBox(width: 8),
+                      if (isFirstLaunch)
+                        Flexible(
+                          child: TextButton(
+                            style: TextButton.styleFrom(
+                              visualDensity: VisualDensity.compact,
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 6),
+                            ),
+                            onPressed: () {
+                              controller.loadSampleDemoData();
+                              Navigator.pop(ctx);
+                            },
+                            child: Text(
+                              'Örnek veriyle göz at',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11.2,
+                                fontWeight: FontWeight.w700,
+                                color: theme.textSecondary,
+                              ),
+                            ),
+                          ),
+                        )
+                      else
                         IconButton(
                           visualDensity: VisualDensity.compact,
                           onPressed: () => Navigator.pop(ctx),
                           icon: const Icon(Icons.close_rounded, size: 20),
-                        )
-                      else
-                        TextButton(
-                          onPressed: () {
-                            controller.updateSettings(
-                              controller.settings
-                                  .copyWith(hasCompletedOnboarding: true),
-                              protectHistoryOnRaise: false,
-                            );
-                            Navigator.pop(ctx);
-                          },
-                          child: Text(
-                            'Atla',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: theme.textSecondary,
-                            ),
-                          ),
                         ),
                     ],
                   ),
@@ -143,19 +155,20 @@ void showQuickOnboardingSheet(
                   ClipRRect(
                     borderRadius: BorderRadius.circular(99),
                     child: LinearProgressIndicator(
-                      value: step == 0 ? 0.5 : 1.0,
+                      value: (step + 1) / 3.0,
                       minHeight: 5,
                       backgroundColor: theme.surfaceAlt,
                       color: theme.primary,
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
 
+                  // ── ADIM 1: MESLEĞİN ──
                   if (step == 0) ...[
                     Text(
-                      'Meslek / Sektörünü Seç',
+                      'Mesleğini Seç veya Yaz',
                       style: TextStyle(
-                        fontSize: 20,
+                        fontSize: 19.5,
                         fontWeight: FontWeight.w900,
                         letterSpacing: -0.3,
                         color: theme.textPrimary,
@@ -163,92 +176,92 @@ void showQuickOnboardingSheet(
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Saatlik mesai bazın, gece farkın ve hesap kesim günün otomatik ayarlansın.',
+                      'Vardiya, gece farkı, fazla mesai ve kesim günü kuralların mesleğine göre otomatik ayarlanır.',
                       style:
                           TextStyle(fontSize: 12, color: theme.textSecondary),
                     ),
-                    const SizedBox(height: 14),
-                    GridView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: sectorChoices.length,
-                      gridDelegate:
-                          const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2,
-                        mainAxisSpacing: 10,
-                        crossAxisSpacing: 10,
-                        childAspectRatio: 1.75,
-                      ),
-                      itemBuilder: (_, idx) {
-                        final (occ, label, sub) = sectorChoices[idx];
-                        final active = selectedOcc == occ;
-                        return InkWell(
-                          borderRadius: BorderRadius.circular(16),
-                          onTap: () {
-                            HapticFeedback.selectionClick();
-                            setSheetState(() => selectedOcc = occ);
-                          },
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 160),
-                            padding: const EdgeInsets.all(11),
-                            decoration: BoxDecoration(
-                              color: active
-                                  ? theme.primary.withValues(alpha: 0.12)
-                                  : theme.surfaceAlt,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: active ? theme.primary : theme.cardBorder,
-                                width: active ? 1.7 : 1.0,
-                              ),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Row(
-                                  children: [
-                                    Icon(
-                                      occ.icon,
-                                      size: 17,
-                                      color: active
-                                          ? theme.primary
-                                          : theme.textSecondary,
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Expanded(
-                                      child: Text(
-                                        label,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 12.5,
-                                          fontWeight: FontWeight.w800,
-                                          color: active
-                                              ? theme.primary
-                                              : theme.textPrimary,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  sub,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    height: 1.25,
-                                    color: theme.textSecondary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: customJobCtrl,
+                      onChanged: (val) {
+                        if (val.trim().length >= 2) {
+                          final matched =
+                              OccupationMatcher.matchCustomProfession(val);
+                          setSheetState(() {
+                            selectedOcc = matched.occupation;
+                            selectedMode = matched.occupation.defaultWorkMode;
+                            cutoffDay = matched.occupation.defaultCutoffDay;
+                            autoMatchNote = matched.reason;
+                          });
+                        } else {
+                          setSheetState(() => autoMatchNote = null);
+                        }
                       },
+                      decoration: InputDecoration(
+                        labelText: 'Kendi Mesleğini Yaz',
+                        hintText: 'Örn. CNC, barista, şoför, aşçı',
+                        prefixIcon: const Icon(Icons.search_rounded, size: 19),
+                        isDense: true,
+                        suffixIcon: customJobCtrl.text.isNotEmpty
+                            ? IconButton(
+                                icon: const Icon(Icons.clear_rounded, size: 17),
+                                onPressed: () {
+                                  customJobCtrl.clear();
+                                  setSheetState(() => autoMatchNote = null);
+                                },
+                              )
+                            : null,
+                      ),
                     ),
-                    const SizedBox(height: 18),
+                    if (autoMatchNote != null) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: theme.accent.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: theme.accent.withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: Text(
+                          'Mesleğine göre kurallar otomatik ayarlandı • $autoMatchNote',
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: theme.accent,
+                          ),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    Wrap(
+                      spacing: 7,
+                      runSpacing: 7,
+                      children: [
+                        for (final occ in popularSectors)
+                          ChoiceChip(
+                            avatar: Icon(occ.icon, size: 15),
+                            label: Text(occ.label,
+                                style: const TextStyle(fontSize: 11.5)),
+                            selected: customJobCtrl.text.trim().isEmpty &&
+                                selectedOcc == occ,
+                            onSelected: (_) {
+                              HapticFeedback.selectionClick();
+                              customJobCtrl.clear();
+                              setSheetState(() {
+                                selectedOcc = occ;
+                                selectedMode = occ.defaultWorkMode;
+                                cutoffDay = occ.defaultCutoffDay;
+                                autoMatchNote = null;
+                              });
+                            },
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
                     SizedBox(
                       width: double.infinity,
                       child: FilledButton.icon(
@@ -267,11 +280,13 @@ void showQuickOnboardingSheet(
                         ),
                       ),
                     ),
-                  ] else ...[
+                  ]
+                  // ── ADIM 2: MAAŞ & ÇALIŞMA TİPİ ──
+                  else if (step == 1) ...[
                     Text(
-                      'Aylık Maaşını Gir',
+                      'Maaş & Çalışma Düzenin',
                       style: TextStyle(
-                        fontSize: 20,
+                        fontSize: 19.5,
                         fontWeight: FontWeight.w900,
                         letterSpacing: -0.3,
                         color: theme.textPrimary,
@@ -279,54 +294,118 @@ void showQuickOnboardingSheet(
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Diğer tüm detayları (yan hak, mola, kesim günü) dilediğinde Ayarlar\'dan değiştirebilirsin.',
+                      'Sadece gerçek rakamınla başla; dilediğinde Ayarlar\'dan güncelleyebilirsin.',
                       style:
                           TextStyle(fontSize: 12, color: theme.textSecondary),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 12),
                     Row(
                       children: [
-                        Expanded(
-                          child: ChoiceChip(
-                            label: const Center(
-                              child: Text('Aylık Net Maaş',
-                                  style: TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 12)),
+                        for (final mode in WorkMode.values)
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.only(right: 6),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(13),
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  setSheetState(() {
+                                    selectedMode = mode;
+                                    if (mode == WorkMode.dailyWage) {
+                                      isGrossInput = false;
+                                    }
+                                  });
+                                },
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 160),
+                                  padding: const EdgeInsets.symmetric(
+                                      vertical: 9, horizontal: 6),
+                                  decoration: BoxDecoration(
+                                    color: selectedMode == mode
+                                        ? theme.primary.withValues(alpha: 0.14)
+                                        : theme.surfaceAlt,
+                                    borderRadius: BorderRadius.circular(13),
+                                    border: Border.all(
+                                      color: selectedMode == mode
+                                          ? theme.primary
+                                          : theme.cardBorder,
+                                      width: selectedMode == mode ? 1.6 : 1,
+                                    ),
+                                  ),
+                                  child: Column(
+                                    children: [
+                                      Icon(
+                                        mode.icon,
+                                        size: 18,
+                                        color: selectedMode == mode
+                                            ? theme.primary
+                                            : theme.textSecondary,
+                                      ),
+                                      const SizedBox(height: 3),
+                                      Text(
+                                        mode.title,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: selectedMode == mode
+                                              ? theme.primary
+                                              : theme.textPrimary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
                             ),
-                            selected: !isGrossInput,
-                            onSelected: (_) => setSheetState(() {
-                              if (isGrossInput) {
-                                isGrossInput = false;
-                                amountCtrl.text =
-                                    resolvedNet.toStringAsFixed(0);
-                              }
-                            }),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: ChoiceChip(
-                            label: const Center(
-                              child: Text('Aylık Brüt Maaş',
-                                  style: TextStyle(
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 12)),
-                            ),
-                            selected: isGrossInput,
-                            onSelected: (_) => setSheetState(() {
-                              if (!isGrossInput) {
-                                isGrossInput = true;
-                                amountCtrl.text = PayrollEngine2027
-                                    .estimateGrossFromNetJanuary(resolvedNet)
-                                    .toStringAsFixed(0);
-                              }
-                            }),
-                          ),
-                        ),
                       ],
                     ),
-                    const SizedBox(height: 12),
+                    if (selectedMode != WorkMode.dailyWage) ...[
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: ChoiceChip(
+                              label: const Center(
+                                child: Text(
+                                  'Aylık Net Maaş',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 11.5),
+                                ),
+                              ),
+                              selected: !isGrossInput,
+                              onSelected: (_) =>
+                                  setSheetState(() => isGrossInput = false),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: ChoiceChip(
+                              label: const Center(
+                                child: Text(
+                                  'Aylık Brüt Maaş',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 11.5),
+                                ),
+                              ),
+                              selected: isGrossInput,
+                              onSelected: (_) =>
+                                  setSheetState(() => isGrossInput = true),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                    const SizedBox(height: 10),
                     TextField(
                       controller: amountCtrl,
                       keyboardType: TextInputType.number,
@@ -337,21 +416,29 @@ void showQuickOnboardingSheet(
                         color: theme.textPrimary,
                       ),
                       decoration: InputDecoration(
-                        labelText: isGrossInput
-                            ? 'Aylık Brüt Maaş (₺)'
-                            : 'Aylık Net Maaş (₺)',
+                        labelText: selectedMode == WorkMode.dailyWage
+                            ? 'Günlük Yevmiye Tutarı (₺)'
+                            : (isGrossInput
+                                ? 'Aylık Brüt Maaş (₺)'
+                                : 'Aylık Net Maaş (₺)'),
+                        hintText: selectedMode == WorkMode.dailyWage
+                            ? 'Örn: 1850'
+                            : 'Örn: 36521',
                         suffixText: '₺',
-                        border: const OutlineInputBorder(),
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 6),
                     Row(
                       children: [
                         Expanded(
                           child: Text(
-                            isGrossInput
-                                ? '2027 Tahmini Net: ${formatTL(resolvedNet, decimals: 0)}'
-                                : 'Saatlik Mesai Bazı (${selectedOcc.defaultMonthlyHours}s): ${formatTL(resolvedNet / selectedOcc.defaultMonthlyHours)}/s',
+                            parsedAmount <= 0
+                                ? 'Tutar girmeden de sıfırdan başlayabilirsin'
+                                : (selectedMode == WorkMode.dailyWage
+                                    ? 'Saatlik baz: ${formatTL(hourlyRate)}/s'
+                                    : (isGrossInput
+                                        ? '2027 Tahmini Net: ${formatTL(resolvedNet, decimals: 0)}'
+                                        : 'Saatlik baz (${selectedOcc.defaultMonthlyHours}s): ${formatTL(hourlyRate)}/s')),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -367,10 +454,16 @@ void showQuickOnboardingSheet(
                           ),
                           onPressed: () {
                             setSheetState(() {
-                              amountCtrl.text = (isGrossInput
-                                      ? PayrollEngine2027.minWageGross2027
-                                      : PayrollEngine2027.minWageNet2027)
-                                  .toStringAsFixed(0);
+                              if (selectedMode == WorkMode.dailyWage) {
+                                amountCtrl.text =
+                                    (PayrollEngine2027.minWageNet2027 / 30.0)
+                                        .toStringAsFixed(0);
+                              } else {
+                                amountCtrl.text = (isGrossInput
+                                        ? PayrollEngine2027.minWageGross2027
+                                        : PayrollEngine2027.minWageNet2027)
+                                    .toStringAsFixed(0);
+                              }
                             });
                           },
                           child: Text(
@@ -384,6 +477,119 @@ void showQuickOnboardingSheet(
                         ),
                       ],
                     ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Maaş Hesap Kesim Günü',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: theme.textSecondary,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 7,
+                      runSpacing: 6,
+                      children: [
+                        for (final d in [1, 5, 15, 20])
+                          ChoiceChip(
+                            label: Text(d == 1 ? 'Ayın 1\'i' : 'Ayın $d\'i',
+                                style: const TextStyle(fontSize: 11.5)),
+                            selected: cutoffDay == d,
+                            onSelected: (_) =>
+                                setSheetState(() => cutoffDay = d),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 13),
+                          ),
+                          onPressed: () => setSheetState(() => step = 0),
+                          child: const Text('Geri',
+                              style: TextStyle(fontWeight: FontWeight.w800)),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 13),
+                            ),
+                            onPressed: () {
+                              HapticFeedback.selectionClick();
+                              setSheetState(() => step = 2);
+                            },
+                            icon: const Icon(Icons.arrow_forward_rounded,
+                                size: 18),
+                            label: const Text(
+                              'Özeti Gör',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w900, fontSize: 14),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ]
+                  // ── ADIM 3: HAZIR & BAŞLAT ──
+                  else ...[
+                    Text(
+                      'Kişisel Bordron Hazır',
+                      style: TextStyle(
+                        fontSize: 19.5,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: -0.3,
+                        color: theme.textPrimary,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Tertemiz boş takvim ve kendi gerçek parametrelerinle hemen başlayabilirsin.',
+                      style:
+                          TextStyle(fontSize: 12, color: theme.textSecondary),
+                    ),
+                    const SizedBox(height: 14),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: theme.surfaceAlt,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: theme.cardBorder),
+                      ),
+                      child: Column(
+                        children: [
+                          _summaryRow('Meslek / Sektör', displayJob, theme),
+                          _summaryRow('Çalışma Tipi', selectedMode.title, theme),
+                          _summaryRow(
+                            selectedMode == WorkMode.dailyWage
+                                ? 'Günlük Yevmiye'
+                                : 'Aylık Net Baz Maaş',
+                            formatTL(
+                              selectedMode == WorkMode.dailyWage
+                                  ? resolvedDaily
+                                  : resolvedNet,
+                              decimals: 0,
+                            ),
+                            theme,
+                          ),
+                          _summaryRow(
+                            'Saatlik Mesai Bazı',
+                            '${formatTL(hourlyRate)}/s (${selectedOcc.defaultWeekdayMult}x)',
+                            theme,
+                          ),
+                          _summaryRow(
+                            'Hesap Kesim Günü',
+                            cutoffDay == 1 ? 'Ayın 1\'i' : 'Ayın $cutoffDay\'i',
+                            theme,
+                          ),
+                        ],
+                      ),
+                    ),
                     const SizedBox(height: 16),
                     Row(
                       children: [
@@ -392,11 +598,9 @@ void showQuickOnboardingSheet(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 16, vertical: 14),
                           ),
-                          onPressed: () => setSheetState(() => step = 0),
-                          child: const Text(
-                            'Geri',
-                            style: TextStyle(fontWeight: FontWeight.w800),
-                          ),
+                          onPressed: () => setSheetState(() => step = 1),
+                          child: const Text('Geri',
+                              style: TextStyle(fontWeight: FontWeight.w800)),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
@@ -406,13 +610,20 @@ void showQuickOnboardingSheet(
                             ),
                             onPressed: () {
                               HapticFeedback.heavyImpact();
-                              controller.applyOccupationPreset(selectedOcc);
+                              if (customJobCtrl.text.trim().isNotEmpty) {
+                                controller.applyCustomProfessionText(
+                                  customJobCtrl.text.trim(),
+                                  notify: false,
+                                );
+                              } else {
+                                controller.applyOccupationPreset(selectedOcc);
+                              }
                               controller.completeQuickOnboarding(
                                 fullName: controller.settings.fullName,
-                                workMode: selectedOcc.defaultWorkMode,
+                                workMode: selectedMode,
                                 baseNetSalary: resolvedNet,
-                                dailyWage: resolvedNet / 30.0,
-                                payCutoffDay: selectedOcc.defaultCutoffDay,
+                                dailyWage: resolvedDaily,
+                                payCutoffDay: cutoffDay,
                                 initialRotationPattern: const [],
                               );
                               Navigator.pop(ctx);
@@ -420,9 +631,9 @@ void showQuickOnboardingSheet(
                             icon: const Icon(Icons.check_circle_rounded,
                                 size: 18),
                             label: const Text(
-                              'Başla',
+                              'Kendi Bordromu Başlat',
                               style: TextStyle(
-                                  fontWeight: FontWeight.w900, fontSize: 15),
+                                  fontWeight: FontWeight.w900, fontSize: 14.5),
                             ),
                           ),
                         ),
@@ -432,9 +643,44 @@ void showQuickOnboardingSheet(
                 ],
               ),
             ),
+            ),
           );
         },
       );
     },
+  );
+}
+
+Widget _summaryRow(String label, String val, dynamic theme) {
+  return Padding(
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: theme.textSecondary as Color,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Flexible(
+          child: Text(
+            val,
+            textAlign: TextAlign.end,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w800,
+              color: theme.textPrimary as Color,
+            ),
+          ),
+        ),
+      ],
+    ),
   );
 }

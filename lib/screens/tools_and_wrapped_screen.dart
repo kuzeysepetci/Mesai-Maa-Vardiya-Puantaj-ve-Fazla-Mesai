@@ -266,9 +266,7 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                   },
                   icon: Icon(Icons.send_rounded, size: 15, color: theme.primary),
                   label: Text(
-                    cleanReady
-                        ? t('Filigransız Çizelge Paylaş', 'Share Clean Roster')
-                        : t('Çizelge Paylaş (Filigranlı)', 'Share Roster'),
+                    t('Vardiya Özeti Paylaş', 'Share Roster Summary'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -533,7 +531,7 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                             ),
                           ),
                           Text(
-                            '$monthName ${ctrl.selectedYear}  •  ${ctrl.settings.activeWorkplace.name}  •  ${ctrl.settings.occupation.label}',
+                            '$monthName ${ctrl.selectedYear}  •  ${ctrl.settings.activeWorkplace.name}  •  ${ctrl.settings.effectiveOccupationLabel}',
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: Color(0xFF6EE7B7),
@@ -1171,7 +1169,6 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
   ) {
     final isPro = widget.controller.settings.hasActivePro;
     final credits = widget.controller.settings.freeWatermarkFreeExports;
-    final hasCleanAccess = isPro || credits > 0;
     return StyledCard(
       theme: theme,
       child: Column(
@@ -1237,11 +1234,11 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                   onPressed: () =>
                       _generateAndPreviewPdf(context, summary, monthName),
                   icon: const Icon(Icons.picture_as_pdf_outlined, size: 16),
-                  label: Text(
-                    hasCleanAccess ? 'Filigransız A4 PDF' : 'A4 PDF (Filigranlı)',
+                  label: const Text(
+                    'Resmi A4 PDF',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontWeight: FontWeight.w800, fontSize: 11.5),
                   ),
                 ),
@@ -1259,11 +1256,11 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                     size: 16,
                     color: theme.primary,
                   ),
-                  label: Text(
-                    hasCleanAccess ? 'Filigransız Excel' : 'Excel (Filigranlı)',
+                  label: const Text(
+                    'Excel Tablosu (.xlsx)',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                         fontWeight: FontWeight.w800, fontSize: 11.5),
                   ),
                 ),
@@ -1964,7 +1961,7 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                     safeTxt(
                       isCleanPdf
                           ? 'Resmi Aylık Puantaj ve Bordro Cetveli • $monthName ${ctrl.selectedYear}'
-                          : 'Kuzey Studio Standart Sürüm (Filigranlı) • Filigransız İK belgesi için PRO',
+                          : 'Mesai & Maaş 2027 • Ücretsiz Önizleme • Filigransız İK belgesi için PRO',
                     ),
                     style:
                         const pw.TextStyle(fontSize: 8, color: PdfColors.grey700),
@@ -2012,7 +2009,7 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                     pw.SizedBox(height: 4),
                     pw.Text(
                       safeTxt(
-                        'Ad Soyad: ${settings.fullName}  •  İş Yeri: ${settings.activeWorkplace.name}${settings.department.trim().isNotEmpty ? "  •  Dept: ${settings.department.trim()}" : ""}${settings.employeeId.trim().isNotEmpty ? "  •  Sicil: ${settings.employeeId.trim()}" : ""}',
+                        'Ad Soyad: ${settings.fullName}  •  Meslek: ${settings.effectiveOccupationLabel}  •  İş Yeri: ${settings.activeWorkplace.name}${settings.department.trim().isNotEmpty ? "  •  Dept: ${settings.department.trim()}" : ""}${settings.employeeId.trim().isNotEmpty ? "  •  Sicil: ${settings.employeeId.trim()}" : ""}',
                       ),
                       style: const pw.TextStyle(
                         fontSize: 8.8,

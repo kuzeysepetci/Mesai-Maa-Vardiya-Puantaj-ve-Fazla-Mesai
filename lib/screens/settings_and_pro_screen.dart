@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../config/monetization_config.dart';
 import '../models/work_models.dart';
 import '../services/monetization_service.dart';
+import '../services/occupation_matcher.dart';
 import '../services/payroll_engine_2027.dart';
 import '../services/platform_bridge.dart';
 import '../services/safe_share_helper.dart';
@@ -32,6 +33,9 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
   late TextEditingController _goalTitleCtrl;
   late TextEditingController _goalAmountCtrl;
   late TextEditingController _locationCtrl;
+  late TextEditingController _jobSearchCtrl;
+  late TextEditingController _customJobCtrl;
+  String? _autoRuleNotice;
 
   @override
   void initState() {
@@ -44,18 +48,31 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
     _nameCtrl = TextEditingController(text: s.fullName);
     _deptCtrl = TextEditingController(text: s.department);
     _empIdCtrl = TextEditingController(text: s.employeeId);
-    _salaryCtrl =
-        TextEditingController(text: s.baseNetSalary.toStringAsFixed(0));
-    _dailyWageCtrl =
-        TextEditingController(text: s.dailyWage.toStringAsFixed(0));
-    _allowanceCtrl =
-        TextEditingController(text: s.monthlyAllowances.toStringAsFixed(0));
-    _deductionCtrl =
-        TextEditingController(text: s.monthlyDeductions.toStringAsFixed(0));
+    _salaryCtrl = TextEditingController(
+      text: s.baseNetSalary > 0 ? s.baseNetSalary.toStringAsFixed(0) : '',
+    );
+    _dailyWageCtrl = TextEditingController(
+      text: s.dailyWage > 0 ? s.dailyWage.toStringAsFixed(0) : '',
+    );
+    _allowanceCtrl = TextEditingController(
+      text: s.monthlyAllowances > 0
+          ? s.monthlyAllowances.toStringAsFixed(0)
+          : '',
+    );
+    _deductionCtrl = TextEditingController(
+      text: s.monthlyDeductions > 0
+          ? s.monthlyDeductions.toStringAsFixed(0)
+          : '',
+    );
     _goalTitleCtrl = TextEditingController(text: s.goalTitle);
-    _goalAmountCtrl =
-        TextEditingController(text: s.goalTargetAmount.toStringAsFixed(0));
+    _goalAmountCtrl = TextEditingController(
+      text: s.goalTargetAmount > 0
+          ? s.goalTargetAmount.toStringAsFixed(0)
+          : '',
+    );
     _locationCtrl = TextEditingController(text: s.workplaceLocationName);
+    _jobSearchCtrl = TextEditingController();
+    _customJobCtrl = TextEditingController(text: s.customOccupationLabel);
   }
 
   @override
@@ -70,7 +87,62 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
     _goalTitleCtrl.dispose();
     _goalAmountCtrl.dispose();
     _locationCtrl.dispose();
+    _jobSearchCtrl.dispose();
+    _customJobCtrl.dispose();
     super.dispose();
+  }
+
+  Widget _buildAccordionSection({
+    required AppThemePreset theme,
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required List<Widget> children,
+    bool initiallyExpanded = false,
+  }) {
+    return StyledCard(
+      theme: theme,
+      padding: EdgeInsets.zero,
+      child: Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          initiallyExpanded: initiallyExpanded,
+          tilePadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 4),
+          childrenPadding: const EdgeInsets.fromLTRB(15, 0, 15, 16),
+          leading: Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              color: theme.primary.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Icon(icon, color: theme.primary, size: 19),
+          ),
+          title: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 14,
+              color: theme.textPrimary,
+            ),
+          ),
+          subtitle: Text(
+            subtitle,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 11.2,
+              color: theme.textSecondary,
+            ),
+          ),
+          iconColor: theme.primary,
+          collapsedIconColor: theme.textSecondary,
+          children: children,
+        ),
+      ),
+    );
   }
 
   @override
@@ -78,6 +150,7 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
     final ctrl = widget.controller;
     final theme = ctrl.currentTheme;
     final s = ctrl.settings;
+    final activeThemePreset = AppThemes.byId(s.themeId);
 
     return Align(
       alignment: Alignment.topCenter,
@@ -86,523 +159,617 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 168),
           children: [
-        StaggeredReveal(
-          index: 0,
-          child: _buildProBannerCard(context, theme, s),
-        ),
-        const SizedBox(height: 14),
-        StaggeredReveal(
-          index: 1,
-          child: _buildOccupationAndAutomationCard(context, theme, ctrl, s),
-        ),
-        const SizedBox(height: 14),
-        StaggeredReveal(
-          index: 2,
-          child: _buildRealNotificationCenterCard(context, theme, ctrl),
-        ),
-        const SizedBox(height: 14),
-        StyledCard(
-          theme: theme,
-          onTap: () => showQuickOnboardingSheet(context, ctrl),
-          child: Row(
-            children: [
-              Icon(Icons.account_balance_wallet_outlined, color: theme.primary),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Maaş & Vardiya Kurulum Sihirbazı',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        fontSize: 13.5,
-                        color: theme.textPrimary,
+            StaggeredReveal(
+              index: 0,
+              child: _buildProBannerCard(context, theme, s),
+            ),
+            const SizedBox(height: 12),
+            // 1. GRUP: PROFİL & MESLEK (20+ Sektör + Canlı Arama + Kendi Mesleğini Yaz)
+            StaggeredReveal(
+              index: 1,
+              child: _buildAccordionSection(
+                theme: theme,
+                icon: s.occupation.icon,
+                title: '1. Profil & Meslek',
+                subtitle:
+                    '${s.effectiveOccupationLabel} • ${s.fullName}',
+                initiallyExpanded: true,
+                children: [
+                  const Divider(height: 14),
+                  TextField(
+                    controller: _nameCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Ad Soyad (Resmi Puantaj & Dilekçede Yer Alır)',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _deptCtrl,
+                          readOnly: !s.hasActivePro,
+                          onTap: !s.hasActivePro
+                              ? () => showProPaywallModal(
+                                    context,
+                                    ctrl,
+                                    contextTitle:
+                                        'Kurumsal Antet Bilgileri (PRO)',
+                                    contextBenefit:
+                                        'Resmi PDF, Excel ve PNG puantaj belgelerine Departman ve Sicil No ekleyerek doğrudan İK\'ya sun.',
+                                  )
+                              : null,
+                          decoration: InputDecoration(
+                            labelText: s.hasActivePro
+                                ? 'Departman (İsteğe Bağlı)'
+                                : 'Departman (PRO)',
+                            border: const OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextField(
+                          controller: _empIdCtrl,
+                          readOnly: !s.hasActivePro,
+                          onTap: !s.hasActivePro
+                              ? () => showProPaywallModal(
+                                    context,
+                                    ctrl,
+                                    contextTitle:
+                                        'Kurumsal Antet Bilgileri (PRO)',
+                                    contextBenefit:
+                                        'Resmi PDF, Excel ve PNG puantaj belgelerine Departman ve Sicil No ekleyerek doğrudan İK\'ya sun.',
+                                  )
+                              : null,
+                          decoration: InputDecoration(
+                            labelText: s.hasActivePro
+                                ? 'Sicil No (İsteğe Bağlı)'
+                                : 'Sicil No (PRO)',
+                            border: const OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  _buildOccupationLibraryInner(context, theme, ctrl, s),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            // 2. GRUP: MAAŞ & KESİNTİLER (Çalışma Modeli + Mola + BES + İzin + Kesim Günü)
+            StaggeredReveal(
+              index: 2,
+              child: _buildAccordionSection(
+                theme: theme,
+                icon: Icons.account_balance_wallet_outlined,
+                title: '2. Maaş & Kesintiler',
+                subtitle: s.baseNetSalary > 0
+                    ? '${formatTL(s.baseNetSalary, decimals: 0)} • ${s.workMode.title} • Kesim: ${s.payCutoffDay}'
+                    : 'Henüz maaş girilmedi • 15 sn\'de kur',
+                children: [
+                  const Divider(height: 14),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => showQuickOnboardingSheet(context, ctrl),
+                    child: Container(
+                      padding: const EdgeInsets.all(11),
+                      decoration: BoxDecoration(
+                        color: theme.primary.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                            color: theme.primary.withValues(alpha: 0.25)),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.auto_fix_high_rounded,
+                              color: theme.primary, size: 18),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              '3 Adımlı Hızlı Maaş & Meslek Sihirbazını Aç',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 12.5,
+                                color: theme.primary,
+                              ),
+                            ),
+                          ),
+                          Icon(Icons.chevron_right_rounded,
+                              color: theme.primary, size: 18),
+                        ],
                       ),
                     ),
-                    Text(
-                      '2027 asgari ücret veya sözleşme parametrelerinizi hızlıca güncelleyin.',
-                      style:
-                          TextStyle(fontSize: 11.5, color: theme.textSecondary),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(Icons.chevron_right_rounded, color: theme.textSecondary),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-        StyledCard(
-          theme: theme,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Çalışma Modeli (${s.activeWorkplace.name})',
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 14.5,
-                  color: theme.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 8),
-              for (final mode in WorkMode.values)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  dense: true,
-                  leading: Icon(
-                    s.workMode == mode
-                        ? Icons.radio_button_checked_rounded
-                        : Icons.radio_button_off_rounded,
-                    color: s.workMode == mode
-                        ? theme.primary
-                        : theme.textSecondary,
                   ),
-                  title: Text(
-                    mode.title,
+                  const SizedBox(height: 12),
+                  Text(
+                    'Çalışma Modeli (${s.activeWorkplace.name})',
                     style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13,
+                      color: theme.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  for (final mode in WorkMode.values)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      leading: Icon(
+                        s.workMode == mode
+                            ? Icons.radio_button_checked_rounded
+                            : Icons.radio_button_off_rounded,
+                        color: s.workMode == mode
+                            ? theme.primary
+                            : theme.textSecondary,
+                      ),
+                      title: Text(
+                        mode.title,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13,
+                          color: theme.textPrimary,
+                        ),
+                      ),
+                      subtitle: Text(
+                        mode.subtitle,
+                        style: TextStyle(
+                            fontSize: 11, color: theme.textSecondary),
+                      ),
+                      onTap: () =>
+                          ctrl.updateSettings(s.copyWith(workMode: mode)),
+                    ),
+                  const Divider(height: 18),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _salaryCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'Aylık Net Maaş (₺)',
+                            hintText: 'Örn. 42000',
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextField(
+                          controller: _dailyWageCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'Günlük Yevmiye (₺)',
+                            hintText: 'Örn. 1800',
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _allowanceCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'Yol + Yemek Yan Hak (₺)',
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextField(
+                          controller: _deductionCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'Avans / Ek Kesinti (₺)',
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    '4857 m.68 Otomatik Mola Düşümü (3+ Saat Mesailerde)',
+                    style: TextStyle(
+                      fontSize: 12,
                       fontWeight: FontWeight.w800,
                       color: theme.textPrimary,
                     ),
                   ),
-                  subtitle: Text(
-                    mode.subtitle,
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      for (final (mins, lbl) in [
+                        (0, 'Kapalı (0 dk)'),
+                        (30, '30 dk'),
+                        (45, '45 dk'),
+                        (60, '60 dk'),
+                      ])
+                        ChoiceChip(
+                          label:
+                              Text(lbl, style: const TextStyle(fontSize: 11.5)),
+                          selected: s.autoDeductBreakMinutes == mins,
+                          onSelected: (_) => ctrl.updateSettings(
+                            s.copyWith(autoDeductBreakMinutes: mins),
+                            protectHistoryOnRaise: false,
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: Text(
+                      '2027 Otomatik BES (%3 OKS) Kesintisi',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12.5,
+                        color: theme.textPrimary,
+                      ),
+                    ),
+                    subtitle: Text(
+                      'Brüt maaş üzerinden %3 zorunlu BES kesintisini otomatik düşer.',
+                      style:
+                          TextStyle(fontSize: 11, color: theme.textSecondary),
+                    ),
+                    value: s.autoBesDeduction,
+                    onChanged: (v) => ctrl.updateSettings(
+                      s.copyWith(autoBesDeduction: v),
+                      protectHistoryOnRaise: false,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Yıllık Ücretli İzin Hakkı (4857 Kıdeme Göre)',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: theme.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      for (final days in [14, 20, 26, 30])
+                        ChoiceChip(
+                          label: Text('$days Gün'),
+                          selected: s.annualLeaveEntitlement == days,
+                          onSelected: (_) => ctrl.updateSettings(
+                              s.copyWith(annualLeaveEntitlement: days)),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    'Maaş Hesap Kesim Günü',
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: theme.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      for (final day in [1, 5, 10, 15, 20])
+                        ChoiceChip(
+                          label: Text(day == 1
+                              ? 'Ayın 1\'i (Standart)'
+                              : 'Ayın $day\'i'),
+                          selected: s.payCutoffDay == day,
+                          onSelected: (_) => ctrl.updateSettings(
+                              s.copyWith(payCutoffDay: day)),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _goalTitleCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Birikim Hedefi (İsteğe Bağlı)',
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextField(
+                          controller: _goalAmountCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'Hedef Tutar (₺)',
+                            border: OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: () {
+                        ctrl.updateSettings(
+                          s.copyWith(
+                            fullName: _nameCtrl.text.trim().isEmpty
+                                ? s.fullName
+                                : _nameCtrl.text.trim(),
+                            department: _deptCtrl.text.trim(),
+                            employeeId: _empIdCtrl.text.trim(),
+                            baseNetSalary:
+                                double.tryParse(_salaryCtrl.text.trim()) ??
+                                    s.baseNetSalary,
+                            dailyWage:
+                                double.tryParse(_dailyWageCtrl.text.trim()) ??
+                                    s.dailyWage,
+                            monthlyAllowances:
+                                double.tryParse(_allowanceCtrl.text.trim()) ??
+                                    0.0,
+                            monthlyDeductions:
+                                double.tryParse(_deductionCtrl.text.trim()) ??
+                                    0.0,
+                            goalTitle: _goalTitleCtrl.text.trim(),
+                            goalTargetAmount:
+                                double.tryParse(_goalAmountCtrl.text.trim()) ??
+                                    0.0,
+                            workplaceLocationName:
+                                _locationCtrl.text.trim().isEmpty
+                                    ? s.workplaceLocationName
+                                    : _locationCtrl.text.trim(),
+                            hasCompletedOnboarding: true,
+                          ),
+                        );
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Hesap parametreleri kaydedildi.'),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.check_rounded, size: 18),
+                      label: const Text(
+                        'Parametreleri Kaydet',
+                        style: TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            // 3. GRUP: VARDİYA & HATIRLATMALAR
+            StaggeredReveal(
+              index: 3,
+              child: _buildAccordionSection(
+                theme: theme,
+                icon: Icons.notifications_none_rounded,
+                title: '3. Vardiya & Hatırlatmalar',
+                subtitle: s.smartShiftAlarmEnabled
+                    ? 'Aktif • Vardiyadan ${s.alarmMinutesBeforeShift} dk önce'
+                    : 'Sessiz mod • İstersen hatırlatma aç',
+                children: [
+                  const Divider(height: 14),
+                  _buildRealNotificationCenterInner(context, theme, ctrl),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            // 4. GRUP: GÖRÜNÜM & TEMA (2 Premium Tema: Klasik Beyaz + Gece Siyahı OLED)
+            StaggeredReveal(
+              index: 4,
+              child: _buildAccordionSection(
+                theme: theme,
+                icon: Icons.palette_outlined,
+                title: '4. Görünüm & Tema',
+                subtitle: '${activeThemePreset.name} aktif',
+                children: [
+                  const Divider(height: 14),
+                  for (final preset in AppThemes.presets)
+                    Card(
+                      color: theme.surfaceAlt,
+                      margin: const EdgeInsets.only(bottom: 8),
+                      child: ListTile(
+                        leading: CircleAvatar(
+                          backgroundColor: preset.background,
+                          child: Icon(Icons.circle,
+                              color: preset.primary, size: 16),
+                        ),
+                        title: Wrap(
+                          spacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              preset.name,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13,
+                                color: theme.textPrimary,
+                              ),
+                            ),
+                            if (preset.isProTheme && !s.hasActivePro)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 6, vertical: 1.5),
+                                decoration: BoxDecoration(
+                                  color:
+                                      theme.secondary.withValues(alpha: 0.2),
+                                  borderRadius: BorderRadius.circular(5),
+                                ),
+                                child: Text(
+                                  'PRO',
+                                  style: TextStyle(
+                                    fontSize: 9.5,
+                                    fontWeight: FontWeight.w900,
+                                    color: theme.secondary,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                        subtitle: Text(
+                          preset.subtitle,
+                          style: TextStyle(
+                              fontSize: 11.5, color: theme.textSecondary),
+                        ),
+                        trailing: s.themeId == preset.id
+                            ? Icon(Icons.check_circle_rounded,
+                                color: theme.primary)
+                            : (preset.isProTheme && !s.hasActivePro
+                                ? OutlinedButton(
+                                    style: OutlinedButton.styleFrom(
+                                      visualDensity: VisualDensity.compact,
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 10, vertical: 6),
+                                    ),
+                                    onPressed: () =>
+                                        ctrl.startProDarkThemePreview(),
+                                    child: const Text(
+                                      'Önizle',
+                                      style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w800),
+                                    ),
+                                  )
+                                : null),
+                        onTap: () {
+                          if (preset.isProTheme && !s.hasActivePro) {
+                            showProPaywallModal(
+                              context,
+                              ctrl,
+                              contextTitle: 'Gece Siyahı (OLED) Tema',
+                              contextBenefit:
+                                  'Gece vardiyalarında gözünü yormayan yüksek kontrastlı kurumsal OLED koyu temayı PRO ile kalıcı aç.',
+                            );
+                            return;
+                          }
+                          ctrl.endThemePreview();
+                          ctrl.setTheme(preset.id);
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            // 5. GRUP: YEDEKLEME & 2027 MEVZUAT
+            StaggeredReveal(
+              index: 5,
+              child: _buildAccordionSection(
+                theme: theme,
+                icon: Icons.gavel_rounded,
+                title: '5. Yedekleme & 2027 Mevzuat',
+                subtitle: 'JSON yedek • 2027 Asgari Ücret, Vergi & Kıdem',
+                children: [
+                  const Divider(height: 14),
+                  Text(
+                    'Veri Güvenliği & Yerel Yedekleme',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13,
+                      color: theme.textPrimary,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Tüm maaş ve puantaj verileriniz dış sunuculara gönderilmeden yerel cihaz hafızasında tutulur.',
                     style:
                         TextStyle(fontSize: 11.5, color: theme.textSecondary),
                   ),
-                  onTap: () => ctrl.updateSettings(s.copyWith(workMode: mode)),
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-        StyledCard(
-          theme: theme,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Maaş, Yan Hak, İzin & Hesap Kesim Parametreleri',
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 14.5,
-                  color: theme.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _nameCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Ad Soyad (Resmi Puantaj & Dilekçede Yer Alır)',
-                  border: OutlineInputBorder(),
-                  isDense: true,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _deptCtrl,
-                      readOnly: !s.hasActivePro,
-                      onTap: !s.hasActivePro
-                          ? () => showProPaywallModal(
-                                context,
-                                ctrl,
-                                contextTitle: 'Kurumsal Antet Bilgileri (PRO)',
-                                contextBenefit:
-                                    'Resmi PDF, Excel ve PNG puantaj belgelerine Departman ve Sicil No ekleyerek doğrudan İK\'ya sun.',
-                              )
-                          : null,
-                      decoration: InputDecoration(
-                        labelText: s.hasActivePro
-                            ? 'Departman (İsteğe Bağlı)'
-                            : 'Departman (PRO)',
-                        border: const OutlineInputBorder(),
-                        isDense: true,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: TextField(
-                      controller: _empIdCtrl,
-                      readOnly: !s.hasActivePro,
-                      onTap: !s.hasActivePro
-                          ? () => showProPaywallModal(
-                                context,
-                                ctrl,
-                                contextTitle: 'Kurumsal Antet Bilgileri (PRO)',
-                                contextBenefit:
-                                    'Resmi PDF, Excel ve PNG puantaj belgelerine Departman ve Sicil No ekleyerek doğrudan İK\'ya sun.',
-                              )
-                          : null,
-                      decoration: InputDecoration(
-                        labelText: s.hasActivePro
-                            ? 'Sicil No (İsteğe Bağlı)'
-                            : 'Sicil No (PRO)',
-                        border: const OutlineInputBorder(),
-                        isDense: true,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _salaryCtrl,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Aylık Net Maaş (₺)',
-                        border: OutlineInputBorder(),
-                        isDense: true,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: TextField(
-                      controller: _dailyWageCtrl,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Günlük Yevmiye (₺)',
-                        border: OutlineInputBorder(),
-                        isDense: true,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _allowanceCtrl,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Yol + Yemek Yan Hak (₺)',
-                        border: OutlineInputBorder(),
-                        isDense: true,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: TextField(
-                      controller: _deductionCtrl,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Avans / BES Kesinti (₺)',
-                        border: OutlineInputBorder(),
-                        isDense: true,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Yıllık Ücretli İzin Hakkı (4857 Kıdeme Göre)',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: theme.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final days in [14, 20, 26, 30])
-                    ChoiceChip(
-                      label: Text('$days Gün'),
-                      selected: s.annualLeaveEntitlement == days,
-                      onSelected: (_) => ctrl.updateSettings(
-                          s.copyWith(annualLeaveEntitlement: days)),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Maaş Hesap Kesim Günü',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: theme.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final day in [1, 5, 10, 15, 20])
-                    ChoiceChip(
-                      label: Text(
-                          day == 1 ? 'Ayın 1\'i (Standart)' : 'Ayın $day\'i'),
-                      selected: s.payCutoffDay == day,
-                      onSelected: (_) =>
-                          ctrl.updateSettings(s.copyWith(payCutoffDay: day)),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _goalTitleCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Birikim Hedefi Tanımı',
-                        border: OutlineInputBorder(),
-                        isDense: true,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: TextField(
-                      controller: _goalAmountCtrl,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: 'Hedef Tutar (₺)',
-                        border: OutlineInputBorder(),
-                        isDense: true,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: () {
-                    ctrl.updateSettings(
-                      s.copyWith(
-                        fullName: _nameCtrl.text.trim().isEmpty
-                            ? s.fullName
-                            : _nameCtrl.text.trim(),
-                        department: _deptCtrl.text.trim(),
-                        employeeId: _empIdCtrl.text.trim(),
-                        baseNetSalary: double.tryParse(_salaryCtrl.text) ??
-                            s.baseNetSalary,
-                        dailyWage: double.tryParse(_dailyWageCtrl.text) ??
-                            s.dailyWage,
-                        monthlyAllowances:
-                            double.tryParse(_allowanceCtrl.text) ??
-                                s.monthlyAllowances,
-                        monthlyDeductions:
-                            double.tryParse(_deductionCtrl.text) ??
-                                s.monthlyDeductions,
-                        goalTitle: _goalTitleCtrl.text.trim().isEmpty
-                            ? s.goalTitle
-                            : _goalTitleCtrl.text.trim(),
-                        goalTargetAmount:
-                            double.tryParse(_goalAmountCtrl.text) ??
-                                s.goalTargetAmount,
-                        workplaceLocationName:
-                            _locationCtrl.text.trim().isEmpty
-                                ? s.workplaceLocationName
-                                : _locationCtrl.text.trim(),
-                        hasCompletedOnboarding: true,
-                      ),
-                    );
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Hesap parametreleri kaydedildi.'),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.check_rounded, size: 18),
-                  label: const Text(
-                    'Parametreleri Kaydet',
-                    style: TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-        StyledCard(
-          theme: theme,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Kurumsal Görünüm Temaları',
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 14.5,
-                  color: theme.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 10),
-              for (final preset in AppThemes.presets)
-                Card(
-                  color: theme.surfaceAlt,
-                  margin: const EdgeInsets.only(bottom: 8),
-                  child: ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: preset.background,
-                      child: Icon(Icons.circle, color: preset.primary, size: 16),
-                    ),
-                    title: Row(
-                      children: [
-                        Text(
-                          preset.name,
-                          style: TextStyle(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 13,
-                            color: theme.textPrimary,
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton.tonalIcon(
+                          onPressed: () async {
+                            final downloaded =
+                                ctrl.downloadBackupFileDirectly();
+                            String msg = 'Mesai_Ve_Maas_2027_Yedek.json';
+                            if (!downloaded) {
+                              final json = ctrl.exportBackupJson();
+                              Clipboard.setData(ClipboardData(text: json));
+                              final res = await SafeShareHelper.shareText(
+                                text: json,
+                                subject: 'Mesai & Maaş 2027 Yedek',
+                              );
+                              msg = res.message;
+                            }
+                            ctrl.dispatchRealNotification(
+                              title: ctrl.trEn('Yedek Dosyası Hazır',
+                                  'Backup File Ready'),
+                              body: msg,
+                            );
+                          },
+                          icon: const Icon(Icons.download_rounded, size: 16),
+                          label: Text(
+                            ctrl.trEn('Yedek Al (.json)', 'Backup (.json)'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 11.5),
                           ),
                         ),
-                        if (preset.isProTheme && !s.hasActivePro) ...[
-                          const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 6, vertical: 1.5),
-                            decoration: BoxDecoration(
-                              color: theme.secondary.withValues(alpha: 0.2),
-                              borderRadius: BorderRadius.circular(5),
-                            ),
-                            child: Text(
-                              'PRO',
-                              style: TextStyle(
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.w900,
-                                color: theme.secondary,
-                              ),
-                            ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            final restored =
+                                await ctrl.pickAndRestoreBackupFile();
+                            if (!restored && context.mounted) {
+                              _showRestoreBackupDialog(context);
+                            }
+                          },
+                          icon:
+                              const Icon(Icons.folder_open_rounded, size: 16),
+                          label: Text(
+                            ctrl.trEn('Yedek Yükle', 'Restore'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 11.5),
                           ),
-                        ],
-                      ],
-                    ),
-                    subtitle: Text(
-                      preset.subtitle,
-                      style: TextStyle(
-                          fontSize: 11.5, color: theme.textSecondary),
-                    ),
-                    trailing: s.themeId == preset.id
-                        ? Icon(Icons.check_circle_rounded, color: theme.primary)
-                        : (preset.isProTheme && !s.hasActivePro
-                            ? OutlinedButton(
-                                style: OutlinedButton.styleFrom(
-                                  visualDensity: VisualDensity.compact,
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 10, vertical: 6),
-                                ),
-                                onPressed: () =>
-                                    ctrl.startProDarkThemePreview(),
-                                child: const Text(
-                                  'Önizle',
-                                  style: TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w800),
-                                ),
-                              )
-                            : null),
-                    onTap: () {
-                      if (preset.isProTheme && !s.hasActivePro) {
-                        showProPaywallModal(
-                          context,
-                          ctrl,
-                          contextTitle: 'Gece Siyahı (OLED) Tema',
-                          contextBenefit:
-                              'Gece vardiyalarında gözünü yormayan yüksek kontrastlı kurumsal OLED koyu temayı PRO ile kalıcı aç.',
-                        );
-                        return;
-                      }
-                      ctrl.endThemePreview();
-                      ctrl.setTheme(preset.id);
-                    },
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-        StyledCard(
-          theme: theme,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Veri Güvenliği & Yedekleme',
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 14.5,
-                  color: theme.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Tüm maaş ve puantaj verileriniz dış sunuculara gönderilmeden yerel cihaz hafızasında tutulur.',
-                style: TextStyle(fontSize: 11.5, color: theme.textSecondary),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: FilledButton.tonalIcon(
-                      onPressed: () async {
-                        final downloaded = ctrl.downloadBackupFileDirectly();
-                        String msg = 'Mesai_Ve_Maas_2027_Yedek.json';
-                        if (!downloaded) {
-                          final json = ctrl.exportBackupJson();
-                          Clipboard.setData(ClipboardData(text: json));
-                          final res = await SafeShareHelper.shareText(
-                            text: json,
-                            subject: 'Mesai & Maaş 2027 Yedek',
-                          );
-                          msg = res.message;
-                        }
-                        ctrl.dispatchRealNotification(
-                          title: ctrl.trEn('Yedek Dosyası Hazır',
-                              'Backup File Ready'),
-                          body: msg,
-                        );
-                      },
-                      icon: const Icon(Icons.download_rounded, size: 17),
-                      label: Text(ctrl.trEn(
-                          'Dosya İndir (.json)', 'Download Backup (.json)')),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () async {
-                        final restored = await ctrl.pickAndRestoreBackupFile();
-                        if (!restored && context.mounted) {
-                          _showRestoreBackupDialog(context);
-                        }
-                      },
-                      icon: const Icon(Icons.folder_open_rounded, size: 17),
-                      label: Text(ctrl.trEn(
-                          'Dosyadan Yükle', 'Restore from File')),
-                    ),
-                  ),
+                  const Divider(height: 22),
+                  _buildLegislation2027SummaryInner(theme),
                 ],
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 12),
+            _buildKuzeyStudioCorporateCard(theme),
+          ],
         ),
-        const SizedBox(height: 14),
-        _buildLegislation2027SummaryCard(theme),
-        const SizedBox(height: 14),
-        _buildKuzeyStudioCorporateCard(theme),
-      ],
-    ),
       ),
     );
   }
 
-  Widget _buildRealNotificationCenterCard(
+  Widget _buildRealNotificationCenterInner(
     BuildContext context,
     AppThemePreset theme,
     AppController ctrl,
@@ -610,228 +777,218 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
     final t = ctrl.trEn;
     final s = ctrl.settings;
     final perm = PlatformBridge.notificationPermissionStatus;
-    return StyledCard(
-      theme: theme,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.notifications_none_rounded,
-                  color: theme.primary, size: 20),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  t('Vardiya Hatırlatma & Bildirimler',
-                      'Shift Reminders & Notifications'),
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 14.5,
-                    color: theme.textPrimary,
-                  ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                t('Vardiya Hatırlatma Durumu', 'Shift Reminder Status'),
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 13,
+                  color: theme.textPrimary,
                 ),
-              ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: (perm == 'granted' ? theme.accent : theme.primary)
-                      .withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  perm == 'granted'
-                      ? t('AKTİF', 'ACTIVE')
-                      : t('AÇILABİLİR', 'READY'),
-                  style: TextStyle(
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w800,
-                    color: perm == 'granted' ? theme.accent : theme.primary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            title: Text(
-              t('Vardiya Öncesi Otomatik Hatırlatma',
-                  'Automatic Pre-Shift Reminder'),
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                fontSize: 13,
-                color: theme.textPrimary,
               ),
             ),
-            subtitle: Text(
-              t(
-                'Sıradaki vardiyandan önce seçtiğin sürede sessiz hatırlatma gönderir.',
-                'Sends a gentle alert before your upcoming shift starts.',
-              ),
-              style: TextStyle(fontSize: 11.5, color: theme.textSecondary),
-            ),
-            value: s.smartShiftAlarmEnabled,
-            onChanged: (v) async {
-              bool granted = true;
-              if (v) {
-                granted = await PlatformBridge.requestNotificationPermission();
-              }
-              ctrl.updateSettings(
-                s.copyWith(smartShiftAlarmEnabled: v),
-                protectHistoryOnRaise: false,
-              );
-              if (mounted) setState(() {});
-              if (v && !granted && context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      'Bildirim izni eksik; vardiya hatırlatmaları için telefon ayarlarından izin verin.',
-                    ),
-                  ),
-                );
-              }
-            },
-          ),
-          if (s.smartShiftAlarmEnabled && perm == 'denied') ...[
-            const SizedBox(height: 4),
             Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
               decoration: BoxDecoration(
-                color: theme.danger.withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: theme.danger.withValues(alpha: 0.35)),
+                color: (perm == 'granted' ? theme.accent : theme.primary)
+                    .withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(8),
               ),
-              child: Row(
-                children: [
-                  Icon(Icons.warning_amber_rounded,
-                      size: 15, color: theme.danger),
-                  const SizedBox(width: 7),
-                  Expanded(
-                    child: Text(
-                      t(
-                        'Bildirim izni kapalı; hatırlatmalar için telefon ayarlarından izin verin.',
-                        'Notification permission is denied; enable it in device settings.',
-                      ),
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: theme.danger,
-                      ),
-                    ),
-                  ),
-                ],
+              child: Text(
+                perm == 'granted'
+                    ? t('AKTİF', 'ACTIVE')
+                    : t('AÇILABİLİR', 'READY'),
+                style: TextStyle(
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w800,
+                  color: perm == 'granted' ? theme.accent : theme.primary,
+                ),
               ),
             ),
           ],
-          if (s.smartShiftAlarmEnabled) ...[
-            const SizedBox(height: 6),
+        ),
+        const SizedBox(height: 4),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          title: Text(
+            t('Vardiya Öncesi Otomatik Hatırlatma',
+                'Automatic Pre-Shift Reminder'),
+            style: TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 13,
+              color: theme.textPrimary,
+            ),
+          ),
+          subtitle: Text(
+            t(
+              'Sıradaki vardiyandan önce seçtiğin sürede sessiz hatırlatma gönderir.',
+              'Sends a gentle alert before your upcoming shift starts.',
+            ),
+            style: TextStyle(fontSize: 11.5, color: theme.textSecondary),
+          ),
+          value: s.smartShiftAlarmEnabled,
+          onChanged: (v) async {
+            bool granted = true;
+            if (v) {
+              granted = await PlatformBridge.requestNotificationPermission();
+            }
+            ctrl.updateSettings(
+              s.copyWith(smartShiftAlarmEnabled: v),
+              protectHistoryOnRaise: false,
+            );
+            if (mounted) setState(() {});
+            if (v && !granted && context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text(
+                    'Bildirim izni eksik; vardiya hatırlatmaları için telefon ayarlarından izin verin.',
+                  ),
+                ),
+              );
+            }
+          },
+        ),
+        if (s.smartShiftAlarmEnabled && perm == 'denied') ...[
+          const SizedBox(height: 4),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            decoration: BoxDecoration(
+              color: theme.danger.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: theme.danger.withValues(alpha: 0.35)),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.warning_amber_rounded,
+                    size: 15, color: theme.danger),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Text(
+                    t(
+                      'Bildirim izni kapalı; hatırlatmalar için telefon ayarlarından izin verin.',
+                      'Notification permission is denied; enable it in device settings.',
+                    ),
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: theme.danger,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+        if (s.smartShiftAlarmEnabled) ...[
+          const SizedBox(height: 6),
+          Text(
+            t('Hatırlatma Zamanı', 'Reminder Lead Time'),
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+              color: theme.textSecondary,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              for (final mins in [30, 60, 90])
+                ChoiceChip(
+                  label: Text(
+                    t('$mins dk önce', '${mins}m before'),
+                    style: const TextStyle(fontSize: 11.5),
+                  ),
+                  selected: s.alarmMinutesBeforeShift == mins,
+                  onSelected: (_) => ctrl.updateSettings(
+                    s.copyWith(alarmMinutesBeforeShift: mins),
+                    protectHistoryOnRaise: false,
+                  ),
+                ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 10),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            ),
+            onPressed: () async {
+              final granted =
+                  await PlatformBridge.requestNotificationPermission();
+              if (mounted) setState(() {});
+              if (!granted && context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'Bildirim izni eksik; telefon ayarlarından Mesai & Maaş bildirimlerine izin verin.',
+                    ),
+                  ),
+                );
+                return;
+              }
+              await ctrl.dispatchRealNotification(
+                title: t('Vardiya Hatırlatma Aktif', 'Shift Reminder Active'),
+                body: t(
+                  'Vardiya ve maaş günü bildirimleriniz hazır.',
+                  'Your shift and payday reminders are ready.',
+                ),
+              );
+            },
+            icon: const Icon(Icons.notifications_active_outlined, size: 16),
+            label: Text(
+              t('Örnek Hatırlatma Gönder', 'Send Sample Reminder'),
+              style:
+                  const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Ayarlar > Mevzuat: 2027 Temel Hesaplama Parametreleri (360px Dar Ekranda Kesilmesiz Responsive)
+  Widget _buildLegislation2027SummaryInner(AppThemePreset theme) {
+    Widget paramTile(String label, String value) {
+      return Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+        decoration: BoxDecoration(
+          color: theme.surfaceAlt,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: theme.cardBorder.withValues(alpha: 0.7)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
             Text(
-              t('Hatırlatma Zamanı', 'Reminder Lead Time'),
+              label,
               style: TextStyle(
-                fontSize: 11.5,
+                fontSize: 10.8,
                 fontWeight: FontWeight.w700,
                 color: theme.textSecondary,
               ),
             ),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: [
-                for (final mins in [30, 60, 90])
-                  ChoiceChip(
-                    label: Text(
-                      t('$mins dk önce', '${mins}m before'),
-                      style: const TextStyle(fontSize: 11.5),
-                    ),
-                    selected: s.alarmMinutesBeforeShift == mins,
-                    onSelected: (_) => ctrl.updateSettings(
-                      s.copyWith(alarmMinutesBeforeShift: mins),
-                      protectHistoryOnRaise: false,
-                    ),
-                  ),
-              ],
-            ),
-          ],
-          const SizedBox(height: 10),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton.icon(
-              style: OutlinedButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              ),
-              onPressed: () async {
-                final granted =
-                    await PlatformBridge.requestNotificationPermission();
-                if (mounted) setState(() {});
-                if (!granted && context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'Bildirim izni eksik; telefon ayarlarından Mesai & Maaş bildirimlerine izin verin.',
-                      ),
-                    ),
-                  );
-                  return;
-                }
-                await ctrl.dispatchRealNotification(
-                  title: t('Vardiya Hatırlatma Aktif',
-                      'Shift Reminder Active'),
-                  body: t(
-                    'Vardiya ve maaş günü bildirimleriniz hazır.',
-                    'Your shift and payday reminders are ready.',
-                  ),
-                );
-              },
-              icon: const Icon(Icons.notifications_active_outlined, size: 16),
-              label: Text(
-                t('Örnek Hatırlatma Gönder', 'Send Sample Reminder'),
-                style: const TextStyle(
-                    fontWeight: FontWeight.w700, fontSize: 12),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// Ayarlar > Mevzuat: 2027 Temel Hesaplama Parametreleri (Salt Okunur Şeffaflık Özeti)
-  Widget _buildLegislation2027SummaryCard(AppThemePreset theme) {
-    Widget paramRow(String label, String value) {
-      return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              flex: 5,
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
-                  color: theme.textSecondary,
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              flex: 6,
-              child: Text(
-                value,
-                textAlign: TextAlign.end,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w800,
-                  color: theme.textPrimary,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
+            const SizedBox(height: 2),
+            Text(
+              value,
+              style: TextStyle(
+                fontSize: 12.2,
+                fontWeight: FontWeight.w800,
+                color: theme.textPrimary,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
           ],
@@ -839,75 +996,69 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
       );
     }
 
-    return StyledCard(
-      theme: theme,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.gavel_rounded, color: theme.primary, size: 19),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Mevzuat • 2027 Temel Hesaplama Parametreleri',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 14,
-                    color: theme.textPrimary,
-                  ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                '2027 Temel Mevzuat Parametreleri',
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 13.5,
+                  color: theme.textPrimary,
                 ),
               ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
-                decoration: BoxDecoration(
-                  color: theme.surfaceAlt,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(
-                  'SALT OKUNUR',
-                  style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w800,
-                    color: theme.textSecondary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          paramRow(
-            '2027 Asgari Ücret (Brüt / Net)',
-            '${formatTL(PayrollEngine2027.minWageGross2027, decimals: 0)} / ${formatTL(PayrollEngine2027.minWageNet2027, decimals: 0)}',
-          ),
-          paramRow(
-            'Gelir Vergisi Dilimleri',
-            '%15 (240B) • %20 (500B) • %27 (1,9M) • %35 (6,7M)',
-          ),
-          paramRow(
-            'Günlük Yemek İstisnası',
-            '${PayrollEngine2027.dailyMealTaxExemption2027.toStringAsFixed(0)} ₺ / gün + KDV',
-          ),
-          paramRow(
-            '2027 Kıdem Tazminatı Tavanı',
-            formatTL(PayrollEngine2027.severanceCeiling2027, decimals: 0),
-          ),
-          paramRow(
-            '4857 Yıllık Mesai Sınırı',
-            '${PayrollEngine2027.legalAnnualOvertimeLimit.toStringAsFixed(0)} saat / yıl (225s baz)',
-          ),
-          const Divider(height: 16),
-          Text(
-            'Bilgilendirme amaçlı tahmini hesaptır; işyeri sözleşmesi ve özel kesintilere göre farklılık gösterebilir.',
-            style: TextStyle(
-              fontSize: 10.5,
-              height: 1.35,
-              color: theme.textSecondary,
             ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+              decoration: BoxDecoration(
+                color: theme.surfaceAlt,
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text(
+                'SALT OKUNUR',
+                style: TextStyle(
+                  fontSize: 9,
+                  fontWeight: FontWeight.w800,
+                  color: theme.textSecondary,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        paramTile(
+          '2027 Asgari Ücret (Brüt / Net)',
+          '${formatTL(PayrollEngine2027.minWageGross2027, decimals: 0)} Brüt • ${formatTL(PayrollEngine2027.minWageNet2027, decimals: 0)} Net',
+        ),
+        paramTile(
+          'Gelir Vergisi Dilimleri',
+          '%15 (240B) • %20 (500B) • %27 (1,9M) • %35 (6,7M)',
+        ),
+        paramTile(
+          'Günlük Yemek İstisnası',
+          '${PayrollEngine2027.dailyMealTaxExemption2027.toStringAsFixed(0)} ₺ / gün + KDV',
+        ),
+        paramTile(
+          '2027 Kıdem Tazminatı Tavanı',
+          formatTL(PayrollEngine2027.severanceCeiling2027, decimals: 0),
+        ),
+        paramTile(
+          '4857 Yıllık Mesai Sınırı',
+          '${PayrollEngine2027.legalAnnualOvertimeLimit.toStringAsFixed(0)} saat / yıl (225s baz)',
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Bilgilendirme amaçlı tahmini hesaptır; işyeri sözleşmesi ve özel kesintilere göre farklılık gösterebilir.',
+          style: TextStyle(
+            fontSize: 10.5,
+            height: 1.35,
+            color: theme.textSecondary,
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -1049,138 +1200,177 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
     );
   }
 
-  Widget _buildOccupationAndAutomationCard(
+  Widget _buildOccupationLibraryInner(
     BuildContext context,
     AppThemePreset theme,
     AppController ctrl,
     UserSettings s,
   ) {
-    final t = ctrl.trEn;
-    return StyledCard(
-      theme: theme,
-      borderColor: theme.primary.withValues(alpha: 0.35),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(s.occupation.icon, color: theme.primary, size: 20),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  t('Meslek Grubu & Otomatik Bordro Kuralları',
-                      'Occupation Presets & Payroll Automations'),
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 14.5,
-                    color: theme.textPrimary,
-                  ),
+    final query = _jobSearchCtrl.text.trim();
+    final filteredOccupations = OccupationMatcher.filterLibrary(query);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Meslek Kütüphanesi (20+ Sektör) & Akıllı Otomatik Kurallar',
+          style: TextStyle(
+            fontWeight: FontWeight.w800,
+            fontSize: 13,
+            color: theme.textPrimary,
+          ),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          s.occupation.shortRuleNote,
+          style: TextStyle(fontSize: 11.2, color: theme.textSecondary),
+        ),
+        const SizedBox(height: 10),
+        // Kendi Mesleğini Yaz + Akıllı Eşleştirme
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _customJobCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Kendi Mesleğini Yaz',
+                  hintText: 'Örn. CNC operatörü, barista, aşçı, bekçi...',
+                  prefixIcon: Icon(Icons.edit_note_rounded, size: 19),
+                  border: OutlineInputBorder(),
+                  isDense: true,
                 ),
+                onSubmitted: (val) {
+                  if (val.trim().isEmpty) return;
+                  final m = ctrl.applyCustomProfessionText(val);
+                  setState(() {
+                    _autoRuleNotice =
+                        'Mesleğine göre kurallar otomatik ayarlandı (${m.occupation.label} • ${m.occupation.shortRuleNote})';
+                  });
+                },
               ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            s.occupation.shortRuleNote,
-            style: TextStyle(fontSize: 11.5, color: theme.textSecondary),
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 7,
-            runSpacing: 7,
-            children: [
-              for (final occ in OccupationType.values)
-                ChoiceChip(
-                  avatar: Icon(occ.icon, size: 15),
-                  label: Text(occ.label, style: const TextStyle(fontSize: 11.5)),
-                  selected: s.occupation == occ,
-                  onSelected: (_) => ctrl.applyOccupationPreset(occ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 10),
+            ),
+            const SizedBox(width: 8),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+              ),
+              onPressed: () {
+                final text = _customJobCtrl.text.trim();
+                if (text.isEmpty) return;
+                HapticFeedback.selectionClick();
+                final m = ctrl.applyCustomProfessionText(text);
+                setState(() {
+                  _autoRuleNotice =
+                      'Mesleğine göre kurallar otomatik ayarlandı (${m.occupation.label} • ${m.occupation.shortRuleNote})';
+                });
+              },
+              child: const Text(
+                'Uygula',
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
+              ),
+            ),
+          ],
+        ),
+        if (_autoRuleNotice != null) ...[
+          const SizedBox(height: 8),
           Container(
-            padding: const EdgeInsets.all(10),
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
             decoration: BoxDecoration(
-              color: theme.primary.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: theme.primary.withValues(alpha: 0.22)),
+              color: theme.accent.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: theme.accent.withValues(alpha: 0.35)),
             ),
             child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.info_outline_rounded,
-                    size: 16, color: theme.primary),
-                const SizedBox(width: 8),
+                Icon(Icons.auto_awesome_rounded, size: 15, color: theme.accent),
+                const SizedBox(width: 7),
                 Expanded(
                   child: Text(
-                    s.occupation.helperTip,
+                    _autoRuleNotice!,
                     style: TextStyle(
-                      fontSize: 11.3,
-                      height: 1.35,
-                      color: theme.textPrimary,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      color: theme.accent,
                     ),
                   ),
                 ),
               ],
             ),
           ),
-          const Divider(height: 22),
-          Text(
-            t('4857 m.68 Otomatik Mola Düşümü (3+ Saat Mesailerde)',
-                'Auto Break Deduction on 3h+ Overtime Shifts'),
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-              color: theme.textPrimary,
-            ),
+        ],
+        const SizedBox(height: 10),
+        // Canlı Sektör Arama Kutusu
+        TextField(
+          controller: _jobSearchCtrl,
+          onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            hintText: '20 sektör içinde ara (ör. güvenlik, sağlık, lojistik...)',
+            prefixIcon: const Icon(Icons.search_rounded, size: 18),
+            suffixIcon: query.isNotEmpty
+                ? IconButton(
+                    icon: const Icon(Icons.clear_rounded, size: 16),
+                    onPressed: () {
+                      _jobSearchCtrl.clear();
+                      setState(() {});
+                    },
+                  )
+                : null,
+            border: const OutlineInputBorder(),
+            isDense: true,
           ),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 8,
+        ),
+        const SizedBox(height: 10),
+        Wrap(
+          spacing: 7,
+          runSpacing: 7,
+          children: [
+            for (final occ in filteredOccupations)
+              ChoiceChip(
+                avatar: Icon(occ.icon, size: 15),
+                label: Text(occ.label, style: const TextStyle(fontSize: 11.3)),
+                selected: s.occupation == occ &&
+                    s.customOccupationLabel.trim().isEmpty,
+                onSelected: (_) {
+                  HapticFeedback.selectionClick();
+                  _customJobCtrl.clear();
+                  ctrl.applyOccupationPreset(occ, applySuggestedBreak: true);
+                  setState(() {
+                    _autoRuleNotice =
+                        'Mesleğine göre kurallar otomatik ayarlandı (${occ.label})';
+                  });
+                },
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: theme.primary.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: theme.primary.withValues(alpha: 0.22)),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              for (final (mins, lbl) in [
-                (0, t('Kapalı (0 dk)', 'Off')),
-                (30, '30 dk'),
-                (45, '45 dk'),
-                (60, '60 dk'),
-              ])
-                ChoiceChip(
-                  label: Text(lbl, style: const TextStyle(fontSize: 11.5)),
-                  selected: s.autoDeductBreakMinutes == mins,
-                  onSelected: (_) => ctrl.updateSettings(
-                    s.copyWith(autoDeductBreakMinutes: mins),
-                    protectHistoryOnRaise: false,
+              Icon(Icons.info_outline_rounded, size: 16, color: theme.primary),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  s.occupation.helperTip,
+                  style: TextStyle(
+                    fontSize: 11.2,
+                    height: 1.35,
+                    color: theme.textPrimary,
                   ),
                 ),
+              ),
             ],
           ),
-          const SizedBox(height: 8),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            title: Text(
-              t('2027 Otomatik BES (%3 OKS) Kesintisi',
-                  '2027 Auto Pension (3% BES) Deduction'),
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                fontSize: 12.5,
-                color: theme.textPrimary,
-              ),
-            ),
-            subtitle: Text(
-              t('Brüt maaş üzerinden %3 zorunlu BES kesintisini otomatik düşer.',
-                  'Automatically deducts 3% statutory pension contribution.'),
-              style: TextStyle(fontSize: 11, color: theme.textSecondary),
-            ),
-            value: s.autoBesDeduction,
-            onChanged: (v) => ctrl.updateSettings(
-              s.copyWith(autoBesDeduction: v),
-              protectHistoryOnRaise: false,
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -1313,8 +1503,8 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                       size: 16, color: Color(0xFF6EE7B7)),
                   label: Text(
                     s.freeWatermarkFreeExports > 0
-                        ? 'Filigransız Hak (${s.freeWatermarkFreeExports})'
-                        : 'Filigransız Çıktı (+1)',
+                        ? 'Temiz Çıktı Hakkı (${s.freeWatermarkFreeExports})'
+                        : 'Ödüllü Video (+1 Temiz Çıktı)',
                     style: const TextStyle(
                         fontWeight: FontWeight.w700, fontSize: 12),
                   ),

@@ -5,14 +5,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/work_models.dart';
 import '../services/live_data_service.dart';
+import '../services/occupation_matcher.dart';
 import '../services/payroll_engine_2027.dart';
 import '../services/platform_bridge.dart';
 import '../theme/app_themes.dart';
 
 class AppController extends ChangeNotifier {
-  static const String _kSettingsKey = 'mesai_2027_settings_v2';
-  static const String _kEntriesKey = 'mesai_2027_entries_v2';
-  static const String _kMarketKey = 'mesai_2027_market_v2';
+  static const String _kSettingsKey = 'mesai_2027_settings_v3';
+  static const String _kEntriesKey = 'mesai_2027_entries_v3';
+  static const String _kMarketKey = 'mesai_2027_market_v3';
   static const String _kLiveClockKey = 'mesai_2027_live_clock_v3';
   static const String storeDownloadUrl =
       'https://play.google.com/store/apps/details?id=com.mesaimaas.puantaj2027';
@@ -178,14 +179,12 @@ class AppController extends ChangeNotifier {
   Future<void> initialize() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final rawSettings = prefs.getString(_kSettingsKey) ??
-          prefs.getString('mesai_2027_settings_v1');
+      final rawSettings = prefs.getString(_kSettingsKey);
       if (rawSettings != null) {
         _settings = UserSettings.decode(rawSettings);
       }
 
-      final rawEntries = prefs.getString(_kEntriesKey) ??
-          prefs.getString('mesai_2027_entries_v1');
+      final rawEntries = prefs.getString(_kEntriesKey);
       if (rawEntries != null) {
         final decoded = jsonDecode(rawEntries) as Map<String, dynamic>;
         _allEntries.clear();
@@ -193,12 +192,9 @@ class AppController extends ChangeNotifier {
           final entry = DayWorkEntry.fromJson(value as Map<String, dynamic>);
           _allEntries[_storageKey(entry.workplaceId, entry.dateKey)] = entry;
         });
-      } else {
-        _seedDemoDataFor2027();
       }
 
-      final rawMarket = prefs.getString(_kMarketKey) ??
-          prefs.getString('mesai_2027_market_v1');
+      final rawMarket = prefs.getString(_kMarketKey);
       if (rawMarket != null) {
         _market = LiveMarketSnapshot.fromJson(
           jsonDecode(rawMarket) as Map<String, dynamic>,
@@ -220,7 +216,7 @@ class AppController extends ChangeNotifier {
         }
       }
     } catch (_) {
-      _seedDemoDataFor2027();
+      // İlk açılış temiz 0 TL ve boş takvim ile başlar
     }
     notifyListeners();
     unawaited(refreshLiveInternetData());
@@ -298,6 +294,26 @@ class AppController extends ChangeNotifier {
         playSound: true,
       );
     });
+  }
+
+  /// Yalnızca kullanıcı kurulumda "Örnek veriyle göz at" seçeneğine basarsa örnek veri yükler
+  void loadSampleDemoData() {
+    updateSettings(
+      _settings.copyWith(
+        fullName: 'Örnek Çalışan',
+        occupation: OccupationType.factory,
+        customOccupationLabel: '',
+        workMode: WorkMode.shiftWorker,
+        baseNetSalary: 44500.0,
+        dailyWage: 1483.0,
+        monthlyAllowances: 4200.0,
+        hasCompletedOnboarding: true,
+      ),
+      protectHistoryOnRaise: false,
+    );
+    _seedDemoDataFor2027();
+    notifyListeners();
+    unawaited(_persistEntries());
   }
 
   void _seedDemoDataFor2027() {
@@ -444,6 +460,7 @@ class AppController extends ChangeNotifier {
     updateSettings(
       _settings.copyWith(
         occupation: occ,
+        customOccupationLabel: '',
         jobTitle: occ.label,
         workMode: occ.defaultWorkMode,
         payCutoffDay: occ.defaultCutoffDay,
@@ -578,8 +595,83 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Kullanıcının serbest yazdığı mesleği analiz edip en uygun sektör kurallarını otomatik uygular
+  ({OccupationType occupation, String reason}) applyCustomProfessionText(
+    String customLabel, {
+    bool notify = true,
+  }) {
+    final trimmed = customLabel.trim();
+    final match = OccupationMatcher.matchCustomProfession(trimmed);
+    final occ = match.occupation;
+    updateSettings(
+      _settings.copyWith(
+        occupation: occ,
+        customOccupationLabel: trimmed,
+        workMode: occ.defaultWorkMode,
+        payCutoffDay: occ.defaultCutoffDay,
+        monthlyStandardHours: occ.defaultMonthlyHours,
+        weekdayMultiplier: occ.defaultWeekdayMult,
+        nightShiftBonusPercent: occ.defaultNightBonusPercent,
+        autoDeductBreakMinutes: occ.suggestedBreakMinutes,
+      ),
+      protectHistoryOnRaise: false,
+    );
+    if (notify) {
+      unawaited(dispatchRealNotification(
+        title: trEn(
+          'Mesleğine Göre Kurallar Ayarlandı',
+          'Sector Rules Auto-Configured',
+        ),
+        body: '${trimmed.isEmpty ? occ.label : trimmed} • ${match.reason}',
+      ));
+    }
+    return match;
+  }
+
+  /// Çoklu personel içeren OCR çizelge metninde personel satırlarını otomatik algılar
+  List<({String name, String rawRow})> extractRosterRowsFromOcrText(
+    String rawOcrText,
+  ) {
+    final lines = rawOcrText
+        .split(RegExp(r'[\r\n]+'))
+        .map((l) => l.trim())
+        .where((l) => l.isNotEmpty)
+        .toList();
+    final rows = <({String name, String rawRow})>[];
+    final nameRowRegex = RegExp(
+      r'^([A-Za-zÇĞİÖŞÜçğıöşü]{2,}(?:\s+[A-Za-zÇĞİÖŞÜçğıöşü\.]{2,}){0,3})\s*[:|\-\t]+\s*(.+)$',
+    );
+    for (final line in lines) {
+      final m = nameRowRegex.firstMatch(line);
+      if (m != null) {
+        final name = m.group(1)!.trim();
+        final rest = m.group(2)!.trim();
+        final upperName = name.toUpperCase();
+        // Tarih başlığı veya tek harfli kod satırlarını personel adı sanma
+        if (upperName == 'TARIH' ||
+            upperName == 'GUN' ||
+            upperName == 'AD SOYAD' ||
+            upperName == 'PERSONEL' ||
+            name.length < 3) {
+          continue;
+        }
+        // Satırın geri kalanında en az 3 vardiya kodu/saat tokenı olmalı
+        final tokens = rest
+            .split(RegExp(r'[\s,;|]+'))
+            .where((t) => t.isNotEmpty)
+            .toList();
+        if (tokens.length >= 3) {
+          rows.add((name: name, rawRow: rest));
+        }
+      }
+    }
+    return rows;
+  }
+
   /// Fotoğraftan / OCR metninden gün-gün vardiya çizelgesi ayrıştırıcı motoru
-  List<({int day, ShiftType shift, double overtime})> parseScheduleFromOcrText(
+  /// Ayın tüm günlerini (1..daysInMonth) döner; okunamayan/belirsiz günleri [uncertain] = true işaretler.
+  List<({int day, ShiftType shift, double overtime, bool uncertain})>
+      parseScheduleFromOcrText(
     String rawOcrText, {
     int? year,
     int? month,
@@ -588,7 +680,8 @@ class AppController extends ChangeNotifier {
     final m = month ?? _selectedMonth;
     final daysInMonth = DateTime(y, m + 1, 0).day;
     final cleaned = rawOcrText.trim();
-    final parsedByDay = <int, ({ShiftType shift, double overtime})>{};
+    final parsedByDay =
+        <int, ({ShiftType shift, double overtime, bool uncertain})>{};
 
     String normAscii(String input) {
       return input
@@ -609,18 +702,20 @@ class AppController extends ChangeNotifier {
     }
 
     ShiftType? matchShiftToken(String token) {
-      final u = normAscii(token);
+      final u = normAscii(token).replaceAll(RegExp(r'[()\[\]]'), '');
+      if (u.isEmpty) return null;
       if (u.contains('24S') ||
           u.contains('NOB') ||
           u == '24' ||
           u.contains('08-08') ||
+          u.contains('8-8') ||
           u.contains('08:00-08:00')) {
         return ShiftType.watch24;
       }
       if (u.contains('YIL') || u == 'YI' || u.contains('ANNUAL')) {
         return ShiftType.annualLeave;
       }
-      if (u.contains('RAP') || u == 'RP' || u.contains('SICK')) {
+      if (u.contains('RAP') || u == 'RP' || u == 'R' || u.contains('SICK')) {
         return ShiftType.sickLeave;
       }
       if (u.contains('IZIN') ||
@@ -630,7 +725,8 @@ class AppController extends ChangeNotifier {
           u == 'HT' ||
           u == 'I' ||
           u == 'IZ' ||
-          u == 'X') {
+          u == 'X' ||
+          u == '-') {
         return ShiftType.off;
       }
       if (u.contains('GECE') ||
@@ -640,6 +736,8 @@ class AppController extends ChangeNotifier {
           u.contains('23:00') ||
           u.contains('24-8') ||
           u.contains('24-08') ||
+          u.contains('23-07') ||
+          u.contains('23-7') ||
           u.contains('00-08') ||
           u.contains('20-08') ||
           u.contains('20:00-08:00') ||
@@ -668,6 +766,8 @@ class AppController extends ChangeNotifier {
           u.contains('07:00') ||
           u.contains('8-16') ||
           u.contains('08-16') ||
+          u.contains('07-15') ||
+          u.contains('7-15') ||
           u.contains('08-18') ||
           u.contains('08-20') ||
           u.contains('08:00-20:00') ||
@@ -681,13 +781,30 @@ class AppController extends ChangeNotifier {
       return null;
     }
 
-    // 1) Satır bazlı "01.01 Pzt Gündüz +2" veya "1: 08-16" eşleşmesi
+    double extractOvertime(String raw) {
+      final norm = normAscii(raw);
+      final plusMatch =
+          RegExp(r'\+(\d+(?:[.,]\d+)?)\s*S?').firstMatch(norm);
+      if (plusMatch != null) {
+        return double.tryParse(plusMatch.group(1)!.replaceAll(',', '.')) ??
+            0.0;
+      }
+      final fmMatch = RegExp(r'FM\s*[:=]?\s*(\d+(?:[.,]\d+)?)').firstMatch(norm);
+      if (fmMatch != null) {
+        return double.tryParse(fmMatch.group(1)!.replaceAll(',', '.')) ?? 0.0;
+      }
+      if (norm.contains('FM')) return 2.0;
+      return 0.0;
+    }
+
+    // 1) Satır bazlı "01.01 Pzt Gündüz +2" veya "1: 08-16 FM3" eşleşmesi
     final lines = cleaned
         .split(RegExp(r'[\r\n]+'))
         .map((l) => l.trim())
         .where((l) => l.isNotEmpty)
         .toList();
-    final lineDayRegex = RegExp(r'^(\d{1,2})(?:[./-]\d{1,2}(?:[./-]\d{2,4})?)?\b[\s.:\-|/]*(.+)$');
+    final lineDayRegex = RegExp(
+        r'^(\d{1,2})(?:[./-]\d{1,2}(?:[./-]\d{2,4})?)?\b[\s.:\-|/]*(.+)$');
     for (final line in lines) {
       final match = lineDayRegex.firstMatch(line);
       if (match != null) {
@@ -696,19 +813,19 @@ class AppController extends ChangeNotifier {
         if (d != null && d >= 1 && d <= daysInMonth) {
           ShiftType? found;
           for (final tok in rest.split(RegExp(r'[\s,;|]+'))) {
-            if (tok.startsWith('+')) continue;
+            if (tok.startsWith('+') || normAscii(tok).startsWith('FM')) {
+              continue;
+            }
             found = matchShiftToken(tok);
             if (found != null) break;
           }
           found ??= matchShiftToken(rest);
           if (found != null) {
-            final otMatch = RegExp(r'\+(\d+(?:[.,]\d+)?)').firstMatch(rest);
-            final ot = otMatch != null
-                ? (double.tryParse(
-                        otMatch.group(1)!.replaceAll(',', '.')) ??
-                    0.0)
-                : 0.0;
-            parsedByDay[d] = (shift: found, overtime: ot);
+            parsedByDay[d] = (
+              shift: found,
+              overtime: extractOvertime(rest),
+              uncertain: false,
+            );
           }
         }
       }
@@ -716,57 +833,64 @@ class AppController extends ChangeNotifier {
 
     // 2) Yatay tablo / kısa kod dizisi ("G G A A N N İ İ ...")
     if (parsedByDay.isEmpty) {
-      final seq = <ShiftType>[];
-      for (final tok in cleaned.split(RegExp(r'[\s,;|\-/]+'))) {
+      final seq = <({ShiftType shift, double overtime})>[];
+      for (final tok in cleaned.split(RegExp(r'[\s,;|\t]+'))) {
         if (tok.isEmpty) continue;
+        final ot = extractOvertime(tok);
+        if (ot > 0 && seq.isNotEmpty && matchShiftToken(tok) == null) {
+          final prev = seq.removeLast();
+          seq.add((shift: prev.shift, overtime: prev.overtime + ot));
+          continue;
+        }
         if (int.tryParse(tok) != null && tok != '24') continue;
         final s = matchShiftToken(tok);
-        if (s != null) seq.add(s);
+        if (s != null) {
+          seq.add((shift: s, overtime: ot));
+        }
       }
       if (seq.isNotEmpty) {
         for (int d = 1; d <= daysInMonth; d++) {
+          final exact = d <= seq.length;
+          final picked = seq[(d - 1) % seq.length];
           parsedByDay[d] = (
-            shift: seq[(d - 1) % seq.length],
-            overtime: 0.0,
+            shift: picked.shift,
+            overtime: exact ? picked.overtime : 0.0,
+            // 15+ gün doğrudan okunduysa kalan günleri belirsiz işaretle, kısa döngüyse (<=10) tüm aya yay
+            uncertain: seq.length > 10 && !exact,
           );
         }
       }
     }
 
-    // 3) Hiç metin okunamadıysa kullanıcının düzenleyebileceği akıllı taslak döngü üret
-    if (parsedByDay.isEmpty) {
-      final fallbackCycle = _settings.occupation == OccupationType.healthcare
-          ? [ShiftType.watch24, ShiftType.off, ShiftType.off]
-          : [
-              ShiftType.morning,
-              ShiftType.morning,
-              ShiftType.evening,
-              ShiftType.evening,
-              ShiftType.night,
-              ShiftType.night,
-              ShiftType.off,
-              ShiftType.off,
-            ];
-      for (int d = 1; d <= daysInMonth; d++) {
-        parsedByDay[d] = (
-          shift: fallbackCycle[(d - 1) % fallbackCycle.length],
-          overtime: 0.0,
-        );
-      }
-    }
-
-    final result = <({int day, ShiftType shift, double overtime})>[];
+    // 3) Eksik kalan günleri (1..daysInMonth) sarı "belirsiz" işaretli taslak olarak tamamla
+    final result =
+        <({int day, ShiftType shift, double overtime, bool uncertain})>[];
     for (int d = 1; d <= daysInMonth; d++) {
       final item = parsedByDay[d];
       if (item != null) {
-        result.add((day: d, shift: item.shift, overtime: item.overtime));
+        result.add((
+          day: d,
+          shift: item.shift,
+          overtime: item.overtime,
+          uncertain: item.uncertain,
+        ));
+      } else {
+        final date = DateTime(y, m, d);
+        result.add((
+          day: d,
+          shift:
+              date.weekday >= DateTime.saturday ? ShiftType.off : ShiftType.morning,
+          overtime: 0.0,
+          uncertain: true,
+        ));
       }
     }
     return result;
   }
 
   void applyVerifiedOcrSchedule(
-    List<({int day, ShiftType shift, double overtime})> verifiedDays,
+    List<({int day, ShiftType shift, double overtime, bool uncertain})>
+        verifiedDays,
   ) {
     final wpId = _settings.activeWorkplaceId;
     for (final item in verifiedDays) {
