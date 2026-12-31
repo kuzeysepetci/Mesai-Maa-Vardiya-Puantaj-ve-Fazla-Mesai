@@ -13,6 +13,7 @@ class MonetizationService {
   bool _initialized = false;
   bool _storeAvailable = false;
   bool _purchaseInProgress = false;
+  final ValueNotifier<bool> adMobReady = ValueNotifier<bool>(false);
   StreamSubscription<List<PurchaseDetails>>? _purchaseSub;
   final Map<String, ProductDetails> _products = {};
   RewardedAd? _rewardedAd;
@@ -42,6 +43,7 @@ class MonetizationService {
     // 1. Google AdMob başlat ve ilk Ödüllü Videoyu önceden yükle
     try {
       await MobileAds.instance.initialize();
+      adMobReady.value = true;
       _preloadRewardedAd();
     } catch (e) {
       debugPrint('AdMob init skipped: $e');
@@ -288,11 +290,31 @@ class RealAdBannerWidget extends StatefulWidget {
 class _RealAdBannerWidgetState extends State<RealAdBannerWidget> {
   BannerAd? _bannerAd;
   bool _loaded = false;
+  bool _loadRequested = false;
 
   @override
   void initState() {
     super.initState();
     if (MonetizationConfig.isMobilePlatform) {
+      if (MonetizationService.instance.adMobReady.value) {
+        _loadBannerSafely();
+      } else {
+        MonetizationService.instance.adMobReady.addListener(_onAdMobReady);
+      }
+    }
+  }
+
+  void _onAdMobReady() {
+    if (MonetizationService.instance.adMobReady.value) {
+      MonetizationService.instance.adMobReady.removeListener(_onAdMobReady);
+      _loadBannerSafely();
+    }
+  }
+
+  void _loadBannerSafely() {
+    if (_loadRequested || !mounted) return;
+    _loadRequested = true;
+    try {
       _bannerAd = BannerAd(
         adUnitId: MonetizationConfig.bannerAdUnitId,
         size: AdSize.banner,
@@ -307,11 +329,15 @@ class _RealAdBannerWidgetState extends State<RealAdBannerWidget> {
           },
         ),
       )..load();
+    } catch (e) {
+      debugPrint('BannerAd load skipped: $e');
+      _bannerAd = null;
     }
   }
 
   @override
   void dispose() {
+    MonetizationService.instance.adMobReady.removeListener(_onAdMobReady);
     _bannerAd?.dispose();
     super.dispose();
   }

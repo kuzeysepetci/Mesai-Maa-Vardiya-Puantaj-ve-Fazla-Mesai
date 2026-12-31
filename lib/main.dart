@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:ui';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 import 'screens/calendar_screen.dart';
 import 'screens/dashboard_screen.dart';
@@ -19,20 +21,55 @@ import 'widgets/widget_center_sheet.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Global hata koruması: beklenmeyen asenkron/UI hatalarının uygulamayı çökertmesini önler
+  FlutterError.onError = (FlutterErrorDetails details) {
+    FlutterError.presentError(details);
+  };
+  PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
+    debugPrint('Uncaught platform error: $error');
+    return true;
+  };
+
+  try {
+    await initializeDateFormatting('tr_TR', null)
+        .timeout(const Duration(seconds: 2));
+  } catch (e) {
+    debugPrint('Date formatting init skipped: $e');
+  }
+
   final controller = AppController();
-  await controller.initialize();
-  await MonetizationService.instance.initialize(
-    onProUnlocked: () => controller.activatePro(lifetimeOrSub: true),
-    onAdFreeUnlocked: () => controller.activateLifetimeAdFree(enabled: true),
-    onStatusMessage: (msg) {
-      controller.dispatchRealNotification(
-        title: 'Mesai & Maaş • Mağaza',
-        body: msg,
-        playSound: false,
-      );
-    },
-  );
+  try {
+    await controller.initialize().timeout(const Duration(seconds: 4));
+  } catch (e) {
+    debugPrint('Controller init fallback: $e');
+  }
+
+  // UI'yi anında başlat — hiçbir reklam/ödeme servisi açılışı bloke edemez veya çökertemez!
   runApp(MesaiMaas2027App(controller: controller));
+
+  // AdMob ve Play Billing ilk kare çizildikten sonra arka planda güvenli try-catch ile başlatılır
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    unawaited(_initMonetizationSafely(controller));
+  });
+}
+
+Future<void> _initMonetizationSafely(AppController controller) async {
+  try {
+    await MonetizationService.instance.initialize(
+      onProUnlocked: () => controller.activatePro(lifetimeOrSub: true),
+      onAdFreeUnlocked: () => controller.activateLifetimeAdFree(enabled: true),
+      onStatusMessage: (msg) {
+        controller.dispatchRealNotification(
+          title: 'Mesai & Maaş • Mağaza',
+          body: msg,
+          playSound: false,
+        );
+      },
+    );
+  } catch (e) {
+    debugPrint('Monetization deferred init skipped: $e');
+  }
 }
 
 class MesaiMaas2027App extends StatelessWidget {
