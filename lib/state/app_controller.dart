@@ -15,14 +15,18 @@ class AppController extends ChangeNotifier {
   static const String _kEntriesKey = 'mesai_2027_entries_v3';
   static const String _kMarketKey = 'mesai_2027_market_v3';
   static const String _kLiveClockKey = 'mesai_2027_live_clock_v3';
+  static const String _kReviewPromptedKey = 'mesai_2027_review_prompted_v1';
+  static const String _kExportCountKey = 'mesai_2027_export_count_v1';
   static const String storeDownloadUrl =
-      'https://play.google.com/store/apps/details?id=com.mesaimaas.puantaj2027';
+      'https://play.google.com/store/apps/details?id=com.mesaimaas.mesai_maas_2027';
 
   UserSettings _settings = const UserSettings();
   final Map<String, DayWorkEntry> _allEntries = {};
   LiveMarketSnapshot _market = LiveMarketSnapshot.fallback();
   Map<String, PublicHolidayInfo> _remoteHolidays = {};
   bool _isSyncingLive = false;
+  bool _reviewPrompted = false;
+  int _successfulExportCount = 0;
 
   int _selectedYear = 2027;
   int _selectedMonth = 1;
@@ -130,6 +134,74 @@ class AppController extends ChangeNotifier {
     return hours * _settings.hourlyNetRate * _liveMultiplier;
   }
 
+  // Akıllı 5 Yıldız Geri Bildirim Tetikleyicisi: En az 5 vardiya/mesai kaydı VEYA ilk başarılı dışa aktarım
+  bool get hasPromptedReview => _reviewPrompted;
+  int get successfulExportCount => _successfulExportCount;
+  bool get shouldTriggerSmartReviewPrompt =>
+      !_reviewPrompted &&
+      (entries.length >= 5 || _successfulExportCount >= 1);
+
+  void markExportSucceeded() {
+    _successfulExportCount++;
+    notifyListeners();
+    unawaited(_persistReviewMeta());
+  }
+
+  void markReviewPromptShown() {
+    if (_reviewPrompted) return;
+    _reviewPrompted = true;
+    notifyListeners();
+    unawaited(_persistReviewMeta());
+  }
+
+  Future<void> _persistReviewMeta() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_kReviewPromptedKey, _reviewPrompted);
+      await prefs.setInt(_kExportCountKey, _successfulExportCount);
+    } catch (_) {}
+  }
+
+  /// PRO Yıllık Toplu Özet Raporu (12 Aylık Tek Kaynaklı Hesaplama)
+  List<({int month, String monthName, MonthlySummary summary})>
+      calculateAnnualSummaries(int year) {
+    final activeEntries = entries;
+    return [
+      for (int m = 1; m <= 12; m++)
+        (
+          month: m,
+          monthName: PayrollEngine2027.turkishMonths[m - 1],
+          summary: PayrollEngine2027.calculatePeriodSummary(
+            year: year,
+            month: m,
+            settings: _settings,
+            entries: activeEntries,
+            remoteHolidays: _remoteHolidays,
+          ),
+        ),
+    ];
+  }
+
+  void _syncAndroidHomeWidget() {
+    final sum = currentSummary;
+    final today = _activeTargetDay();
+    final todayShift = PayrollEngine2027.resolveEffectiveShift(
+      today,
+      entries[PayrollEngine2027.formatDateKey(today)],
+      _settings.workMode,
+    );
+    final netFormatted =
+        '${sum.netTakeHome.toStringAsFixed(0)} ₺ Net • ${sum.workedDays} Gün';
+    final sub =
+        'Bugün: ${todayShift.label} (${todayShift.hoursRange}) • +${sum.overtimeHours.toStringAsFixed(1)}s Mesai';
+    unawaited(
+      PlatformBridge.syncAndroidHomeWidget(
+        title: netFormatted,
+        subtitle: sub,
+      ),
+    );
+  }
+
   MonthlySummary get currentSummary => PayrollEngine2027.calculatePeriodSummary(
         year: _selectedYear,
         month: _selectedMonth,
@@ -200,6 +272,8 @@ class AppController extends ChangeNotifier {
           jsonDecode(rawMarket) as Map<String, dynamic>,
         );
       }
+      _reviewPrompted = prefs.getBool(_kReviewPromptedKey) ?? false;
+      _successfulExportCount = prefs.getInt(_kExportCountKey) ?? 0;
 
       // Uygulama kapatılmış olsa bile canlı kronometreyi kaldığı saniyeden kurtar!
       final rawClock = prefs.getString(_kLiveClockKey);
@@ -454,6 +528,7 @@ class AppController extends ChangeNotifier {
     );
     notifyListeners();
     unawaited(_persistSettings());
+    _syncAndroidHomeWidget();
   }
 
   void applyOccupationPreset(OccupationType occ, {bool applySuggestedBreak = false}) {
@@ -1204,18 +1279,17 @@ class AppController extends ChangeNotifier {
             ? trEn('İyi çalışmalar', 'Good afternoon')
             : trEn('İyi akşamlar', 'Good evening'));
 
-    final daysInMonth = DateTime(_selectedYear, _selectedMonth + 1, 0).day;
     final monthShort =
         PayrollEngine2027.turkishMonths[_selectedMonth - 1].substring(0, 3);
     final todayDate = _activeTargetDay();
+    final periodSummary = currentSummary;
 
     ShiftType effectiveShift(DateTime d) {
-      final e = entryForDate(d);
-      if (e.shift != ShiftType.none) return e.shift;
-      if (_settings.workMode == WorkMode.dailyWage) {
-        return d.weekday == DateTime.sunday ? ShiftType.off : ShiftType.morning;
-      }
-      return d.weekday >= DateTime.saturday ? ShiftType.off : ShiftType.morning;
+      return PayrollEngine2027.resolveEffectiveShift(
+        d,
+        entries[PayrollEngine2027.formatDateKey(d)],
+        _settings.workMode,
+      );
     }
 
     final todayS = effectiveShift(todayDate);
@@ -1262,33 +1336,17 @@ class AppController extends ChangeNotifier {
       }
     }
 
-    int mCnt = 0;
-    int eCnt = 0;
-    int nCnt = 0;
-    int oCnt = 0;
-    for (int d = 1; d <= daysInMonth; d++) {
-      final s = effectiveShift(DateTime(_selectedYear, _selectedMonth, d));
-      if (s == ShiftType.morning || s == ShiftType.none) {
-        mCnt++;
-      } else if (s == ShiftType.evening) {
-        eCnt++;
-      } else if (s == ShiftType.night || s == ShiftType.watch24) {
-        nCnt++;
-      } else {
-        oCnt++;
-      }
-    }
-
+    // Tek Merkezi Kaynak (Single Source of Truth): Dönem gün sayıları doğrudan currentSummary'den okunur!
     return (
       greeting: greeting,
       todayShift: todayS,
       todayText: todayText,
       nextShiftText: nextShiftText,
       nextOffText: nextOffText,
-      morningCount: mCnt,
-      eveningCount: eCnt,
-      nightCount: nCnt,
-      offCount: oCnt,
+      morningCount: periodSummary.morningCount,
+      eveningCount: periodSummary.eveningCount,
+      nightCount: periodSummary.nightShiftCount,
+      offCount: periodSummary.totalLeaveAndOffDays,
     );
   }
 

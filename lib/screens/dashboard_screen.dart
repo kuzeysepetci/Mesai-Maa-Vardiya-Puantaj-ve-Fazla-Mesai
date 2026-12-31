@@ -45,8 +45,7 @@ class DashboardScreen extends StatelessWidget {
 
     final annualOvertime = controller.currentYearTotalOvertime;
     final leaveStats = controller.currentYearLeaveStats;
-    final estGross =
-        PayrollEngine2027.estimateGrossFromNetJanuary(settings.baseNetSalary);
+    final estGross = summary.estimatedGross;
     final taxProjection = PayrollEngine2027.simulate12MonthTaxRadar(
       estimatedMonthlyGross: estGross,
     );
@@ -1243,9 +1242,10 @@ class DashboardScreen extends StatelessWidget {
       BuildContext context, AppThemePreset theme) {
     final t = controller.trEn;
     final glance = controller.shiftGlanceSummary;
+    final summary = controller.currentSummary;
     final dailyEst = controller.settings.workMode == WorkMode.dailyWage
         ? controller.settings.dailyWage
-        : controller.settings.baseNetSalary / 30.0;
+        : (summary.baseEarnings / 30.0);
     final masked = controller.settings.hideBalances;
 
     // Canlı "Bitişe Kalan" tahmini geri sayım

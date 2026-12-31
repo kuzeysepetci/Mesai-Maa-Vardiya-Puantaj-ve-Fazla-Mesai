@@ -314,3 +314,38 @@ Future<bool> triggerPwaHomeScreenInstall() async {
     return false;
   }
 }
+
+Future<({bool saved, String message})> saveBytesToDevice({
+  required Uint8List bytes,
+  required String fileName,
+  required String mimeType,
+}) async {
+  final ok = downloadBytesAsFile(
+    bytes: bytes,
+    fileName: fileName,
+    mimeType: mimeType,
+  );
+  return (
+    saved: ok,
+    message: ok
+        ? '$fileName cihazınıza indirildi.'
+        : 'Dosya indirilemedi; paylaşımı deneyin.',
+  );
+}
+
+Future<bool> openPlayStoreReview() async {
+  try {
+    web.window.open(
+      'https://play.google.com/store/apps/details?id=com.mesaimaas.mesai_maas_2027',
+      '_blank',
+    );
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+Future<void> syncAndroidHomeWidget({
+  required String title,
+  required String subtitle,
+}) async {}

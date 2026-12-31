@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -10,10 +9,12 @@ import '../models/work_models.dart';
 import '../services/payroll_engine_2027.dart';
 import '../services/platform_bridge.dart';
 import '../services/safe_share_helper.dart';
+import '../services/xlsx_exporter.dart';
 import '../state/app_controller.dart';
 import '../theme/app_themes.dart';
 import '../widgets/animated_effects.dart';
 import '../widgets/brand_logo.dart';
+import '../widgets/smart_review_sheet.dart';
 import 'settings_and_pro_screen.dart';
 
 class ToolsAndWrappedScreen extends StatefulWidget {
@@ -117,6 +118,8 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
               _buildExecutiveStatementCard(context, theme, summary, monthName),
               const SizedBox(height: 14),
               _buildPdfAndExcelExportCard(context, theme, summary, monthName),
+              const SizedBox(height: 14),
+              _buildAnnualProReportCard(context, theme),
               const SizedBox(height: 14),
               _buildCleanRosterTextShareCard(context, theme, monthName),
             ] else ...[
@@ -472,20 +475,12 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
     final ctrl = widget.controller;
     final masked = ctrl.settings.hideBalances;
     final sparkPoints = ctrl.currentPeriodSparkline;
-    final glance = ctrl.shiftGlanceSummary;
     final isCleanExport = ctrl.settings.hasActivePro ||
         ctrl.settings.freeWatermarkFreeExports > 0;
-    final estGross = PayrollEngine2027.estimateGrossFromNetJanuary(
-      ctrl.settings.baseNetSalary,
-    );
-    final taxProjection = PayrollEngine2027.simulate12MonthTaxRadar(
-      estimatedMonthlyGross: estGross,
-    );
-    final currentTaxBracket =
-        taxProjection[(ctrl.selectedMonth - 1).clamp(0, 11)].bracketPercent;
-    final now = DateTime.now();
-    final createdDateStr =
-        '${now.day.toString().padLeft(2, "0")}.${now.month.toString().padLeft(2, "0")}.${now.year}';
+    final currentTaxBracket = summary.taxBracketPercent;
+    final createdDateStr = PayrollEngine2027.formatTrDate(DateTime.now());
+    final periodRangeTr =
+        '${PayrollEngine2027.formatTrDate(summary.periodStart)} – ${PayrollEngine2027.formatTrDate(summary.periodEnd)}';
     final deptInfo = [
       if (ctrl.settings.department.trim().isNotEmpty)
         ctrl.settings.department.trim(),
@@ -494,6 +489,77 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
     ].join(' • ');
     final docCode =
         'KS-${ctrl.selectedYear}${ctrl.selectedMonth.toString().padLeft(2, "0")}-${summary.workedDays}';
+
+    Widget kpiChip(String label, String value, Color accent) {
+      return Expanded(
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+          ),
+          child: Column(
+            children: [
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Color(0xFF64748B),
+                  fontSize: 8.8,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: accent,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w900,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    Widget blockHeader(String title) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 5),
+        child: Row(
+          children: [
+            Container(
+              width: 3,
+              height: 12,
+              decoration: BoxDecoration(
+                color: const Color(0xFF0B4F9F),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Color(0xFF08203E),
+                  fontSize: 10.2,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 0.4,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     return StaggeredReveal(
       index: 0,
@@ -621,318 +687,425 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
             ),
           ),
           const SizedBox(height: 14),
-          // 2. DÜZ, EĞİMSİZ, GÖLGESİZ, KURUMSAL RESMİ PNG BORDRO & PUANTAJ BELGESİ
-          //    (3.0x Yüksek Çözünürlüklü PNG İndirme ve İK / WhatsApp Paylaşımı İçin)
-          RepaintBoundary(
-            key: _statementCardBoundaryKey,
-            child: Container(
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFCBD5E1), width: 1.2),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(15),
-                child: Stack(
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+          // 2. DİKEY, WHATSAPP & TELEFON DOSTU 3x HD KURUMSAL BORDRO & PUANTAJ BELGESİ
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: RepaintBoundary(
+                key: _statementCardBoundaryKey,
+                child: Container(
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    border:
+                        Border.all(color: const Color(0xFFCBD5E1), width: 1.2),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(17),
+                    child: Stack(
                       children: [
-                        // Kurumsal Lacivert Antet
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 18, vertical: 14),
-                          decoration: const BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [Color(0xFF08203E), Color(0xFF0D4177)],
-                              begin: Alignment.centerLeft,
-                              end: Alignment.centerRight,
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              const BrandLogoMark(
-                                size: 34,
-                                primary: Color(0xFF10E898),
-                                secondary: Color(0xFF38BDF8),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Text(
-                                      'AYLIK PUANTAJ VE BORDRO ÖZETİ',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w900,
-                                        letterSpacing: 0.6,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      '${ctrl.settings.fullName} • ${ctrl.settings.activeWorkplace.name}',
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: Color(0xFF93C5FD),
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                    if (deptInfo.isNotEmpty)
-                                      Text(
-                                        deptInfo,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          color: Colors.white
-                                              .withValues(alpha: 0.78),
-                                          fontSize: 9.8,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // 1) ÜST KURUMSAL ANTET (Koyu Lacivert / Slate)
+                            Container(
+                              padding:
+                                  const EdgeInsets.fromLTRB(16, 15, 16, 14),
+                              decoration: const BoxDecoration(
+                                gradient: LinearGradient(
+                                  colors: [
+                                    Color(0xFF071B34),
+                                    Color(0xFF0F3460),
                                   ],
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
                                 ),
                               ),
-                              const SizedBox(width: 8),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.end,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
+                                  Row(
+                                    children: [
+                                      const BrandLogoMark(
+                                        size: 32,
+                                        primary: Color(0xFF10E898),
+                                        secondary: Color(0xFF38BDF8),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            const Text(
+                                              'AYLIK PUANTAJ VE BORDRO ÖZETİ',
+                                              style: TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 11.2,
+                                                fontWeight: FontWeight.w900,
+                                                letterSpacing: 0.55,
+                                              ),
+                                            ),
+                                            const SizedBox(height: 2),
+                                            Text(
+                                              'Dönem: $periodRangeTr',
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                color: Color(0xFF93C5FD),
+                                                fontSize: 10.2,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.end,
+                                        children: [
+                                          Text(
+                                            createdDateStr,
+                                            style: const TextStyle(
+                                              color: Color(0xFF6EE7B7),
+                                              fontSize: 10.2,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
+                                          Text(
+                                            docCode,
+                                            style: TextStyle(
+                                              color: Colors.white
+                                                  .withValues(alpha: 0.68),
+                                              fontSize: 8.8,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 11),
+                                  Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 10, vertical: 8),
+                                    decoration: BoxDecoration(
+                                      color:
+                                          Colors.white.withValues(alpha: 0.08),
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(
+                                        color: Colors.white
+                                            .withValues(alpha: 0.14),
+                                      ),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          ctrl.settings.fullName,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 12.2,
+                                            fontWeight: FontWeight.w900,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          '${ctrl.settings.effectiveOccupationLabel} • ${ctrl.settings.activeWorkplace.name}${deptInfo.isNotEmpty ? " • $deptInfo" : ""}',
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            color: Colors.white
+                                                .withValues(alpha: 0.80),
+                                            fontSize: 9.8,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            // 2) 4'LÜ KPI ÖZET ŞERİDİ (Takvimle %100 Birebir Tutarlı)
+                            Padding(
+                              padding:
+                                  const EdgeInsets.fromLTRB(14, 12, 14, 4),
+                              child: Row(
+                                children: [
+                                  kpiChip('Fiili Gün', '${summary.workedDays}G',
+                                      const Color(0xFF08203E)),
+                                  const SizedBox(width: 6),
+                                  kpiChip(
+                                      'Toplam Mesai',
+                                      '+${summary.overtimeHours.toStringAsFixed(1)}s',
+                                      const Color(0xFF0B4F9F)),
+                                  const SizedBox(width: 6),
+                                  kpiChip(
+                                      'Gece / UBGT',
+                                      '${summary.nightShiftCount}G',
+                                      const Color(0xFF6D28D9)),
+                                  const SizedBox(width: 6),
+                                  kpiChip(
+                                      'İzin Günü',
+                                      '${summary.totalLeaveAndOffDays}G',
+                                      const Color(0xFF059669)),
+                                ],
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 14, vertical: 3),
+                              child: Text(
+                                'Dağılım: Gündüz ${summary.morningCount}G • Akşam ${summary.eveningCount}G • Gece ${summary.nightShiftCount}G • İzin/Rapor ${summary.totalLeaveAndOffDays}G (Toplam ${summary.totalDaysInPeriod}G)',
+                                style: const TextStyle(
+                                  color: Color(0xFF64748B),
+                                  fontSize: 9.2,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                            // 3) ÇİFT BLOKLU FİNANSAL TABLO (Hakedişler + Yasal Kesintiler)
+                            Padding(
+                              padding:
+                                  const EdgeInsets.fromLTRB(16, 10, 16, 14),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  blockHeader('HAKEDİŞLER'),
+                                  _officialVoucherRow(
+                                    'Ana Maaş / Baz Hakediş',
+                                    formatTL(summary.baseEarnings,
+                                        masked: masked),
+                                  ),
+                                  _officialVoucherRow(
+                                    'Fazla Çalışma (+${summary.overtimeHours.toStringAsFixed(1)} Saat)',
+                                    '+${formatTL(summary.overtimePay, masked: masked)}',
+                                    valColor: const Color(0xFF0B4F9F),
+                                  ),
+                                  _officialVoucherRow(
+                                    'Resmi Tatil (UBGT) & Gece Farkı',
+                                    '+${formatTL(summary.holidayExtraPay + summary.nightShiftBonusPay, masked: masked)}',
+                                    valColor: const Color(0xFF0B4F9F),
+                                  ),
+                                  _officialVoucherRow(
+                                    'Yol, Yemek, Prim & Özel Eklemeler',
+                                    '+${formatTL(summary.allowances + summary.totalBonuses, masked: masked)}',
+                                  ),
+                                  const Padding(
+                                    padding: EdgeInsets.symmetric(vertical: 8),
+                                    child: Divider(
+                                        height: 1, color: Color(0xFFE2E8F0)),
+                                  ),
+                                  blockHeader(
+                                      'YASAL KESİNTİLER & 2027 VERGİ ÖZETİ'),
+                                  _officialVoucherRow(
+                                    'Tahmini Aylık Brüt Ücret',
+                                    formatTL(summary.estimatedGross,
+                                        masked: masked),
+                                    valColor: const Color(0xFF334155),
+                                  ),
+                                  _officialVoucherRow(
+                                    'SGK İşçi (%14) + İşsizlik (%1)',
+                                    formatTL(
+                                      summary.sgkWorkerDeduction +
+                                          summary.unemploymentDeduction,
+                                      masked: masked,
+                                    ),
+                                    valColor: const Color(0xFF475569),
+                                  ),
+                                  _officialVoucherRow(
+                                    'Gelir Vergisi (%$currentTaxBracket Dilim) + Damga',
+                                    formatTL(
+                                      summary.incomeTaxAfterExemption +
+                                          summary.stampTaxAfterExemption,
+                                      masked: masked,
+                                    ),
+                                    valColor: const Color(0xFF475569),
+                                  ),
+                                  if (summary.deductions > 0)
+                                    _officialVoucherRow(
+                                      'BES / Avans & Özel Kesintiler',
+                                      '-${formatTL(summary.deductions, masked: masked)}',
+                                      valColor: const Color(0xFFE11D48),
+                                    ),
+                                  const SizedBox(height: 12),
+                                  // 4) VURGULU NET ÖDENECEK TOPLAM HAKEDİŞ ŞERİDİ
+                                  Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 14, vertical: 12),
+                                    decoration: BoxDecoration(
+                                      gradient: const LinearGradient(
+                                        colors: [
+                                          Color(0xFF064E3B),
+                                          Color(0xFF047857),
+                                        ],
+                                        begin: Alignment.centerLeft,
+                                        end: Alignment.centerRight,
+                                      ),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        const Expanded(
+                                          child: Text(
+                                            'NET ÖDENECEK\nTOPLAM HAKEDİŞ',
+                                            style: TextStyle(
+                                              color: Color(0xFFD1FAE5),
+                                              fontSize: 10.2,
+                                              height: 1.25,
+                                              fontWeight: FontWeight.w900,
+                                              letterSpacing: 0.4,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Flexible(
+                                          child: FittedBox(
+                                            fit: BoxFit.scaleDown,
+                                            alignment: Alignment.centerRight,
+                                            child: Text(
+                                              formatTL(summary.netTakeHome,
+                                                  masked: masked),
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 19,
+                                                fontWeight: FontWeight.w900,
+                                                fontFeatures: [
+                                                  FontFeature.tabularFigures()
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(height: 14),
+                                  // 5) DENGELİ İMZA & ONAY KUTULARI
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Container(
+                                          padding: const EdgeInsets.all(9),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFF8FAFC),
+                                            borderRadius:
+                                                BorderRadius.circular(8),
+                                            border: Border.all(
+                                                color:
+                                                    const Color(0xFFE2E8F0)),
+                                          ),
+                                          child: const Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                'Çalışan İmzası',
+                                                style: TextStyle(
+                                                  color: Color(0xFF475569),
+                                                  fontSize: 9.2,
+                                                  fontWeight: FontWeight.w800,
+                                                ),
+                                              ),
+                                              SizedBox(height: 18),
+                                              Divider(
+                                                  height: 1,
+                                                  color: Color(0xFFCBD5E1)),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Container(
+                                          padding: const EdgeInsets.all(9),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFF8FAFC),
+                                            borderRadius:
+                                                BorderRadius.circular(8),
+                                            border: Border.all(
+                                                color:
+                                                    const Color(0xFFE2E8F0)),
+                                          ),
+                                          child: const Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                'İK / Birim Onayı',
+                                                style: TextStyle(
+                                                  color: Color(0xFF475569),
+                                                  fontSize: 9.2,
+                                                  fontWeight: FontWeight.w800,
+                                                ),
+                                              ),
+                                              SizedBox(height: 18),
+                                              Divider(
+                                                  height: 1,
+                                                  color: Color(0xFFCBD5E1)),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 9),
                                   Text(
-                                    '$monthName ${ctrl.selectedYear}',
+                                    isCleanExport
+                                        ? 'Bilgilendirme amaçlı tahmini hesaptır; işyeri sözleşmesine göre farklılık gösterebilir.'
+                                        : 'Mesai & Maaş 2027 ile oluşturuldu • Bilgilendirme amaçlı tahmini hesaptır.',
+                                    textAlign: TextAlign.center,
                                     style: const TextStyle(
-                                      color: Color(0xFF6EE7B7),
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w900,
-                                    ),
-                                  ),
-                                  Text(
-                                    'Tarih: $createdDateStr',
-                                    style: TextStyle(
-                                      color:
-                                          Colors.white.withValues(alpha: 0.78),
-                                      fontSize: 9.2,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  Text(
-                                    'No: $docCode',
-                                    style: TextStyle(
-                                      color:
-                                          Colors.white.withValues(alpha: 0.62),
+                                      color: Color(0xFF94A3B8),
                                       fontSize: 8.8,
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
                                 ],
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
-                        // Vardiya Dağılım Özeti Şeridi
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 18, vertical: 9),
-                          color: const Color(0xFFF1F5FB),
-                          child: Wrap(
-                            spacing: 14,
-                            runSpacing: 4,
-                            alignment: WrapAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                'Dönem: ${PayrollEngine2027.formatDateKey(summary.periodStart)} / ${PayrollEngine2027.formatDateKey(summary.periodEnd)}',
-                                style: const TextStyle(
-                                  color: Color(0xFF334155),
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              Text(
-                                'Fiili: ${summary.workedDays}G  |  Gündüz: ${glance.morningCount}  |  Akşam: ${glance.eveningCount}  |  Gece/Nöbet: ${glance.nightCount}  |  İzin: ${glance.offCount}',
-                                style: const TextStyle(
-                                  color: Color(0xFF0B4F9F),
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        // Resmi Bordro Kalemleri Tablosu
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(18, 12, 18, 14),
-                          child: Column(
-                            children: [
-                              _officialVoucherRow(
-                                'Ana Maaş / Baz Hakediş',
-                                formatTL(summary.baseEarnings, masked: masked),
-                              ),
-                              _officialVoucherRow(
-                                'Fazla Çalışma (+${summary.overtimeHours.toStringAsFixed(1)} Saat)',
-                                '+${formatTL(summary.overtimePay, masked: masked)}',
-                                valColor: const Color(0xFF0B4F9F),
-                              ),
-                              _officialVoucherRow(
-                                'Resmi Tatil (4857 UBGT), Gece Farkı & Prim',
-                                '+${formatTL(summary.holidayExtraPay + summary.nightShiftBonusPay + summary.totalBonuses, masked: masked)}',
-                                valColor: const Color(0xFF0B4F9F),
-                              ),
-                              _officialVoucherRow(
-                                'Yol, Yemek & Özel Ek Kalemler',
-                                '+${formatTL(summary.allowances, masked: masked)}',
-                              ),
-                              if (summary.deductions > 0)
-                                _officialVoucherRow(
-                                  'Kesintiler (Avans / BES / İzin)',
-                                  '-${formatTL(summary.deductions, masked: masked)}',
-                                  valColor: const Color(0xFFE11D48),
-                                ),
-                              const Padding(
-                                padding: EdgeInsets.symmetric(vertical: 6),
-                                child: Divider(
-                                    height: 1, color: Color(0xFFCBD5E1)),
-                              ),
-                              Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  const Expanded(
-                                    child: Text(
-                                      'NET ÖDENECEK TOPLAM HAKEDİŞ',
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        color: Color(0xFF08203E),
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w900,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    formatTL(summary.netTakeHome,
-                                        masked: masked),
-                                    style: const TextStyle(
-                                      color: Color(0xFF059669),
-                                      fontSize: 16.5,
+                        // Zarif, düşük opaklıklı çapraz filigran (yalnızca ücretsiz sürümde, kaba uyarı kutusu yok)
+                        if (!isCleanExport)
+                          Positioned.fill(
+                            child: IgnorePointer(
+                              child: Center(
+                                child: Transform.rotate(
+                                  angle: -0.36,
+                                  child: Text(
+                                    'Mesai & Maaş 2027 • Önizleme',
+                                    textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: const Color(0xFF08203E)
+                                          .withValues(alpha: 0.055),
+                                      fontSize: 17.5,
                                       fontWeight: FontWeight.w900,
-                                      fontFeatures: [
-                                        FontFeature.tabularFigures()
-                                      ],
+                                      letterSpacing: 0.5,
                                     ),
                                   ),
-                                ],
-                              ),
-                              const SizedBox(height: 12),
-                              // Kurumsal İmza Alanı
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        const Text(
-                                          'Çalışan İmzası',
-                                          style: TextStyle(
-                                            color: Color(0xFF475569),
-                                            fontSize: 9.5,
-                                            fontWeight: FontWeight.w800,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 10),
-                                        Container(
-                                          height: 1,
-                                          color: const Color(0xFFCBD5E1),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(width: 24),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        const Text(
-                                          'İK / Birim Onayı',
-                                          style: TextStyle(
-                                            color: Color(0xFF475569),
-                                            fontSize: 9.5,
-                                            fontWeight: FontWeight.w800,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 10),
-                                        Container(
-                                          height: 1,
-                                          color: const Color(0xFFCBD5E1),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 10),
-                              Container(
-                                width: double.infinity,
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 10, vertical: 6),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFF8FAFC),
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(
-                                      color: const Color(0xFFE2E8F0)),
-                                ),
-                                child: Text(
-                                  isCleanExport
-                                      ? 'Bilgilendirme amaçlı tahmini hesaptır • 4857 İş Kanunu Uyumlu Resmi Özet'
-                                      : 'Mesai & Maaş 2027 • Ücretsiz Önizleme (Filigranı +1 Video veya PRO ile Kaldırın)',
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: isCleanExport
-                                        ? const Color(0xFF64748B)
-                                        : const Color(0xFFB45309),
-                                    fontSize: 9.2,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    // Zarif Yarı Saydam Çapraz Filigran (Yalnızca Ücretsiz Önizlemede)
-                    if (!isCleanExport)
-                      Positioned.fill(
-                        child: IgnorePointer(
-                          child: Center(
-                            child: Transform.rotate(
-                              angle: -0.34,
-                              child: Text(
-                                'Mesai & Maaş 2027 • Ücretsiz Önizleme',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: const Color(0xFF08203E)
-                                      .withValues(alpha: 0.08),
-                                  fontSize: 18,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: 0.6,
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                      ),
-                  ],
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Row(
             children: [
               Expanded(
@@ -947,7 +1120,7 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                             context,
                             summary: summary,
                             monthName: monthName,
-                            shareInsteadOfDownload: false,
+                            shareInsteadOfDownload: true,
                           ),
                   icon: _isCapturingStatement
                       ? const SizedBox(
@@ -956,9 +1129,9 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                           child: CircularProgressIndicator(
                               strokeWidth: 2, color: Colors.white),
                         )
-                      : const Icon(Icons.download_rounded, size: 16),
+                      : const Icon(Icons.ios_share_rounded, size: 16),
                   label: const Text(
-                    'Resmi Belge İndir (.PNG)',
+                    'Paylaş (WhatsApp / Mail)',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style:
@@ -979,11 +1152,11 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                             context,
                             summary: summary,
                             monthName: monthName,
-                            shareInsteadOfDownload: true,
+                            shareInsteadOfDownload: false,
                           ),
-                  icon: const Icon(Icons.ios_share_rounded, size: 16),
+                  icon: const Icon(Icons.download_rounded, size: 16),
                   label: const Text(
-                    'WhatsApp / İK Paylaş',
+                    'Cihaza Kaydet (.PNG)',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style:
@@ -1074,13 +1247,13 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
           }
 
           if (!shareInsteadOfDownload) {
-            final directSaved = PlatformBridge.downloadBytesAsFile(
+            final savedRes = await PlatformBridge.saveBytesToDevice(
               bytes: pngBytes,
               fileName: fname,
               mimeType: 'image/png',
             );
-            String msg = '$fname yüksek çözünürlüklü (3x HD) olarak kaydedildi.';
-            if (!directSaved) {
+            String msg = savedRes.message;
+            if (!savedRes.saved) {
               final res = await SafeShareHelper.shareBytes(
                 bytes: pngBytes,
                 fileName: fname,
@@ -1089,12 +1262,19 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
               );
               msg = res.message;
             }
+            ctrl.markExportSucceeded();
             ctrl.dispatchRealNotification(
               title: usedOneTimeCredit
-                  ? 'Filigransız Resmi PNG Belge Hazır'
-                  : 'Resmi PNG Belge Hazır',
+                  ? 'Filigransız Resmi PNG Kaydedildi'
+                  : 'Resmi PNG Belge Kaydedildi',
               body: msg,
             );
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(msg)),
+              );
+              await maybeShowSmartReviewSheet(context, ctrl);
+            }
           } else {
             final res = await SafeShareHelper.shareBytes(
               bytes: pngBytes,
@@ -1103,12 +1283,21 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
               text: caption,
               subject: fname,
             );
+            ctrl.markExportSucceeded();
             ctrl.dispatchRealNotification(
               title: usedOneTimeCredit
                   ? 'Filigransız Paylaşım'
                   : 'Belge Paylaşımı',
               body: res.message,
             );
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text(res.message)),
+              );
+              if (res.shared) {
+                await maybeShowSmartReviewSheet(context, ctrl);
+              }
+            }
           }
           return;
         }
@@ -1216,10 +1405,10 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
           const SizedBox(height: 6),
           Text(
             isPro
-                ? 'PRO lisansınız aktif: Sınırsız filigransız kurumsal A4 PDF, muhasebe Excel (.CSV) ve 3x HD Resmi PNG belge hazır.'
+                ? 'PRO lisansınız aktif: Sınırsız filigransız kurumsal A4 PDF (gün gün puantajlı), 2 sekmeli gerçek Excel (.xlsx) ve 3x HD Dikey PNG hazır.'
                 : (credits > 0
-                    ? '$credits adet tek seferlik filigransız çıktı hakkınız aktif! Bir sonraki PDF, Excel veya Resmi PNG paylaşımınız tamamen filigransız alınacaktır.'
-                    : 'Standart sürümde çıktılarda Kuzey Studio filigranı bulunur. Tek seferlik filigransız paylaşım için kısa ödüllü video izleyebilir veya PRO ile sınırsız kaldırabilirsiniz.'),
+                    ? '$credits adet tek seferlik filigransız çıktı hakkınız aktif! Bir sonraki PDF, Excel (.xlsx) veya PNG paylaşımınız tamamen filigransız alınacaktır.'
+                    : 'Standart sürümde belgelerde zarif önizleme filigranı bulunur. Tek seferlik filigransız çıktı için kısa ödüllü video izleyebilir veya PRO ile sınırsız kaldırabilirsiniz.'),
             style: TextStyle(fontSize: 12, color: theme.textSecondary),
           ),
           const SizedBox(height: 12),
@@ -1231,8 +1420,12 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                     padding: const EdgeInsets.symmetric(
                         horizontal: 10, vertical: 12),
                   ),
-                  onPressed: () =>
-                      _generateAndPreviewPdf(context, summary, monthName),
+                  onPressed: () => _generateAndPreviewPdf(
+                    context,
+                    summary,
+                    monthName,
+                    shareDirectly: false,
+                  ),
                   icon: const Icon(Icons.picture_as_pdf_outlined, size: 16),
                   label: const Text(
                     'Resmi A4 PDF',
@@ -1250,7 +1443,12 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                     padding: const EdgeInsets.symmetric(
                         horizontal: 10, vertical: 12),
                   ),
-                  onPressed: () => _exportExcelCsv(context, monthName),
+                  onPressed: () => _exportExcelXlsx(
+                    context,
+                    summary,
+                    monthName,
+                    shareInsteadOfSave: false,
+                  ),
                   icon: Icon(
                     Icons.table_chart_outlined,
                     size: 16,
@@ -1262,6 +1460,58 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                         fontWeight: FontWeight.w800, fontSize: 11.5),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 8, vertical: 9),
+                  ),
+                  onPressed: () => _generateAndPreviewPdf(
+                    context,
+                    summary,
+                    monthName,
+                    shareDirectly: true,
+                  ),
+                  icon: const Icon(Icons.ios_share_rounded, size: 14),
+                  label: const Text(
+                    'PDF Paylaş',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style:
+                        TextStyle(fontWeight: FontWeight.w800, fontSize: 11),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 8, vertical: 9),
+                  ),
+                  onPressed: () => _exportExcelXlsx(
+                    context,
+                    summary,
+                    monthName,
+                    shareInsteadOfSave: true,
+                  ),
+                  icon: const Icon(Icons.ios_share_rounded, size: 14),
+                  label: const Text(
+                    'Excel Paylaş',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style:
+                        TextStyle(fontWeight: FontWeight.w800, fontSize: 11),
                   ),
                 ),
               ),
@@ -1335,34 +1585,227 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
     );
   }
 
-  Future<void> _exportExcelCsv(BuildContext context, String monthName) async {
+  /// PRO Özellik: Tek Tıkla 12 Aylık Yıllık Toplu Özet Raporu (PDF & Excel)
+  Widget _buildAnnualProReportCard(
+    BuildContext context,
+    AppThemePreset theme,
+  ) {
+    final ctrl = widget.controller;
+    final isPro = ctrl.settings.hasActivePro;
+    return StyledCard(
+      theme: theme,
+      borderColor: theme.secondary.withValues(alpha: 0.35),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.workspace_premium_rounded,
+                  color: theme.secondary, size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '${ctrl.selectedYear} Yıllık Toplu Özet Raporu (12 Ay)',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 14,
+                    color: theme.textPrimary,
+                  ),
+                ),
+              ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                decoration: BoxDecoration(
+                  color: theme.secondary.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  isPro ? 'PRO AKTİF' : 'PRO',
+                  style: TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w900,
+                    color: theme.secondary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 5),
+          Text(
+            'Ocak–Aralık arası tüm 12 ayın fiili gün, fazla mesai, vergi dilimi ve toplam net kazancını tek belgede İK veya muhasebe için üretin.',
+            style: TextStyle(fontSize: 11.5, color: theme.textSecondary),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.tonalIcon(
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 11),
+                  ),
+                  onPressed: () {
+                    if (!isPro) {
+                      showProPaywallModal(
+                        context,
+                        ctrl,
+                        contextTitle: '12 Aylık Yıllık Toplu Rapor (PRO)',
+                        contextBenefit:
+                            'Tüm yılın bordro, fazla mesai ve vergi dökümünü tek tıkla kurumsal A4 PDF ve Excel (.xlsx) olarak çıkar.',
+                      );
+                      return;
+                    }
+                    _generateAnnual12MonthPdf(context);
+                  },
+                  icon: Icon(
+                    isPro ? Icons.picture_as_pdf_rounded : Icons.lock_outline,
+                    size: 15,
+                  ),
+                  label: const Text(
+                    '12 Aylık PDF',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style:
+                        TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 11),
+                  ),
+                  onPressed: () {
+                    if (!isPro) {
+                      showProPaywallModal(
+                        context,
+                        ctrl,
+                        contextTitle: '12 Aylık Yıllık Toplu Rapor (PRO)',
+                        contextBenefit:
+                            'Tüm yılın bordro, fazla mesai ve vergi dökümünü tek tıkla kurumsal A4 PDF ve Excel (.xlsx) olarak çıkar.',
+                      );
+                      return;
+                    }
+                    _exportAnnual12MonthXlsx(context);
+                  },
+                  icon: Icon(
+                    isPro ? Icons.table_view_rounded : Icons.lock_outline,
+                    size: 15,
+                    color: theme.primary,
+                  ),
+                  label: const Text(
+                    '12 Aylık Excel (.xlsx)',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style:
+                        TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _exportExcelXlsx(
+    BuildContext context,
+    MonthlySummary summary,
+    String monthName, {
+    required bool shareInsteadOfSave,
+  }) async {
     HapticFeedback.mediumImpact();
     final ctrl = widget.controller;
     final bool cleanExport =
         ctrl.settings.hasActivePro || ctrl.consumeWatermarkFreeExportIfAvailable();
-    final csv = ctrl.exportPeriodCsvForExcel(forceWatermarkFree: cleanExport);
-    await Clipboard.setData(ClipboardData(text: csv));
-    final bytes = Uint8List.fromList(utf8.encode(csv));
-    final fname = 'Puantaj_${monthName}_${ctrl.selectedYear}.csv';
-    final directDownloaded = PlatformBridge.downloadBytesAsFile(
+    final xlsxBytes = XlsxExporter.buildMonthlyPuantajXlsx(
+      year: ctrl.selectedYear,
+      month: ctrl.selectedMonth,
+      settings: ctrl.settings,
+      summary: summary,
+      entries: ctrl.entries,
+      remoteHolidays: ctrl.remoteHolidays,
+      isCleanExport: cleanExport,
+    );
+    final fname = 'Puantaj_${monthName}_${ctrl.selectedYear}.xlsx';
+    const xlsxMime =
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+    String msg;
+    if (!shareInsteadOfSave) {
+      final saved = await PlatformBridge.saveBytesToDevice(
+        bytes: xlsxBytes,
+        fileName: fname,
+        mimeType: xlsxMime,
+      );
+      msg = saved.message;
+      if (!saved.saved) {
+        final res = await SafeShareHelper.shareBytes(
+          bytes: xlsxBytes,
+          fileName: fname,
+          mimeType: xlsxMime,
+          text: '$monthName ${ctrl.selectedYear} Resmi 2 Sekmeli Excel Puantaj (.xlsx)',
+        );
+        msg = res.message;
+      }
+    } else {
+      final res = await SafeShareHelper.shareBytes(
+        bytes: xlsxBytes,
+        fileName: fname,
+        mimeType: xlsxMime,
+        text: '$monthName ${ctrl.selectedYear} Resmi 2 Sekmeli Excel Puantaj (.xlsx)',
+        subject: fname,
+      );
+      msg = res.message;
+    }
+
+    ctrl.markExportSucceeded();
+    ctrl.dispatchRealNotification(
+      title: ctrl.trEn('Excel (.xlsx) Hazır', 'Excel (.xlsx) Ready'),
+      body: msg,
+    );
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      await maybeShowSmartReviewSheet(context, ctrl);
+    }
+  }
+
+  Future<void> _exportAnnual12MonthXlsx(BuildContext context) async {
+    HapticFeedback.mediumImpact();
+    final ctrl = widget.controller;
+    final annual = ctrl.calculateAnnualSummaries(ctrl.selectedYear);
+    final bytes = XlsxExporter.buildAnnual12MonthXlsx(
+      year: ctrl.selectedYear,
+      settings: ctrl.settings,
+      annualSummaries: annual,
+    );
+    final fname = 'Yillik_Bordro_Ozeti_${ctrl.selectedYear}.xlsx';
+    const xlsxMime =
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    final saved = await PlatformBridge.saveBytesToDevice(
       bytes: bytes,
       fileName: fname,
-      mimeType: 'text/csv;charset=utf-8',
+      mimeType: xlsxMime,
     );
-    String shareMsg = fname;
-    if (!directDownloaded) {
+    String msg = saved.message;
+    if (!saved.saved) {
       final res = await SafeShareHelper.shareBytes(
         bytes: bytes,
         fileName: fname,
-        mimeType: 'text/csv',
-        text: '$monthName ${ctrl.selectedYear} Resmi Excel Puantaj Tablosu',
+        mimeType: xlsxMime,
+        text: '${ctrl.selectedYear} Yıllık Toplu Bordro & Puantaj Raporu (.xlsx)',
       );
-      shareMsg = res.message;
+      msg = res.message;
     }
-    ctrl.dispatchRealNotification(
-      title: ctrl.trEn('Excel Puantaj Hazır', 'Excel Timesheet Ready'),
-      body: shareMsg,
-    );
+    ctrl.markExportSucceeded();
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+      await maybeShowSmartReviewSheet(context, ctrl);
+    }
   }
 
   Widget _buildFreeTimeConverterCard(
@@ -1824,8 +2267,9 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
   Future<void> _generateAndPreviewPdf(
     BuildContext context,
     MonthlySummary summary,
-    String monthName,
-  ) async {
+    String monthName, {
+    bool shareDirectly = false,
+  }) async {
     final ctrl = widget.controller;
     final settings = ctrl.settings;
     final doc = pw.Document();
@@ -1859,22 +2303,9 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
           .replaceAll('₺', 'TL');
     }
 
-    final prefix =
-        '${ctrl.selectedYear}-${ctrl.selectedMonth.toString().padLeft(2, '0')}-';
-    final monthEntries = ctrl.entries.values
-        .where((e) => e.dateKey.startsWith(prefix) && e.hasAnyActivity)
-        .toList()
-      ..sort((a, b) => a.dateKey.compareTo(b.dateKey));
-
     final pdfTheme = unicodeReady
         ? pw.ThemeData.withFont(base: regularFont, bold: boldFont)
         : null;
-    final hourly = settings.hourlyNetRateForSalary(
-      settings.effectiveBaseSalaryForMonth(
-        ctrl.selectedYear,
-        ctrl.selectedMonth,
-      ),
-    );
     const navyDark = PdfColor.fromInt(0xFF08203E);
     const royalBlue = PdfColor.fromInt(0xFF0B4F9F);
     const mintGreen = PdfColor.fromInt(0xFF059669);
@@ -1882,11 +2313,48 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
     const borderCol = PdfColor.fromInt(0xFFCBD5E1);
     final bool isCleanPdf =
         settings.hasActivePro || ctrl.consumeWatermarkFreeExportIfAvailable();
+    final periodRangeTr =
+        '${PayrollEngine2027.formatTrDate(summary.periodStart)} - ${PayrollEngine2027.formatTrDate(summary.periodEnd)}';
+    final createdTr = PayrollEngine2027.formatTrDate(DateTime.now());
+    final docCode =
+        'KS-${ctrl.selectedYear}${ctrl.selectedMonth.toString().padLeft(2, "0")}-${summary.workedDays}';
+
+    // Dönemin 1'inden son gününe kadar eksiksiz Gün Gün Puantaj Satırları
+    final dayRows = <List<String>>[];
+    DateTime cursor = summary.periodStart;
+    while (!cursor.isAfter(summary.periodEnd)) {
+      final key = PayrollEngine2027.formatDateKey(cursor);
+      final e = ctrl.entries[key];
+      final effShift =
+          PayrollEngine2027.resolveEffectiveShift(cursor, e, settings.workMode);
+      final holiday = PayrollEngine2027.getHoliday(cursor, ctrl.remoteHolidays);
+      final normalH = effShift.isWorkingDay
+          ? (effShift == ShiftType.watch24 ? '24.0' : '7.5')
+          : '0.0';
+      final otH = (e != null && e.overtimeHours > 0)
+          ? '+${e.overtimeHours.toStringAsFixed(1)}s (${e.multiplier}x)'
+          : '-';
+      final notes = <String>[
+        if (holiday != null) holiday.name,
+        if (e != null && e.bonusAmount > 0)
+          'Prim: ${e.bonusAmount.toStringAsFixed(0)} TL',
+        if (e != null && e.note.trim().isNotEmpty) e.note.trim(),
+      ];
+      dayRows.add([
+        PayrollEngine2027.formatTrDate(cursor),
+        safeTxt(PayrollEngine2027.turkishWeekdaysShort[cursor.weekday - 1]),
+        safeTxt(effShift.label),
+        normalH,
+        safeTxt(otH),
+        safeTxt(notes.isEmpty ? '-' : notes.join(' • ')),
+      ]);
+      cursor = cursor.add(const Duration(days: 1));
+    }
 
     pw.Widget pdfKpiBox(String label, String val, PdfColor accent) {
       return pw.Expanded(
         child: pw.Container(
-          padding: const pw.EdgeInsets.all(9),
+          padding: const pw.EdgeInsets.all(8),
           decoration: pw.BoxDecoration(
             color: lightTint,
             borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6)),
@@ -1897,14 +2365,14 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
             children: [
               pw.Text(
                 safeTxt(label),
-                style: const pw.TextStyle(
-                    fontSize: 7.5, color: PdfColors.grey700),
+                style:
+                    const pw.TextStyle(fontSize: 7.2, color: PdfColors.grey700),
               ),
               pw.SizedBox(height: 3),
               pw.Text(
                 safeTxt(val),
                 style: pw.TextStyle(
-                  fontSize: 11.5,
+                  fontSize: 10.5,
                   fontWeight: pw.FontWeight.bold,
                   color: accent,
                 ),
@@ -1919,20 +2387,19 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
       pw.MultiPage(
         pageTheme: pw.PageTheme(
           pageFormat: PdfPageFormat.a4,
-          margin: const pw.EdgeInsets.all(28),
+          margin: const pw.EdgeInsets.all(24),
           theme: pdfTheme,
           buildBackground: (pw.Context ctx) {
             if (isCleanPdf) return pw.SizedBox();
-            // ÜCRETSİZ ÖNİZLEME ZARİF YARI SAYDAM ÇAPRAZ FİLİGRAN
             return pw.FullPage(
               ignoreMargins: true,
               child: pw.Center(
                 child: pw.Transform.rotate(
                   angle: -0.48,
                   child: pw.Opacity(
-                    opacity: 0.09,
+                    opacity: 0.06,
                     child: pw.Text(
-                      safeTxt('Mesai & Maaş 2027 • Ücretsiz Önizleme'),
+                      safeTxt('Mesai & Maaş 2027 • Önizleme'),
                       style: pw.TextStyle(
                         fontSize: 28,
                         fontWeight: pw.FontWeight.bold,
@@ -1946,8 +2413,8 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
           },
         ),
         footer: (pw.Context ctx) => pw.Container(
-          margin: const pw.EdgeInsets.only(top: 10),
-          padding: const pw.EdgeInsets.only(top: 6),
+          margin: const pw.EdgeInsets.only(top: 8),
+          padding: const pw.EdgeInsets.only(top: 5),
           decoration: const pw.BoxDecoration(
             border: pw.Border(top: pw.BorderSide(color: borderCol, width: 0.6)),
           ),
@@ -1960,33 +2427,33 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                   pw.Text(
                     safeTxt(
                       isCleanPdf
-                          ? 'Resmi Aylık Puantaj ve Bordro Cetveli • $monthName ${ctrl.selectedYear}'
-                          : 'Mesai & Maaş 2027 • Ücretsiz Önizleme • Filigransız İK belgesi için PRO',
+                          ? 'Resmi Aylık Puantaj ve Bordro Cetveli • $monthName ${ctrl.selectedYear} • No: $docCode'
+                          : 'Mesai & Maaş 2027 ile oluşturuldu • No: $docCode',
                     ),
-                    style:
-                        const pw.TextStyle(fontSize: 8, color: PdfColors.grey700),
+                    style: const pw.TextStyle(
+                        fontSize: 7.5, color: PdfColors.grey700),
                   ),
                   pw.Text(
                     safeTxt('Sayfa ${ctx.pageNumber} / ${ctx.pagesCount}'),
-                    style:
-                        const pw.TextStyle(fontSize: 8, color: PdfColors.grey700),
+                    style: const pw.TextStyle(
+                        fontSize: 7.5, color: PdfColors.grey700),
                   ),
                 ],
               ),
-              pw.SizedBox(height: 3),
+              pw.SizedBox(height: 2),
               pw.Text(
                 safeTxt(
                     'Bilgilendirme amaçlı tahmini hesaptır; işyeri sözleşmesi ve özel kesintilere göre farklılık gösterebilir.'),
                 style:
-                    const pw.TextStyle(fontSize: 7, color: PdfColors.grey600),
+                    const pw.TextStyle(fontSize: 6.8, color: PdfColors.grey600),
               ),
             ],
           ),
         ),
         build: (pw.Context ctx) => [
-          // Kurumsal Antet Başlık
+          // 1) Kurumsal Antet Başlık
           pw.Container(
-            padding: const pw.EdgeInsets.all(16),
+            padding: const pw.EdgeInsets.all(14),
             decoration: const pw.BoxDecoration(
               color: navyDark,
               borderRadius: pw.BorderRadius.all(pw.Radius.circular(8)),
@@ -1995,28 +2462,39 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
               mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
-                pw.Column(
-                  crossAxisAlignment: pw.CrossAxisAlignment.start,
-                  children: [
-                    pw.Text(
-                      safeTxt('AYLIK PUANTAJ VE BORDRO ÖZETİ'),
-                      style: pw.TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: pw.FontWeight.bold,
-                        color: PdfColors.white,
+                pw.Expanded(
+                  child: pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      pw.Text(
+                        safeTxt('AYLIK PUANTAJ VE BORDRO ÖZETİ'),
+                        style: pw.TextStyle(
+                          fontSize: 13,
+                          fontWeight: pw.FontWeight.bold,
+                          color: PdfColors.white,
+                        ),
                       ),
-                    ),
-                    pw.SizedBox(height: 4),
-                    pw.Text(
-                      safeTxt(
-                        'Ad Soyad: ${settings.fullName}  •  Meslek: ${settings.effectiveOccupationLabel}  •  İş Yeri: ${settings.activeWorkplace.name}${settings.department.trim().isNotEmpty ? "  •  Dept: ${settings.department.trim()}" : ""}${settings.employeeId.trim().isNotEmpty ? "  •  Sicil: ${settings.employeeId.trim()}" : ""}',
+                      pw.SizedBox(height: 4),
+                      pw.Text(
+                        safeTxt(
+                          'Ad Soyad: ${settings.fullName}  •  Meslek: ${settings.effectiveOccupationLabel}',
+                        ),
+                        style: const pw.TextStyle(
+                          fontSize: 8.5,
+                          color: PdfColor.fromInt(0xFFE2E8F0),
+                        ),
                       ),
-                      style: const pw.TextStyle(
-                        fontSize: 8.8,
-                        color: PdfColor.fromInt(0xFFCBD5E1),
+                      pw.Text(
+                        safeTxt(
+                          'İş Yeri: ${settings.activeWorkplace.name}${settings.department.trim().isNotEmpty ? "  •  Departman: ${settings.department.trim()}" : ""}${settings.employeeId.trim().isNotEmpty ? "  •  Sicil: ${settings.employeeId.trim()}" : ""}',
+                        ),
+                        style: const pw.TextStyle(
+                          fontSize: 8,
+                          color: PdfColor.fromInt(0xFF94A3B8),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
                 pw.Column(
                   crossAxisAlignment: pw.CrossAxisAlignment.end,
@@ -2024,17 +2502,23 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                     pw.Text(
                       safeTxt('$monthName ${ctrl.selectedYear}'),
                       style: pw.TextStyle(
-                        fontSize: 12,
+                        fontSize: 11.5,
                         fontWeight: pw.FontWeight.bold,
                         color: const PdfColor.fromInt(0xFF6EE7B7),
                       ),
                     ),
-                    pw.SizedBox(height: 3),
+                    pw.SizedBox(height: 2),
                     pw.Text(
-                      safeTxt(
-                          '${PayrollEngine2027.formatDateKey(summary.periodStart)} / ${PayrollEngine2027.formatDateKey(summary.periodEnd)}'),
+                      safeTxt('Dönem: $periodRangeTr'),
                       style: const pw.TextStyle(
-                        fontSize: 8,
+                        fontSize: 7.5,
+                        color: PdfColor.fromInt(0xFFCBD5E1),
+                      ),
+                    ),
+                    pw.Text(
+                      safeTxt('Tarih: $createdTr • $docCode'),
+                      style: const pw.TextStyle(
+                        fontSize: 7.2,
                         color: PdfColor.fromInt(0xFF94A3B8),
                       ),
                     ),
@@ -2043,28 +2527,28 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
               ],
             ),
           ),
-          pw.SizedBox(height: 12),
-          // 4'lü Kurumsal Özet Kartları
+          pw.SizedBox(height: 10),
+          // 2) 4'lü Finansal Özet Kartları
           pw.Row(
             children: [
               pdfKpiBox(
-                'Ana Maaş / Baz Hakediş',
+                'Ana Maaş / Baz (${summary.workedDays}G)',
                 '${summary.baseEarnings.toStringAsFixed(2)} TL',
                 navyDark,
               ),
-              pw.SizedBox(width: 8),
+              pw.SizedBox(width: 7),
               pdfKpiBox(
-                'Fazla Çalışma (+${summary.overtimeHours.toStringAsFixed(1)}s)',
+                'Mesai & UBGT (+${summary.overtimeHours.toStringAsFixed(1)}s)',
                 '+${summary.totalExtraEarnings.toStringAsFixed(2)} TL',
                 royalBlue,
               ),
-              pw.SizedBox(width: 8),
+              pw.SizedBox(width: 7),
               pdfKpiBox(
                 'Yan Hak - Kesintiler',
                 '${(summary.allowances - summary.deductions).toStringAsFixed(2)} TL',
                 navyDark,
               ),
-              pw.SizedBox(width: 8),
+              pw.SizedBox(width: 7),
               pdfKpiBox(
                 'NET ÖDENECEK TOPLAM',
                 '${summary.netTakeHome.toStringAsFixed(2)} TL',
@@ -2072,60 +2556,10 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
               ),
             ],
           ),
-          pw.SizedBox(height: 14),
-          // Zebra Çizgili Resmi Puantaj Tablosu
-          pw.TableHelper.fromTextArray(
-            headerStyle: pw.TextStyle(
-              fontSize: 8.5,
-              fontWeight: pw.FontWeight.bold,
-              color: PdfColors.white,
-            ),
-            headerDecoration: const pw.BoxDecoration(color: royalBlue),
-            cellStyle: const pw.TextStyle(fontSize: 8.5, color: navyDark),
-            oddRowDecoration: const pw.BoxDecoration(color: lightTint),
-            cellPadding:
-                const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 5),
-            border: pw.TableBorder.all(color: borderCol, width: 0.5),
-            headers: [
-              safeTxt('Tarih'),
-              safeTxt('Vardiya'),
-              safeTxt('Mesai (s)'),
-              safeTxt('Katsayı'),
-              safeTxt('Mesai Tutarı'),
-              safeTxt('Prim'),
-              safeTxt('Açıklama / Not'),
-            ],
-            data: monthEntries.isEmpty
-                ? [
-                    [
-                      '-',
-                      safeTxt('Standart Dönem'),
-                      '0.0',
-                      '-',
-                      '0 TL',
-                      '-',
-                      safeTxt('Bu ay için ek kayıt girilmedi'),
-                    ]
-                  ]
-                : [
-                    for (final e in monthEntries)
-                      [
-                        e.dateKey,
-                        safeTxt(e.shift.label),
-                        e.overtimeHours.toStringAsFixed(1),
-                        '${e.multiplier}x',
-                        '${(e.overtimeHours * hourly * e.multiplier).toStringAsFixed(0)} TL',
-                        e.bonusAmount > 0
-                            ? '${e.bonusAmount.toStringAsFixed(0)} TL'
-                            : '-',
-                        safeTxt(e.note.isEmpty ? '-' : e.note),
-                      ],
-                  ],
-          ),
-          pw.SizedBox(height: 14),
-          // Kesinti / Özel Kalem Özeti
+          pw.SizedBox(height: 8),
+          // 3) 2027 Vergi Dilimi, SGK & Gün Dağılımı Şeridi
           pw.Container(
-            padding: const pw.EdgeInsets.all(10),
+            padding: const pw.EdgeInsets.all(9),
             decoration: pw.BoxDecoration(
               color: lightTint,
               borderRadius: const pw.BorderRadius.all(pw.Radius.circular(6)),
@@ -2136,25 +2570,56 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
               children: [
                 pw.Text(
                   safeTxt(
-                      'Fiili Çalışma: ${summary.workedDays} Gün  |  Gece Vardiyası: ${summary.nightShiftCount}  |  Yıllık İzin: ${summary.annualLeaveUsed} Gün  |  Otomatik Mola Düşümü: ${summary.breakDeductedHours.toStringAsFixed(1)}s'),
-                  style: const pw.TextStyle(fontSize: 8.5, color: navyDark),
-                ),
-                if (summary.besDeductionAmount > 0 ||
-                    summary.unpaidLeaveDeductionAmount > 0 ||
-                    settings.customItems.isNotEmpty) ...[
-                  pw.SizedBox(height: 4),
-                  pw.Text(
-                    safeTxt(
-                        'Özel Kalemler: +${summary.customAdditionsTotal.toStringAsFixed(0)} TL / -${summary.customDeductionsTotal.toStringAsFixed(0)} TL  |  BES %3: -${summary.besDeductionAmount.toStringAsFixed(0)} TL  |  Ücretsiz İzin: -${summary.unpaidLeaveDeductionAmount.toStringAsFixed(0)} TL'),
-                    style: const pw.TextStyle(
-                        fontSize: 8, color: PdfColors.grey700),
+                    '2027 Vergi & Yasal Kesinti Özeti  |  Tahmini Brüt: ${summary.estimatedGross.toStringAsFixed(0)} TL  |  SGK %14: ${summary.sgkWorkerDeduction.toStringAsFixed(0)} TL  |  İşsizlik %1: ${summary.unemploymentDeduction.toStringAsFixed(0)} TL  |  Gelir Vergisi (%${summary.taxBracketPercent}): ${summary.incomeTaxAfterExemption.toStringAsFixed(0)} TL  |  Damga: ${summary.stampTaxAfterExemption.toStringAsFixed(0)} TL',
                   ),
-                ],
+                  style: const pw.TextStyle(fontSize: 7.5, color: navyDark),
+                ),
+                pw.SizedBox(height: 3),
+                pw.Text(
+                  safeTxt(
+                    'Gün Dağılımı (Toplam ${summary.totalDaysInPeriod}G): Fiili ${summary.workedDays}G (Gündüz ${summary.morningCount} • Akşam ${summary.eveningCount} • Gece/Nöbet ${summary.nightShiftCount})  |  İzin/Dinlenme: ${summary.offCount}G  |  Yıllık İzin: ${summary.annualLeaveUsed}G  |  Rapor: ${summary.sickDays}G',
+                  ),
+                  style: const pw.TextStyle(
+                      fontSize: 7.5, color: PdfColors.grey700),
+                ),
               ],
             ),
           ),
-          pw.SizedBox(height: 28),
-          // Resmi İmza & Kaşe Alanı
+          pw.SizedBox(height: 10),
+          // 4) Gün Gün Tam Puantaj Tablosu (1'inden Son Gününe)
+          pw.Text(
+            safeTxt('GÜNLÜK PUANTAJ CETVELİ ($periodRangeTr)'),
+            style: pw.TextStyle(
+              fontSize: 9,
+              fontWeight: pw.FontWeight.bold,
+              color: navyDark,
+            ),
+          ),
+          pw.SizedBox(height: 5),
+          pw.TableHelper.fromTextArray(
+            headerStyle: pw.TextStyle(
+              fontSize: 7.8,
+              fontWeight: pw.FontWeight.bold,
+              color: PdfColors.white,
+            ),
+            headerDecoration: const pw.BoxDecoration(color: royalBlue),
+            cellStyle: const pw.TextStyle(fontSize: 7.5, color: navyDark),
+            oddRowDecoration: const pw.BoxDecoration(color: lightTint),
+            cellPadding:
+                const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 3.5),
+            border: pw.TableBorder.all(color: borderCol, width: 0.4),
+            headers: [
+              safeTxt('Tarih'),
+              safeTxt('Gün'),
+              safeTxt('Vardiya'),
+              safeTxt('Normal Saat'),
+              safeTxt('Fazla Mesai'),
+              safeTxt('Açıklama / Not'),
+            ],
+            data: dayRows,
+          ),
+          pw.SizedBox(height: 20),
+          // 5) Resmi İmza & Onay Blokları
           pw.Row(
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [
@@ -2164,11 +2629,11 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                   pw.Text(
                     safeTxt('Çalışan İmzası'),
                     style: pw.TextStyle(
-                        fontSize: 9, fontWeight: pw.FontWeight.bold),
+                        fontSize: 8.8, fontWeight: pw.FontWeight.bold),
                   ),
                   pw.Text(safeTxt(settings.fullName),
-                      style: const pw.TextStyle(fontSize: 8.5)),
-                  pw.SizedBox(height: 24),
+                      style: const pw.TextStyle(fontSize: 8)),
+                  pw.SizedBox(height: 20),
                   pw.Text('__________________________'),
                 ],
               ),
@@ -2178,11 +2643,11 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
                   pw.Text(
                     safeTxt('İK / Birim Onayı'),
                     style: pw.TextStyle(
-                        fontSize: 9, fontWeight: pw.FontWeight.bold),
+                        fontSize: 8.8, fontWeight: pw.FontWeight.bold),
                   ),
                   pw.Text(safeTxt(settings.activeWorkplace.name),
-                      style: const pw.TextStyle(fontSize: 8.5)),
-                  pw.SizedBox(height: 24),
+                      style: const pw.TextStyle(fontSize: 8)),
+                  pw.SizedBox(height: 20),
                   pw.Text('__________________________'),
                 ],
               ),
@@ -2192,9 +2657,183 @@ class _ToolsAndWrappedScreenState extends State<ToolsAndWrappedScreen> {
       ),
     );
 
+    final pdfBytes = await doc.save();
+    final fname = 'Puantaj_${monthName}_${ctrl.selectedYear}.pdf';
+
+    if (shareDirectly) {
+      final res = await SafeShareHelper.shareBytes(
+        bytes: pdfBytes,
+        fileName: fname,
+        mimeType: 'application/pdf',
+        text: '$monthName ${ctrl.selectedYear} Resmi A4 Puantaj ve Bordro Özeti',
+        subject: fname,
+      );
+      ctrl.markExportSucceeded();
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(res.message)));
+        if (res.shared) {
+          await maybeShowSmartReviewSheet(context, ctrl);
+        }
+      }
+      return;
+    }
+
     await Printing.layoutPdf(
-      onLayout: (_) async => doc.save(),
-      name: 'Puantaj_${monthName}_${ctrl.selectedYear}.pdf',
+      onLayout: (_) async => pdfBytes,
+      name: fname,
     );
+    ctrl.markExportSucceeded();
+    if (context.mounted) {
+      await maybeShowSmartReviewSheet(context, ctrl);
+    }
+  }
+
+  /// PRO: 12 Aylık Yıllık Toplu Özet A4 PDF Raporu
+  Future<void> _generateAnnual12MonthPdf(BuildContext context) async {
+    final ctrl = widget.controller;
+    final settings = ctrl.settings;
+    final annual = ctrl.calculateAnnualSummaries(ctrl.selectedYear);
+    final doc = pw.Document();
+
+    pw.Font? regularFont;
+    pw.Font? boldFont;
+    bool unicodeReady = false;
+    try {
+      regularFont = await PdfGoogleFonts.nunitoRegular();
+      boldFont = await PdfGoogleFonts.nunitoBold();
+      unicodeReady = true;
+    } catch (_) {}
+
+    String safeTxt(String input) {
+      if (unicodeReady) return input;
+      return input
+          .replaceAll('İ', 'I')
+          .replaceAll('ı', 'i')
+          .replaceAll('Ş', 'S')
+          .replaceAll('ş', 's')
+          .replaceAll('Ğ', 'G')
+          .replaceAll('ğ', 'g')
+          .replaceAll('Ü', 'U')
+          .replaceAll('ü', 'u')
+          .replaceAll('Ö', 'O')
+          .replaceAll('ö', 'o')
+          .replaceAll('Ç', 'C')
+          .replaceAll('ç', 'c')
+          .replaceAll('₺', 'TL');
+    }
+
+    const navyDark = PdfColor.fromInt(0xFF08203E);
+    const royalBlue = PdfColor.fromInt(0xFF0B4F9F);
+    const lightTint = PdfColor.fromInt(0xFFF1F5FB);
+    const borderCol = PdfColor.fromInt(0xFFCBD5E1);
+
+    int totalDays = 0;
+    double totalOt = 0, totalBase = 0, totalExtra = 0, totalNet = 0;
+    final rows = <List<String>>[];
+    for (final item in annual) {
+      final s = item.summary;
+      totalDays += s.workedDays;
+      totalOt += s.overtimeHours;
+      totalBase += s.baseEarnings;
+      totalExtra += s.totalExtraEarnings;
+      totalNet += s.netTakeHome;
+      rows.add([
+        safeTxt('${item.monthName} ${ctrl.selectedYear}'),
+        '${s.workedDays}G',
+        '${s.overtimeHours.toStringAsFixed(1)}s',
+        '${s.baseEarnings.toStringAsFixed(0)} TL',
+        '+${s.totalExtraEarnings.toStringAsFixed(0)} TL',
+        '%${s.taxBracketPercent}',
+        '${s.netTakeHome.toStringAsFixed(0)} TL',
+      ]);
+    }
+    rows.add([
+      safeTxt('YILLIK TOPLAM'),
+      '${totalDays}G',
+      '${totalOt.toStringAsFixed(1)}s',
+      '${totalBase.toStringAsFixed(0)} TL',
+      '+${totalExtra.toStringAsFixed(0)} TL',
+      '2027',
+      '${totalNet.toStringAsFixed(0)} TL',
+    ]);
+
+    doc.addPage(
+      pw.MultiPage(
+        pageTheme: pw.PageTheme(
+          pageFormat: PdfPageFormat.a4,
+          margin: const pw.EdgeInsets.all(24),
+          theme: unicodeReady
+              ? pw.ThemeData.withFont(base: regularFont, bold: boldFont)
+              : null,
+        ),
+        build: (_) => [
+          pw.Container(
+            padding: const pw.EdgeInsets.all(14),
+            decoration: const pw.BoxDecoration(
+              color: navyDark,
+              borderRadius: pw.BorderRadius.all(pw.Radius.circular(8)),
+            ),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text(
+                  safeTxt('${ctrl.selectedYear} YILLIK TOPLU BORDRO & PUANTAJ RAPORU'),
+                  style: pw.TextStyle(
+                    fontSize: 13,
+                    fontWeight: pw.FontWeight.bold,
+                    color: PdfColors.white,
+                  ),
+                ),
+                pw.SizedBox(height: 4),
+                pw.Text(
+                  safeTxt(
+                    '${settings.fullName} • ${settings.effectiveOccupationLabel} • ${settings.activeWorkplace.name}',
+                  ),
+                  style: const pw.TextStyle(
+                    fontSize: 8.5,
+                    color: PdfColor.fromInt(0xFFCBD5E1),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          pw.SizedBox(height: 12),
+          pw.TableHelper.fromTextArray(
+            headerStyle: pw.TextStyle(
+              fontSize: 8,
+              fontWeight: pw.FontWeight.bold,
+              color: PdfColors.white,
+            ),
+            headerDecoration: const pw.BoxDecoration(color: royalBlue),
+            cellStyle: const pw.TextStyle(fontSize: 8, color: navyDark),
+            oddRowDecoration: const pw.BoxDecoration(color: lightTint),
+            cellPadding:
+                const pw.EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+            border: pw.TableBorder.all(color: borderCol, width: 0.5),
+            headers: [
+              safeTxt('Dönem'),
+              safeTxt('Fiili Gün'),
+              safeTxt('Mesai'),
+              safeTxt('Ana Maaş'),
+              safeTxt('Mesai & Ek'),
+              safeTxt('Vergi'),
+              safeTxt('Net Hakediş'),
+            ],
+            data: rows,
+          ),
+        ],
+      ),
+    );
+
+    final bytes = await doc.save();
+    await Printing.layoutPdf(
+      onLayout: (_) async => bytes,
+      name: 'Yillik_Bordro_Ozeti_${ctrl.selectedYear}.pdf',
+    );
+    ctrl.markExportSucceeded();
+    if (context.mounted) {
+      await maybeShowSmartReviewSheet(context, ctrl);
+    }
   }
 }

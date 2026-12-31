@@ -47,9 +47,7 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
     final isPro = ctrl.settings.hasActivePro;
     final masked = ctrl.settings.hideBalances;
 
-    final estMonthlyGross = PayrollEngine2027.estimateGrossFromNetJanuary(
-      ctrl.settings.baseNetSalary + summary.totalExtraEarnings * 0.5,
-    );
+    final estMonthlyGross = summary.estimatedGross;
     final months = PayrollEngine2027.simulate12MonthTaxRadar(
       estimatedMonthlyGross: estMonthlyGross,
     );

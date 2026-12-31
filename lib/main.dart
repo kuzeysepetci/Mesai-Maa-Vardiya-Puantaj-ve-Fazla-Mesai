@@ -14,6 +14,7 @@ import 'widgets/onboarding_sheet.dart';
 import 'widgets/photo_roster_ocr_sheet.dart';
 import 'widgets/quick_customize_sheet.dart';
 import 'widgets/shift_swap_sheet.dart';
+import 'widgets/smart_review_sheet.dart';
 import 'widgets/widget_center_sheet.dart';
 
 void main() async {
@@ -274,10 +275,12 @@ class MainShellPage extends StatefulWidget {
 
 class _MainShellPageState extends State<MainShellPage> {
   int _tabIndex = 0;
+  bool _reviewScheduled = false;
 
   @override
   void initState() {
     super.initState();
+    widget.controller.addListener(_onControllerHappyMomentCheck);
     final isTestBinding =
         WidgetsBinding.instance.runtimeType.toString().contains('Test');
     if (!isTestBinding &&
@@ -295,6 +298,26 @@ class _MainShellPageState extends State<MainShellPage> {
         }
       });
     }
+  }
+
+  void _onControllerHappyMomentCheck() {
+    final isTestBinding =
+        WidgetsBinding.instance.runtimeType.toString().contains('Test');
+    if (isTestBinding || _reviewScheduled || !mounted) return;
+    if (widget.controller.entries.length >= 5 &&
+        widget.controller.shouldTriggerSmartReviewPrompt) {
+      _reviewScheduled = true;
+      Future<void>.delayed(const Duration(milliseconds: 900), () {
+        if (!mounted) return;
+        maybeShowSmartReviewSheet(context, widget.controller);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_onControllerHappyMomentCheck);
+    super.dispose();
   }
 
   void _selectTab(int idx) {

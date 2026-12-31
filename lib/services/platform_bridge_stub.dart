@@ -119,3 +119,64 @@ Future<({
 }
 
 Future<bool> triggerPwaHomeScreenInstall() async => false;
+
+Future<({bool saved, String message})> saveBytesToDevice({
+  required Uint8List bytes,
+  required String fileName,
+  required String mimeType,
+}) async {
+  final isAndroid = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  if (!isAndroid) {
+    return (
+      saved: false,
+      message: 'Dosya paylaşım penceresine aktarıldı.',
+    );
+  }
+  try {
+    final savedPath = await _notifChannel.invokeMethod<String>(
+      'saveToDownloads',
+      {
+        'bytes': bytes,
+        'fileName': fileName,
+        'mimeType': mimeType,
+      },
+    );
+    if (savedPath != null && savedPath.isNotEmpty) {
+      return (
+        saved: true,
+        message: 'Cihaza kaydedildi: İndirilenler / $fileName',
+      );
+    }
+  } catch (e) {
+    debugPrint('saveToDownloads fallback: $e');
+  }
+  return (
+    saved: false,
+    message: 'Doğrudan kayıt desteklenmedi; paylaşım ile kaydedebilirsiniz.',
+  );
+}
+
+Future<bool> openPlayStoreReview() async {
+  final isAndroid = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  if (!isAndroid) return false;
+  try {
+    return await _notifChannel.invokeMethod<bool>('openPlayStoreReview') ??
+        false;
+  } catch (_) {
+    return false;
+  }
+}
+
+Future<void> syncAndroidHomeWidget({
+  required String title,
+  required String subtitle,
+}) async {
+  final isAndroid = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  if (!isAndroid) return;
+  try {
+    await _notifChannel.invokeMethod<void>('updateHomeWidget', {
+      'title': title,
+      'subtitle': subtitle,
+    });
+  } catch (_) {}
+}

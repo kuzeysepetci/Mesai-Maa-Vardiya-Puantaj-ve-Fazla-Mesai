@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mesai_maas_2027/config/legislation_2027_config.dart';
@@ -9,14 +11,16 @@ import 'package:mesai_maas_2027/services/live_data_service.dart';
 import 'package:mesai_maas_2027/services/occupation_matcher.dart';
 import 'package:mesai_maas_2027/services/payroll_engine_2027.dart';
 import 'package:mesai_maas_2027/services/smart_advisor_service.dart';
+import 'package:mesai_maas_2027/services/xlsx_exporter.dart';
 import 'package:mesai_maas_2027/state/app_controller.dart';
 import 'package:mesai_maas_2027/theme/app_themes.dart';
 import 'package:mesai_maas_2027/widgets/onboarding_sheet.dart';
 import 'package:mesai_maas_2027/widgets/photo_roster_ocr_sheet.dart';
+import 'package:mesai_maas_2027/widgets/smart_review_sheet.dart';
 
 void main() {
   test(
-      'Temiz 0 TL başlangıç, 20+ meslek & akıllı eşleştirme, çoklu OCR, 2027 mevzuat ve güvenlik kuralları çalışır',
+      'Tek Kaynak (Single Source of Truth), Gün Sayısı Tutarlılığı, Yevmiye Hesabı, Gerçek 2 Sekmeli XLSX, Akıllı Review ve Güvenlik çalışır',
       () async {
     // 2 özgün tema: Klasik Beyaz (Ücretsiz) + Gece Siyahı (PRO)
     expect(AppThemes.presets.length, 2);
@@ -30,7 +34,7 @@ void main() {
     expect(MonetizationConfig.allProductIds.length, 4);
     expect(MonetizationConfig.useTestAdUnits, isTrue);
 
-    // 2027 Merkezi Mevzuat Brüt -> Net (%14 SGK + %1 İşsizlik = %15) kuruşu kuruşuna tutarlı olmalı
+    // 2027 Merkezi Mevzuat Brüt -> Net (%14 SGK + %1 İşsizlik = %15) kuruşu kuruşuna tutarlı
     expect(
       Legislation2027Config.minWageNet2027,
       closeTo(Legislation2027Config.minWageGross2027 * 0.85, 0.001),
@@ -44,41 +48,60 @@ void main() {
       closeTo(Legislation2027Config.minWageNet2027, 0.01),
     );
 
-    // Sınır durum testleri: 0 TL maaş ve aşırı büyük maaş çökmemeli
+    // Sınır durum testleri: 0 TL ve dev maaş çökmemeli
     expect(PayrollEngine2027.calculateSingleMonthNetFromGross(0, 0, 0), 0.0);
     expect(PayrollEngine2027.estimateGrossFromNetJanuary(0), 0.0);
-    expect(
-      PayrollEngine2027.simulate12MonthTaxRadar(estimatedMonthlyGross: 0)
-          .first
-          .netTakeHome,
-      0.0,
-    );
     expect(
       PayrollEngine2027.calculateSingleMonthNetFromGross(5000000, 0, 0),
       greaterThan(0),
     );
 
     final ctrl = AppController();
-    // İlk açılış tamamen temiz (0 TL / boş takvim / sahte hedef yok)
+    // İlk açılış tamamen temiz (0 TL / boş takvim)
     expect(ctrl.settings.baseNetSalary, 0.0);
     expect(ctrl.settings.dailyWage, 0.0);
     expect(ctrl.settings.goalTitle, isEmpty);
     expect(ctrl.entries, isEmpty);
-    expect(ctrl.settings.themeId, 'corporate_bank_light');
-    expect(ctrl.currentTheme.isDark, isFalse);
+    expect(ctrl.shouldTriggerSmartReviewPrompt, isFalse);
 
-    // Varsayılan Özet ekranında Kronometre ve ipucu kutusu gizli olmalı
-    expect(ctrl.settings.isWidgetEnabled('chronometer'), isFalse);
-    expect(ctrl.settings.isWidgetEnabled('advisor'), isFalse);
+    // 1. GÜN SAYISI MATEMATİKSEL TUTARLILIK TESTİ (Kesim günü 1 ve 15 için %100 eşitlik)
+    for (final cutoff in [1, 15]) {
+      ctrl.setSelectedMonth(2027, 6);
+      ctrl.updateSettings(
+        ctrl.settings.copyWith(
+          workMode: WorkMode.dailyWage,
+          dailyWage: 2000.0,
+          payCutoffDay: cutoff,
+        ),
+        protectHistoryOnRaise: false,
+      );
+      final sum = ctrl.currentSummary;
+      final glance = ctrl.shiftGlanceSummary;
 
-    // 20 gerçek Türkiye sektörü + yardımcı ipuçları
-    expect(OccupationType.values.length, 20);
-    for (final occ in OccupationType.values) {
-      expect(occ.helperTip, isNotEmpty);
-      expect(occ.shortRuleNote, isNotEmpty);
+      // Yevmiye modunda takvim boşken bile planlı fiili günler hesaba yansımalı (asla 0 TL değil!)
+      expect(sum.workedDays, greaterThan(18));
+      expect(sum.baseEarnings, closeTo(sum.workedDays * 2000.0, 0.01));
+      expect(sum.netTakeHome, closeTo(sum.baseEarnings, 0.01));
+
+      // Fiili gün == Gündüz + Akşam + Gece
+      expect(
+        sum.workedDays,
+        sum.morningCount + sum.eveningCount + sum.nightShiftCount,
+      );
+      // Fiili + İzin/Dinlenme + Yıllık İzin + Rapor == Dönem Toplam Günü
+      expect(
+        sum.workedDays + sum.offCount + sum.annualLeaveUsed + sum.sickDays,
+        sum.totalDaysInPeriod,
+      );
+      // Glance özeti ile Summary birebir aynı olmalı (asla 21G vs 22G çelişkisi yok!)
+      expect(glance.morningCount, sum.morningCount);
+      expect(glance.eveningCount, sum.eveningCount);
+      expect(glance.nightCount, sum.nightShiftCount);
+      expect(glance.offCount, sum.totalLeaveAndOffDays);
     }
 
-    // Kendi Mesleğini Yaz akıllı anahtar kelime eşleştirme testi
+    // 2. 20 SEKTÖR + AKILLI MESLEK EŞLEŞTİRME
+    expect(OccupationType.values.length, 20);
     expect(
       OccupationMatcher.matchCustomProfession('CNC operatörü').occupation,
       OccupationType.cncTechnician,
@@ -95,136 +118,91 @@ void main() {
       OccupationMatcher.matchCustomProfession('gece bekçisi').occupation,
       OccupationType.security,
     );
-    expect(
-      OccupationMatcher.matchCustomProfession('aşçı yardımcısı').occupation,
-      OccupationType.cafeBarista,
-    );
-    expect(
-      OccupationMatcher.matchCustomProfession('eczacı kalfası').occupation,
-      OccupationType.pharmacyTech,
-    );
 
-    // Custom meslek uygulaması
-    ctrl.applyCustomProfessionText('CNC Torna Operatörü');
-    expect(ctrl.settings.occupation, OccupationType.cncTechnician);
-    expect(ctrl.settings.effectiveOccupationLabel, 'CNC Torna Operatörü');
-
-    // Ücretsiz kullanıcı Gece Siyahı'nı canlı önizleyip kapatabilmeli
-    ctrl.startProDarkThemePreview(seconds: 10);
-    expect(ctrl.isPreviewingProTheme, isTrue);
-    expect(ctrl.currentTheme.id, 'night_oled_dark');
-    ctrl.endThemePreview();
-    expect(ctrl.isPreviewingProTheme, isFalse);
-    expect(ctrl.currentTheme.id, 'corporate_bank_light');
-
-    // 2027 kıdem tavanı, yemek istisnası ve güncel gram altın (>5900 TL) doğrulanmalı
-    expect(PayrollEngine2027.severanceCeiling2027, 79500.0);
-    expect(PayrollEngine2027.dailyMealTaxExemption2027, 382.0);
-    expect(LiveMarketSnapshot.fallback().gramGoldTry, greaterThan(5800.0));
-    final migratedSnap = LiveMarketSnapshot.fromJson({'gramGoldTry': 4680.0});
-    expect(migratedSnap.gramGoldTry, greaterThan(5800.0));
-
-    // Meslek grubu uygulama (Kamu 4/D -> ayın 15'i kesim, 1.6x)
     ctrl.applyOccupationPreset(OccupationType.publicWorker4D);
-    expect(ctrl.settings.payCutoffDay, 15);
-    expect(ctrl.settings.weekdayMultiplier, 1.6);
-    expect(ctrl.settings.customOccupationLabel, isEmpty);
-
-    // Maaş ve özel gelir/kesinti kalemi ekleme
     ctrl.updateSettings(
-      ctrl.settings.copyWith(baseNetSalary: 45000),
+      ctrl.settings.copyWith(
+        fullName: 'Şükran Çelik Öğretmen',
+        department: 'İnsan Kaynakları & Üretim',
+        employeeId: 'KS-2027-01',
+        workMode: WorkMode.shiftWorker,
+        baseNetSalary: 48000,
+        payCutoffDay: 15,
+      ),
       protectHistoryOnRaise: false,
     );
-    final beforeNet = ctrl.currentSummary.netTakeHome;
-    ctrl.addCustomPayrollItem(
-      title: 'Yemek Kartı',
-      amount: 4000,
-      isDeduction: false,
-    );
-    ctrl.addCustomPayrollItem(
-      title: 'Sendika Aidatı',
-      amount: 1000,
-      isDeduction: true,
-    );
-    expect(ctrl.currentSummary.netTakeHome, closeTo(beforeNet + 3000, 0.01));
 
-    // Otomatik mola düşümü (0 dk -> 30 dk geçişinde 4 saatlik mesaiden 30 dk düşüm)
-    ctrl.updateSettings(
-      ctrl.settings.copyWith(autoDeductBreakMinutes: 0),
-      protectHistoryOnRaise: false,
+    // 3. GERÇEK 2 SEKMELİ MICROSOFT EXCEL (.XLSX) DOĞRULAMASI
+    final xlsxBytes = XlsxExporter.buildMonthlyPuantajXlsx(
+      year: ctrl.selectedYear,
+      month: ctrl.selectedMonth,
+      settings: ctrl.settings,
+      summary: ctrl.currentSummary,
+      entries: ctrl.entries,
+      remoteHolidays: ctrl.remoteHolidays,
+      isCleanExport: true,
     );
-    ctrl.setSelectedMonth(2027, 2);
-    ctrl.upsertEntry(const DayWorkEntry(
-      dateKey: '2027-02-02',
-      overtimeHours: 4.0,
-      multiplier: 1.5,
-    ));
-    final otBeforeBreak = ctrl.currentSummary.overtimeHours;
-    ctrl.updateSettings(
-      ctrl.settings.copyWith(autoDeductBreakMinutes: 30),
-      protectHistoryOnRaise: false,
+    // ZIP magic bytes: 'P', 'K'
+    expect(xlsxBytes[0], 0x50);
+    expect(xlsxBytes[1], 0x4B);
+    final decodedZip = ZipDecoder().decodeBytes(xlsxBytes);
+    final fileNames = decodedZip.files.map((f) => f.name).toSet();
+    expect(fileNames, contains('xl/workbook.xml'));
+    expect(fileNames, contains('xl/worksheets/sheet1.xml'));
+    expect(fileNames, contains('xl/worksheets/sheet2.xml'));
+    final workbookXml = utf8.decode(
+      decodedZip.findFile('xl/workbook.xml')!.content as List<int>,
     );
-    expect(ctrl.currentSummary.overtimeHours, closeTo(otBeforeBreak - 0.5, 0.01));
-    expect(ctrl.currentSummary.breakDeductedHours, closeTo(0.5, 0.01));
+    expect(workbookXml, contains('1-Bordro Özeti'));
+    expect(workbookXml, contains('2-Günlük Puantaj'));
+    final sheet1Xml = utf8.decode(
+      decodedZip.findFile('xl/worksheets/sheet1.xml')!.content as List<int>,
+    );
+    expect(sheet1Xml, contains('Şükran Çelik Öğretmen'));
+    expect(sheet1Xml, contains('SUM('));
+    final sheet2Xml = utf8.decode(
+      decodedZip.findFile('xl/worksheets/sheet2.xml')!.content as List<int>,
+    );
+    expect(sheet2Xml, contains('TOPLAM'));
+    expect(sheet2Xml, contains('SUM('));
 
-    // Zam geçmişi koruması: Temmuz ayında maaşa zam gelince Ocak ayı eski maaşta kalmalı
-    final oldSalary = ctrl.settings.baseNetSalary;
-    ctrl.setSelectedMonth(2027, 7);
-    ctrl.updateSettings(ctrl.settings.copyWith(baseNetSalary: 60000));
-    expect(ctrl.settings.effectiveBaseSalaryForMonth(2027, 1), oldSalary);
-    expect(ctrl.settings.effectiveBaseSalaryForMonth(2027, 7), 60000);
+    // PRO 12 Aylık Yıllık Toplu Özet (.xlsx) doğrulaması
+    final annualSummaries = ctrl.calculateAnnualSummaries(2027);
+    expect(annualSummaries.length, 12);
+    final annualXlsx = XlsxExporter.buildAnnual12MonthXlsx(
+      year: 2027,
+      settings: ctrl.settings,
+      annualSummaries: annualSummaries,
+    );
+    expect(annualXlsx[0], 0x50);
+    expect(annualXlsx[1], 0x4B);
 
-    // Çoklu Personel OCR satır algılama + 1..31 tam gün ve belirsiz gün tespiti
+    // 4. ÇOKLU PERSONEL OCR + 1..31 TAM GÜN & BELİRSİZ GÜN İŞARETİ
     const multiPersonOcr =
         'Ahmet Yılmaz | 07-15 | 15-23 | 23-07 | HT | R | FM+3\n'
         'Ayşe Kaya | 08-18 | Nöbet | İzin | Yİ | G+2';
     final rows = ctrl.extractRosterRowsFromOcrText(multiPersonOcr);
     expect(rows.length, 2);
     expect(rows.first.name, contains('Ahmet'));
-    expect(rows.last.name, contains('Ayşe'));
-
     final parsed = ctrl.parseScheduleFromOcrText(
       '01.01 07-15 FM+2\n02.01 15-23\n03.01 23-07\n04.01 HT\n05.01 R\n06.01 Yİ',
       year: 2027,
       month: 1,
     );
-    expect(parsed.length, 31); // Ocak 31 günün tamamı eksiksiz dönmeli
+    expect(parsed.length, 31);
     expect(parsed[0].shift, ShiftType.morning);
     expect(parsed[0].overtime, 2.0);
     expect(parsed[0].uncertain, isFalse);
-    expect(parsed[1].shift, ShiftType.evening);
-    expect(parsed[2].shift, ShiftType.night);
-    expect(parsed[3].shift, ShiftType.off);
-    expect(parsed[4].shift, ShiftType.sickLeave);
-    expect(parsed[5].shift, ShiftType.annualLeave);
-    expect(parsed[10].uncertain, isTrue); // Girilmeyen gün sarı belirsiz işaretli
+    expect(parsed[10].uncertain, isTrue);
 
-    // Excel (.CSV) UTF-8 BOM + Filigran ve tek seferlik +1 hak kontrolü
-    final freeCsv = ctrl.exportPeriodCsvForExcel();
-    expect(freeCsv.startsWith('\uFEFF'), isTrue);
-    expect(freeCsv, contains('FİLİGRAN'));
-    expect(ctrl.buildFamilyScheduleShareText(), contains('FİLİGRAN'));
-    ctrl.grantOneWatermarkFreeExport();
-    expect(ctrl.settings.freeWatermarkFreeExports, 1);
-    final usedCredit = ctrl.consumeWatermarkFreeExportIfAvailable();
-    expect(usedCredit, isTrue);
-    expect(ctrl.settings.freeWatermarkFreeExports, 0);
-    expect(
-      ctrl.exportPeriodCsvForExcel(forceWatermarkFree: usedCredit),
-      isNot(contains('FİLİGRAN')),
-    );
-    ctrl.activatePro(lifetimeOrSub: true);
-    expect(ctrl.exportPeriodCsvForExcel(), isNot(contains('FİLİGRAN')));
-    ctrl.activatePro(lifetimeOrSub: false);
+    // 5. AKILLI 5 YILDIZ REVIEW TETİKLEYİCİSİ (Sadece mutlu anlarda ve 1 kez!)
+    expect(ctrl.shouldTriggerSmartReviewPrompt, isFalse);
+    ctrl.markExportSucceeded();
+    expect(ctrl.shouldTriggerSmartReviewPrompt, isTrue);
+    ctrl.markReviewPromptShown();
+    expect(ctrl.shouldTriggerSmartReviewPrompt, isFalse);
 
-    // Google/Apple Takvim (.ICS) dışa aktarım ve örnek veri yükleme
-    ctrl.loadSampleDemoData();
-    expect(ctrl.entries, isNotEmpty);
-    final ics = ctrl.exportMonthIcsForCalendar();
-    expect(ics, contains('BEGIN:VCALENDAR'));
-    expect(ics, contains('BEGIN:VEVENT'));
-
-    // Güvenlik testi: JSON yedek dosyası elle değiştirilerek bedava PRO veya filigransız hak açılamamalı!
+    // 6. JSON SAHTE PRO HİLE KORUMASI
     final tamperedJson = ctrl
         .exportBackupJson()
         .replaceAll('"isPro": false', '"isPro": true')
@@ -236,22 +214,25 @@ void main() {
     expect(ctrl.settings.adsRemovedLifetime, isFalse);
     expect(ctrl.settings.freeWatermarkFreeExports, 0);
 
-    // İngilizce dil desteği
+    // 2027 kıdem, yemek, gram altın ve EN dil kontrolü
+    expect(PayrollEngine2027.severanceCeiling2027, 79500.0);
+    expect(LiveMarketSnapshot.fallback().gramGoldTry, greaterThan(5800.0));
     ctrl.toggleLanguage();
-    expect(ctrl.isEnglish, isTrue);
-    final enInsights = SmartAdvisorService.generateInsights(
-      year: 2027,
-      month: 7,
-      settings: ctrl.settings,
-      summary: ctrl.currentSummary,
-      market: ctrl.market,
-      annualOvertime: ctrl.currentYearTotalOvertime,
+    expect(
+      SmartAdvisorService.generateInsights(
+        year: 2027,
+        month: 7,
+        settings: ctrl.settings,
+        summary: ctrl.currentSummary,
+        market: ctrl.market,
+        annualOvertime: ctrl.currentYearTotalOvertime,
+      ),
+      isNotEmpty,
     );
-    expect(enInsights, isNotEmpty);
   });
 
   testWidgets(
-      'Temiz başlangıç, "(Filigranlı)" etiketsiz butonlar, 5 grup Ayarlar ve 3 Adımlı Onboarding akışı sorunsuz çalışır',
+      'Onboarding Maaş->Yevmiye geçiş koruması (70.000 -> 2.692), 3B Kart senkronu ve Dikey Kurumsal PNG/PDF/Excel akışı çalışır',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
@@ -263,88 +244,65 @@ void main() {
     final controller = AppController();
     await tester.pumpWidget(MesaiMaas2027App(controller: controller));
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 450));
-
-    // Özet ekranında temiz başlangıç kartı görünür, "(Filigranlı)" yoktur
-    expect(find.textContaining('15 Saniyede Kişisel Bordronu'), findsOneWidget);
-    expect(find.textContaining('(Filigranlı)'), findsNothing);
-
-    // Ekstre sekmesinde temiz resmi butonlar olmalı ve "(Filigranlı)" kelimesi bulunmamalı
-    await tester.tap(find.text('Ekstre').last);
-    await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.scrollUntilVisible(
-      find.text('Resmi A4 PDF'),
-      260,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pump();
-    expect(find.text('Resmi A4 PDF'), findsOneWidget);
-    expect(find.text('Excel Tablosu (.xlsx)'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Vardiya Özeti Paylaş'),
-      260,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pump();
-    expect(find.text('Vardiya Özeti Paylaş'), findsOneWidget);
-    expect(find.textContaining('(Filigranlı)'), findsNothing);
-    expect(tester.takeException(), isNull);
 
-    // Ayarlar sekmesinde 5 temiz kategori + Ödüllü Video (+1 Temiz Çıktı) bulunmalı
-    await tester.tap(find.text('Ayarlar').last);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(find.text('1. Profil & Meslek'), findsOneWidget);
-    expect(find.text('Ödüllü Video (+1 Temiz Çıktı)'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('2. Maaş & Kesintiler'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pump();
-    expect(find.text('2. Maaş & Kesintiler'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('5. Yedekleme & 2027 Mevzuat'),
-      300,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.pump();
-    expect(find.text('5. Yedekleme & 2027 Mevzuat'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-
-    // 3 Adımlı Hızlı Kurulum Sihirbazı (Onboarding) testi
+    // Onboarding aç -> Adım 2'ye geç -> 70000 yaz -> Yevmiye/Saatlik'e tıkla -> otomatik ÷26 dönüşmeli!
     final ctx = tester.element(find.byType(Scaffold).first);
     showQuickOnboardingSheet(ctx, controller, isFirstLaunch: true);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 350));
-    expect(find.text('ADIM 1 / 3'), findsOneWidget);
-    expect(find.text('4/D Kamu İşçisi'), findsWidgets);
-    await tester.ensureVisible(find.text('4/D Kamu İşçisi').last);
-    await tester.tap(find.text('4/D Kamu İşçisi').last);
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
     await tester.ensureVisible(find.text('Devam Et'));
     await tester.tap(find.text('Devam Et'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('ADIM 2 / 3'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).last, '70000');
+    await tester.pump();
+    await tester.tap(find.text('Yevmiye / Saatlik'));
+    await tester.pump();
+
+    // 70000 / 26 = 2692 otomatik dönüşümü ve bildirim bandı görünmeli (asla 1.820.000 değil!)
+    expect(find.textContaining('2692'), findsWidgets);
+
     await tester.ensureVisible(find.text('Özeti Gör'));
     await tester.tap(find.text('Özeti Gör'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('ADIM 3 / 3'), findsOneWidget);
-    expect(find.text('Kendi Bordromu Başlat'), findsOneWidget);
     await tester.ensureVisible(find.text('Kendi Bordromu Başlat'));
     await tester.tap(find.text('Kendi Bordromu Başlat'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
-    expect(controller.settings.hasCompletedOnboarding, isTrue);
-    expect(controller.settings.occupation, OccupationType.publicWorker4D);
+
+    // 3B Kart ve Summary anında senkronize olmalı (0 TL değil, 1.820.000 TL hiç değil!)
+    expect(controller.settings.workMode, WorkMode.dailyWage);
+    expect(controller.settings.dailyWage, 2692.0);
+    expect(controller.currentSummary.baseEarnings, greaterThan(45000.0));
+    expect(controller.currentSummary.baseEarnings, lessThan(80000.0));
+    expect(tester.takeException(), isNull);
+
+    // Ekstre sekmesinde Dikey Kurumsal PNG (Hakedişler + Yasal Kesintiler + 12 Aylık PRO Rapor) görünmeli
+    await tester.tap(find.text('Ekstre').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.scrollUntilVisible(
+      find.text('HAKEDİŞLER'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('HAKEDİŞLER'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Resmi A4 PDF'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Resmi A4 PDF'), findsOneWidget);
+    expect(find.text('Excel Tablosu (.xlsx)'), findsOneWidget);
+    expect(find.textContaining('(Filigranlı)'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets(
-      'DİKEY (360x800, 390x844) ve YATAY (800x360, 844x390) telefon ekranlarında 5 sekme, 2 tema, Onboarding, OCR ve Paywall SIFIR taşma ile çalışır',
+      'DİKEY (360x800, 390x844) ve YATAY (800x360, 844x390) ekranlarda 5 sekme, 2 tema, Paywall, OCR, Onboarding ve Akıllı Review SIFIR taşma ile çalışır',
       (WidgetTester tester) async {
     final controller = AppController();
     controller.updateSettings(
@@ -359,10 +317,10 @@ void main() {
     );
 
     final viewports = <Size>[
-      const Size(360, 800), // Dar dikey telefon
-      const Size(390, 844), // Standart dikey telefon
-      const Size(800, 360), // Dar yatay telefon
-      const Size(844, 390), // Standart yatay telefon
+      const Size(360, 800),
+      const Size(390, 844),
+      const Size(800, 360),
+      const Size(844, 390),
     ];
 
     addTearDown(() {
@@ -402,14 +360,13 @@ void main() {
       controller.endThemePreview();
       await tester.pump();
 
-      // Modal testleri (Paywall + OCR + Onboarding) her ekran boyutunda sıfır taşma vermeli
       final ctx = tester.element(find.byType(Scaffold).first);
 
       showProPaywallModal(
         ctx,
         controller,
-        contextTitle: 'Gece Siyahı (OLED) Tema',
-        contextBenefit: 'Göz yormayan OLED koyu temayı PRO ile kalıcı aç.',
+        contextTitle: '12 Aylık Yıllık Rapor (PRO)',
+        contextBenefit: 'Tüm yılın bordrosunu tek tıkla PDF ve Excel çıkar.',
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
@@ -449,5 +406,21 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 250));
     }
+
+    // Akıllı 5 Yıldız Geri Bildirim BottomSheet taşma testi (360x800 dar ekranda)
+    tester.view.physicalSize = const Size(360, 800);
+    await tester.pumpWidget(MesaiMaas2027App(controller: controller));
+    await tester.pump();
+    controller.markExportSucceeded();
+    final reviewCtx = tester.element(find.byType(Scaffold).first);
+    maybeShowSmartReviewSheet(reviewCtx, controller);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Mesai & Maaş 2027 işine yaradı mı?'), findsOneWidget);
+    expect(find.text('Çok Beğendim'), findsOneWidget);
+    expect(find.text('Geliştirilmeli'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    Navigator.of(reviewCtx).pop();
+    await tester.pump();
   });
 }

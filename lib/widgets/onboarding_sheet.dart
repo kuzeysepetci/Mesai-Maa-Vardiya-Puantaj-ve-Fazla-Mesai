@@ -26,6 +26,7 @@ void showQuickOnboardingSheet(
     text: controller.settings.customOccupationLabel,
   );
   String? autoMatchNote;
+  String? modeConvertNotice;
 
   final initialPay = controller.settings.workMode == WorkMode.dailyWage
       ? controller.settings.dailyWage
@@ -74,10 +75,27 @@ void showQuickOnboardingSheet(
                   : parsedAmount.clamp(0.0, 9999999.0));
           final resolvedDaily = selectedMode == WorkMode.dailyWage
               ? parsedAmount.clamp(0.0, 999999.0)
-              : (resolvedNet / 30.0);
+              : (resolvedNet / 26.0);
+          final previewSummary = PayrollEngine2027.calculatePeriodSummary(
+            year: controller.selectedYear,
+            month: controller.selectedMonth,
+            settings: controller.settings.copyWith(
+              occupation: selectedOcc,
+              workMode: selectedMode,
+              baseNetSalary: resolvedNet,
+              dailyWage: resolvedDaily,
+              payCutoffDay: cutoffDay,
+              monthlyStandardHours: selectedOcc.defaultMonthlyHours,
+              weekdayMultiplier: selectedOcc.defaultWeekdayMult,
+            ),
+            entries: controller.entries,
+            remoteHolidays: controller.remoteHolidays,
+          );
           final hourlyRate = selectedMode == WorkMode.dailyWage
               ? (resolvedDaily / 7.5)
               : (resolvedNet / selectedOcc.defaultMonthlyHours);
+          final isHighDailyWageWarning =
+              selectedMode == WorkMode.dailyWage && parsedAmount > 15000.0;
           final displayJob = customJobCtrl.text.trim().isNotEmpty
               ? customJobCtrl.text.trim()
               : selectedOcc.label;
@@ -310,9 +328,30 @@ void showQuickOnboardingSheet(
                                 onTap: () {
                                   HapticFeedback.selectionClick();
                                   setSheetState(() {
+                                    final wasDaily =
+                                        selectedMode == WorkMode.dailyWage;
+                                    final willBeDaily =
+                                        mode == WorkMode.dailyWage;
                                     selectedMode = mode;
-                                    if (mode == WorkMode.dailyWage) {
+                                    modeConvertNotice = null;
+                                    if (!wasDaily && willBeDaily) {
                                       isGrossInput = false;
+                                      if (parsedAmount > 15000.0) {
+                                        final dailySuggested =
+                                            (parsedAmount / 26.0).round();
+                                        amountCtrl.text = '$dailySuggested';
+                                        modeConvertNotice =
+                                            'Aylık tutar günlük yevmiye karşılığına (÷26 = $dailySuggested ₺) uyarlandı.';
+                                      }
+                                    } else if (wasDaily && !willBeDaily) {
+                                      if (parsedAmount > 0 &&
+                                          parsedAmount <= 15000.0) {
+                                        final monthlySuggested =
+                                            (parsedAmount * 26.0).round();
+                                        amountCtrl.text = '$monthlySuggested';
+                                        modeConvertNotice =
+                                            'Günlük yevmiye aylık maaş karşılığına (×26 = $monthlySuggested ₺) uyarlandı.';
+                                      }
                                     }
                                   });
                                 },
@@ -409,7 +448,8 @@ void showQuickOnboardingSheet(
                     TextField(
                       controller: amountCtrl,
                       keyboardType: TextInputType.number,
-                      onChanged: (_) => setSheetState(() {}),
+                      onChanged: (_) =>
+                          setSheetState(() => modeConvertNotice = null),
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.w900,
@@ -427,6 +467,62 @@ void showQuickOnboardingSheet(
                         suffixText: '₺',
                       ),
                     ),
+                    if (modeConvertNotice != null) ...[
+                      const SizedBox(height: 6),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: theme.primary.withValues(alpha: 0.10),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                              color: theme.primary.withValues(alpha: 0.30)),
+                        ),
+                        child: Text(
+                          modeConvertNotice!,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: theme.primary,
+                          ),
+                        ),
+                      ),
+                    ],
+                    if (isHighDailyWageWarning) ...[
+                      const SizedBox(height: 6),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFD97706)
+                              .withValues(alpha: 0.13),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                              color: const Color(0xFFD97706)
+                                  .withValues(alpha: 0.45)),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Icon(Icons.warning_amber_rounded,
+                                size: 16, color: Color(0xFFB45309)),
+                            const SizedBox(width: 7),
+                            Expanded(
+                              child: Text(
+                                'Bu tutar günlük yevmiye olarak girildi (Aylık ≈ ${formatTL(previewSummary.baseEarnings, decimals: 0)}). Aylık maaş için \'Maaşlı / Vardiyalı\' seçin.',
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFFB45309),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 6),
                     Row(
                       children: [
@@ -567,14 +663,12 @@ void showQuickOnboardingSheet(
                           _summaryRow('Çalışma Tipi', selectedMode.title, theme),
                           _summaryRow(
                             selectedMode == WorkMode.dailyWage
-                                ? 'Günlük Yevmiye'
+                                ? 'Günlük Yevmiye (${previewSummary.workedDays} Fiili Gün)'
                                 : 'Aylık Net Baz Maaş',
-                            formatTL(
-                              selectedMode == WorkMode.dailyWage
-                                  ? resolvedDaily
-                                  : resolvedNet,
-                              decimals: 0,
-                            ),
+                            selectedMode == WorkMode.dailyWage
+                                ? '${formatTL(resolvedDaily, decimals: 0)}/g → ${formatTL(previewSummary.baseEarnings, decimals: 0)}'
+                                : formatTL(previewSummary.baseEarnings,
+                                    decimals: 0),
                             theme,
                           ),
                           _summaryRow(

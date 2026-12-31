@@ -36,11 +36,78 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
   late TextEditingController _jobSearchCtrl;
   late TextEditingController _customJobCtrl;
   String? _autoRuleNotice;
+  Timer? _liveSaveDebounce;
+  bool _isSyncingFromModel = false;
 
   @override
   void initState() {
     super.initState();
     _syncControllersFromSettings();
+    widget.controller.addListener(_onExternalControllerChanged);
+  }
+
+  void _onExternalControllerChanged() {
+    if (!mounted || _liveSaveDebounce?.isActive == true) return;
+    final s = widget.controller.settings;
+    _isSyncingFromModel = true;
+    final nextSalary =
+        s.baseNetSalary > 0 ? s.baseNetSalary.toStringAsFixed(0) : '';
+    final nextDaily = s.dailyWage > 0 ? s.dailyWage.toStringAsFixed(0) : '';
+    if (_salaryCtrl.text != nextSalary) _salaryCtrl.text = nextSalary;
+    if (_dailyWageCtrl.text != nextDaily) _dailyWageCtrl.text = nextDaily;
+    if (_nameCtrl.text != s.fullName) _nameCtrl.text = s.fullName;
+    if (_deptCtrl.text != s.department) _deptCtrl.text = s.department;
+    if (_empIdCtrl.text != s.employeeId) _empIdCtrl.text = s.employeeId;
+    _isSyncingFromModel = false;
+  }
+
+  void _scheduleLiveAutoSave({bool immediate = false}) {
+    if (_isSyncingFromModel) return;
+    _liveSaveDebounce?.cancel();
+    void commit() {
+      if (!mounted) return;
+      final ctrl = widget.controller;
+      final s = ctrl.settings;
+      double parseNum(String raw, double fallback) {
+        final cleaned = raw.trim().replaceAll('.', '').replaceAll(',', '.');
+        if (cleaned.isEmpty) return 0.0;
+        return double.tryParse(cleaned) ?? fallback;
+      }
+
+      final nextSalary = parseNum(_salaryCtrl.text, s.baseNetSalary);
+      final nextDaily = parseNum(_dailyWageCtrl.text, s.dailyWage);
+      final nextAllow = parseNum(_allowanceCtrl.text, s.monthlyAllowances);
+      final nextDed = parseNum(_deductionCtrl.text, s.monthlyDeductions);
+      final nextGoalAmt = parseNum(_goalAmountCtrl.text, s.goalTargetAmount);
+
+      ctrl.updateSettings(
+        s.copyWith(
+          fullName: _nameCtrl.text.trim().isEmpty
+              ? s.fullName
+              : _nameCtrl.text.trim(),
+          department: _deptCtrl.text.trim(),
+          employeeId: _empIdCtrl.text.trim(),
+          baseNetSalary: nextSalary.clamp(0.0, 9999999.0),
+          dailyWage: nextDaily.clamp(0.0, 999999.0),
+          monthlyAllowances: nextAllow.clamp(0.0, 999999.0),
+          monthlyDeductions: nextDed.clamp(0.0, 999999.0),
+          goalTitle: _goalTitleCtrl.text.trim(),
+          goalTargetAmount: nextGoalAmt.clamp(0.0, 9999999.0),
+          workplaceLocationName: _locationCtrl.text.trim().isEmpty
+              ? s.workplaceLocationName
+              : _locationCtrl.text.trim(),
+          hasCompletedOnboarding: true,
+        ),
+        protectHistoryOnRaise: false,
+      );
+      if (mounted) setState(() {});
+    }
+
+    if (immediate) {
+      commit();
+    } else {
+      _liveSaveDebounce = Timer(const Duration(milliseconds: 220), commit);
+    }
   }
 
   void _syncControllersFromSettings() {
@@ -77,6 +144,8 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
 
   @override
   void dispose() {
+    _liveSaveDebounce?.cancel();
+    widget.controller.removeListener(_onExternalControllerChanged);
     _nameCtrl.dispose();
     _deptCtrl.dispose();
     _empIdCtrl.dispose();
@@ -178,6 +247,7 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                   const Divider(height: 14),
                   TextField(
                     controller: _nameCtrl,
+                    onChanged: (_) => _scheduleLiveAutoSave(),
                     decoration: const InputDecoration(
                       labelText: 'Ad Soyad (Resmi Puantaj & Dilekçede Yer Alır)',
                       border: OutlineInputBorder(),
@@ -191,6 +261,7 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                         child: TextField(
                           controller: _deptCtrl,
                           readOnly: !s.hasActivePro,
+                          onChanged: (_) => _scheduleLiveAutoSave(),
                           onTap: !s.hasActivePro
                               ? () => showProPaywallModal(
                                     context,
@@ -215,6 +286,7 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                         child: TextField(
                           controller: _empIdCtrl,
                           readOnly: !s.hasActivePro,
+                          onChanged: (_) => _scheduleLiveAutoSave(),
                           onTap: !s.hasActivePro
                               ? () => showProPaywallModal(
                                     context,
@@ -321,8 +393,40 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                         style: TextStyle(
                             fontSize: 11, color: theme.textSecondary),
                       ),
-                      onTap: () =>
-                          ctrl.updateSettings(s.copyWith(workMode: mode)),
+                      onTap: () {
+                        double nextDaily = s.dailyWage;
+                        double nextMonthly = s.baseNetSalary;
+                        if (mode == WorkMode.dailyWage &&
+                            s.workMode != WorkMode.dailyWage) {
+                          if (nextDaily <= 0 && nextMonthly > 0) {
+                            nextDaily = (nextMonthly / 26.0).roundToDouble();
+                          } else if (nextDaily > 15000) {
+                            nextDaily = (nextDaily / 26.0).roundToDouble();
+                          }
+                        } else if (mode != WorkMode.dailyWage &&
+                            s.workMode == WorkMode.dailyWage &&
+                            nextMonthly <= 0 &&
+                            nextDaily > 0) {
+                          nextMonthly = (nextDaily * 26.0).roundToDouble();
+                        }
+                        ctrl.updateSettings(
+                          s.copyWith(
+                            workMode: mode,
+                            dailyWage: nextDaily,
+                            baseNetSalary: nextMonthly,
+                          ),
+                          protectHistoryOnRaise: false,
+                        );
+                        _isSyncingFromModel = true;
+                        _dailyWageCtrl.text = nextDaily > 0
+                            ? nextDaily.toStringAsFixed(0)
+                            : '';
+                        _salaryCtrl.text = nextMonthly > 0
+                            ? nextMonthly.toStringAsFixed(0)
+                            : '';
+                        _isSyncingFromModel = false;
+                        setState(() {});
+                      },
                     ),
                   const Divider(height: 18),
                   Row(
@@ -331,6 +435,7 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                         child: TextField(
                           controller: _salaryCtrl,
                           keyboardType: TextInputType.number,
+                          onChanged: (_) => _scheduleLiveAutoSave(),
                           decoration: const InputDecoration(
                             labelText: 'Aylık Net Maaş (₺)',
                             hintText: 'Örn. 42000',
@@ -344,6 +449,7 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                         child: TextField(
                           controller: _dailyWageCtrl,
                           keyboardType: TextInputType.number,
+                          onChanged: (_) => _scheduleLiveAutoSave(),
                           decoration: const InputDecoration(
                             labelText: 'Günlük Yevmiye (₺)',
                             hintText: 'Örn. 1800',
@@ -354,6 +460,40 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                       ),
                     ],
                   ),
+                  if (s.workMode == WorkMode.dailyWage &&
+                      s.dailyWage > 15000) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFD97706).withValues(alpha: 0.13),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                            color: const Color(0xFFD97706)
+                                .withValues(alpha: 0.45)),
+                      ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(Icons.warning_amber_rounded,
+                              size: 16, color: Color(0xFFB45309)),
+                          const SizedBox(width: 7),
+                          Expanded(
+                            child: Text(
+                              'Bu tutar günlük yevmiye olarak girildi (Aylık ≈ ${formatTL(ctrl.currentSummary.baseEarnings, decimals: 0)}). Aylık maaş için \'Maaşlı / Vardiyalı\' seçin.',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: Color(0xFFB45309),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 10),
                   Row(
                     children: [
@@ -361,6 +501,7 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                         child: TextField(
                           controller: _allowanceCtrl,
                           keyboardType: TextInputType.number,
+                          onChanged: (_) => _scheduleLiveAutoSave(),
                           decoration: const InputDecoration(
                             labelText: 'Yol + Yemek Yan Hak (₺)',
                             border: OutlineInputBorder(),
@@ -373,6 +514,7 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                         child: TextField(
                           controller: _deductionCtrl,
                           keyboardType: TextInputType.number,
+                          onChanged: (_) => _scheduleLiveAutoSave(),
                           decoration: const InputDecoration(
                             labelText: 'Avans / Ek Kesinti (₺)',
                             border: OutlineInputBorder(),
@@ -490,6 +632,7 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                       Expanded(
                         child: TextField(
                           controller: _goalTitleCtrl,
+                          onChanged: (_) => _scheduleLiveAutoSave(),
                           decoration: const InputDecoration(
                             labelText: 'Birikim Hedefi (İsteğe Bağlı)',
                             border: OutlineInputBorder(),
@@ -502,6 +645,7 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                         child: TextField(
                           controller: _goalAmountCtrl,
                           keyboardType: TextInputType.number,
+                          onChanged: (_) => _scheduleLiveAutoSave(),
                           decoration: const InputDecoration(
                             labelText: 'Hedef Tutar (₺)',
                             border: OutlineInputBorder(),
@@ -516,45 +660,17 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                     width: double.infinity,
                     child: FilledButton.icon(
                       onPressed: () {
-                        ctrl.updateSettings(
-                          s.copyWith(
-                            fullName: _nameCtrl.text.trim().isEmpty
-                                ? s.fullName
-                                : _nameCtrl.text.trim(),
-                            department: _deptCtrl.text.trim(),
-                            employeeId: _empIdCtrl.text.trim(),
-                            baseNetSalary:
-                                double.tryParse(_salaryCtrl.text.trim()) ??
-                                    s.baseNetSalary,
-                            dailyWage:
-                                double.tryParse(_dailyWageCtrl.text.trim()) ??
-                                    s.dailyWage,
-                            monthlyAllowances:
-                                double.tryParse(_allowanceCtrl.text.trim()) ??
-                                    0.0,
-                            monthlyDeductions:
-                                double.tryParse(_deductionCtrl.text.trim()) ??
-                                    0.0,
-                            goalTitle: _goalTitleCtrl.text.trim(),
-                            goalTargetAmount:
-                                double.tryParse(_goalAmountCtrl.text.trim()) ??
-                                    0.0,
-                            workplaceLocationName:
-                                _locationCtrl.text.trim().isEmpty
-                                    ? s.workplaceLocationName
-                                    : _locationCtrl.text.trim(),
-                            hasCompletedOnboarding: true,
-                          ),
-                        );
+                        _scheduleLiveAutoSave(immediate: true);
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
-                            content: Text('Hesap parametreleri kaydedildi.'),
+                            content: Text(
+                                'Tüm parametreler anında kaydedildi ve 3B Maaş Kartı güncellendi.'),
                           ),
                         );
                       },
                       icon: const Icon(Icons.check_rounded, size: 18),
                       label: const Text(
-                        'Parametreleri Kaydet',
+                        'Anında Uygula & Onayla',
                         style: TextStyle(fontWeight: FontWeight.w800),
                       ),
                     ),
@@ -1860,14 +1976,16 @@ void showProPaywallModal(
                           ],
                         ),
                         const Divider(height: 12),
-                        compareRow('2027 Vergi Radarı', 'Ocak–Nisan',
-                            '12 Ay Tam'),
-                        compareRow('Resmi PDF / Excel / PNG', 'Filigranlı',
-                            'Sınırsız Temiz'),
+                        compareRow('PDF + 2 Sekmeli Excel + PNG', 'Önizleme',
+                            'Filigransız + Sicil'),
+                        compareRow('12 Aylık Yıllık Toplu Rapor', 'Kilitli',
+                            'Tek Tık PDF & XLSX'),
+                        compareRow('2027 Vergi Dilimi Radarı', 'Ocak–Nisan',
+                            '12 Ay Tam Radar'),
+                        compareRow('Bordro Denetçi & İK', 'Fark Tespiti',
+                            'Sınırsız İK Dilekçesi'),
                         compareRow('Reklam & Gece Siyahı', 'Banner + Önizle',
                             '0 Reklam + OLED'),
-                        compareRow('Bordro Denetçi & İK', 'Fark Tespiti',
-                            'Hazır İK Dilekçesi'),
                       ],
                     ),
                   ),

@@ -72,10 +72,21 @@ class MonthlySummary {
   final double besDeductionAmount;
   final double unpaidLeaveDeductionAmount;
   final bool usesHistoricalSalaryLock;
+  final int totalDaysInPeriod;
   final int workedDays;
+  final int morningCount;
+  final int eveningCount;
   final int nightShiftCount;
+  final int offCount;
   final int annualLeaveUsed;
   final int sickDays;
+  // Tek Merkezi Vergi & Yasal Kesinti Özeti (3B Kart, Bordro, Ekstre, PNG, PDF, Excel %100 ortak)
+  final double estimatedGross;
+  final double sgkWorkerDeduction;
+  final double unemploymentDeduction;
+  final double incomeTaxAfterExemption;
+  final double stampTaxAfterExemption;
+  final int taxBracketPercent;
 
   const MonthlySummary({
     required this.periodStart,
@@ -94,10 +105,20 @@ class MonthlySummary {
     this.besDeductionAmount = 0.0,
     this.unpaidLeaveDeductionAmount = 0.0,
     this.usesHistoricalSalaryLock = false,
+    this.totalDaysInPeriod = 30,
     required this.workedDays,
+    this.morningCount = 0,
+    this.eveningCount = 0,
     required this.nightShiftCount,
+    this.offCount = 0,
     required this.annualLeaveUsed,
     required this.sickDays,
+    this.estimatedGross = 0.0,
+    this.sgkWorkerDeduction = 0.0,
+    this.unemploymentDeduction = 0.0,
+    this.incomeTaxAfterExemption = 0.0,
+    this.stampTaxAfterExemption = 0.0,
+    this.taxBracketPercent = 15,
   });
 
   double get totalExtraEarnings =>
@@ -107,6 +128,8 @@ class MonthlySummary {
       baseEarnings + totalExtraEarnings + allowances - deductions;
 
   double get freeTimeEquivalentHours => overtimeHours * 1.5;
+
+  int get totalLeaveAndOffDays => offCount + annualLeaveUsed + sickDays;
 }
 
 class TaxMonthProjection {
@@ -286,6 +309,39 @@ class PayrollEngine2027 {
     return (prevMonthStart, currentEnd);
   }
 
+  /// Tek Merkezi Günlük Vardiya Çözümleyici (Takvim, Özet, 3B Kart, PDF, PNG, Excel %100 aynı kuralı kullanır)
+  static ShiftType resolveEffectiveShift(
+    DateTime date,
+    DayWorkEntry? entry,
+    WorkMode workMode,
+  ) {
+    if (entry != null && entry.shift != ShiftType.none) {
+      return entry.shift;
+    }
+    if (entry != null && entry.overtimeHours > 0) {
+      return ShiftType.morning;
+    }
+    // Varsayılan plan: Hafta içi çalışma (Gündüz), hafta sonu dinlenme (İzin)
+    return date.weekday <= DateTime.friday ? ShiftType.morning : ShiftType.off;
+  }
+
+  /// Türkçe tarih formatı: dd.MM.yyyy (ör. 15.05.2027)
+  static String formatTrDate(DateTime date) {
+    final d = date.day.toString().padLeft(2, '0');
+    final m = date.month.toString().padLeft(2, '0');
+    return '$d.$m.${date.year}';
+  }
+
+  static const List<String> turkishWeekdaysShort = [
+    'Pzt',
+    'Sal',
+    'Çar',
+    'Per',
+    'Cum',
+    'Cmt',
+    'Paz',
+  ];
+
   static MonthlySummary calculatePeriodSummary({
     required int year,
     required int month,
@@ -298,10 +354,12 @@ class PayrollEngine2027 {
     final hasLockedSalary = settings.monthlySalaryHistory.containsKey(monthKey);
     final effectiveBaseSalary =
         settings.effectiveBaseSalaryForMonth(year, month);
-    final hourlyRate = settings.hourlyNetRateForSalary(effectiveBaseSalary);
     final dailyNet = settings.workMode == WorkMode.dailyWage
         ? settings.dailyWage
         : effectiveBaseSalary / 30.0;
+    final hourlyRate = settings.workMode == WorkMode.dailyWage
+        ? (settings.dailyWage / 7.5)
+        : settings.hourlyNetRateForSalary(effectiveBaseSalary);
     final breakDeductHoursPerShift = settings.autoDeductBreakMinutes > 0
         ? settings.autoDeductBreakMinutes / 60.0
         : 0.0;
@@ -312,43 +370,59 @@ class PayrollEngine2027 {
     double holidayExtraPay = 0;
     double nightShiftBonusPay = 0;
     double totalBonuses = 0;
+    int totalDaysInPeriod = 0;
     int workedDays = 0;
+    int morningCount = 0;
+    int eveningCount = 0;
     int nightShiftCount = 0;
+    int offCount = 0;
     int annualLeaveUsed = 0;
     int sickDays = 0;
 
     DateTime cursor = start;
     while (!cursor.isAfter(end)) {
+      totalDaysInPeriod++;
       final key = formatDateKey(cursor);
       final entry = entries[key];
       final holiday = getHoliday(cursor, remoteHolidays);
+      final effShift = resolveEffectiveShift(cursor, entry, settings.workMode);
 
-      if (entry != null) {
-        if (entry.shift.isWorkingDay && entry.shift != ShiftType.none) {
+      switch (effShift) {
+        case ShiftType.morning:
+        case ShiftType.none:
+          morningCount++;
           workedDays++;
-        } else if (entry.overtimeHours > 0) {
+          break;
+        case ShiftType.evening:
+          eveningCount++;
           workedDays++;
-        }
-
-        if (entry.shift == ShiftType.night ||
-            entry.shift == ShiftType.watch24) {
+          break;
+        case ShiftType.night:
+        case ShiftType.watch24:
           nightShiftCount++;
+          workedDays++;
           nightShiftBonusPay +=
               dailyNet * (settings.nightShiftBonusPercent / 100.0);
-        } else if (entry.shift == ShiftType.annualLeave) {
+          break;
+        case ShiftType.off:
+          offCount++;
+          break;
+        case ShiftType.annualLeave:
           annualLeaveUsed++;
-        } else if (entry.shift == ShiftType.sickLeave) {
+          break;
+        case ShiftType.sickLeave:
           sickDays++;
-        }
+          break;
+      }
 
+      if (entry != null) {
         if (entry.overtimeHours > 0) {
           // 4857 m.68 Ara Dinlenmesi Otomatik Mola Düşümü (3+ saat mesailerde aktifse uygulanır)
           final deducted =
               (breakDeductHoursPerShift > 0 && entry.overtimeHours >= 3.0)
                   ? breakDeductHoursPerShift
                   : 0.0;
-          final netOt =
-              (entry.overtimeHours - deducted).clamp(0.0, 24.0);
+          final netOt = (entry.overtimeHours - deducted).clamp(0.0, 24.0);
           breakDeductedTotal += deducted;
           overtimeHours += netOt;
           overtimePay += netOt * hourlyRate * entry.multiplier;
@@ -361,11 +435,6 @@ class PayrollEngine2027 {
         }
 
         totalBonuses += entry.bonusAmount;
-      } else {
-        if (cursor.weekday <= DateTime.friday &&
-            settings.workMode != WorkMode.dailyWage) {
-          workedDays++;
-        }
       }
 
       cursor = cursor.add(const Duration(days: 1));
@@ -385,8 +454,22 @@ class PayrollEngine2027 {
       }
     }
 
+    final totalExtra =
+        overtimePay + holidayExtraPay + nightShiftBonusPay + totalBonuses;
+    final taxableNetBasis = baseEarnings + totalExtra * 0.5;
+    final estGross = estimateGrossFromNetJanuary(taxableNetBasis);
+    final taxProjection = simulate12MonthTaxRadar(
+      estimatedMonthlyGross: estGross,
+    );
+    final currentTaxMonth = taxProjection[(month - 1).clamp(0, 11)];
+    final sgkDed = estGross * Legislation2027Config.sgkEmployeeRate;
+    final unempDed = estGross * Legislation2027Config.unemploymentEmployeeRate;
+    final stampTaxAfterEx = estGross > minWageGross2027
+        ? (estGross - minWageGross2027) * Legislation2027Config.stampTaxRate
+        : 0.0;
+
     final besDed = settings.autoBesDeduction
-        ? estimateGrossFromNetJanuary(effectiveBaseSalary) * 0.03
+        ? estimateGrossFromNetJanuary(baseEarnings) * 0.03
         : 0.0;
     final unpaidDed = settings.unpaidLeaveDays > 0
         ? settings.unpaidLeaveDays * dailyNet
@@ -409,10 +492,20 @@ class PayrollEngine2027 {
       besDeductionAmount: besDed,
       unpaidLeaveDeductionAmount: unpaidDed,
       usesHistoricalSalaryLock: hasLockedSalary,
+      totalDaysInPeriod: totalDaysInPeriod,
       workedDays: workedDays,
+      morningCount: morningCount,
+      eveningCount: eveningCount,
       nightShiftCount: nightShiftCount,
+      offCount: offCount,
       annualLeaveUsed: annualLeaveUsed,
       sickDays: sickDays,
+      estimatedGross: estGross,
+      sgkWorkerDeduction: sgkDed,
+      unemploymentDeduction: unempDed,
+      incomeTaxAfterExemption: currentTaxMonth.incomeTaxAfterExemption,
+      stampTaxAfterExemption: stampTaxAfterEx,
+      taxBracketPercent: currentTaxMonth.bracketPercent,
     );
   }
 

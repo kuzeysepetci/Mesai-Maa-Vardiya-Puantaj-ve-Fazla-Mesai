@@ -62,4 +62,23 @@ class PlatformBridge {
 
   static Future<bool> triggerPwaHomeScreenInstall() =>
       impl.triggerPwaHomeScreenInstall();
+
+  static Future<({bool saved, String message})> saveBytesToDevice({
+    required Uint8List bytes,
+    required String fileName,
+    required String mimeType,
+  }) =>
+      impl.saveBytesToDevice(
+        bytes: bytes,
+        fileName: fileName,
+        mimeType: mimeType,
+      );
+
+  static Future<bool> openPlayStoreReview() => impl.openPlayStoreReview();
+
+  static Future<void> syncAndroidHomeWidget({
+    required String title,
+    required String subtitle,
+  }) =>
+      impl.syncAndroidHomeWidget(title: title, subtitle: subtitle);
 }
