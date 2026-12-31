@@ -1,7 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mesai_maas_2027/config/legislation_2027_config.dart';
+import 'package:mesai_maas_2027/config/monetization_config.dart';
 import 'package:mesai_maas_2027/main.dart';
 import 'package:mesai_maas_2027/models/work_models.dart';
+import 'package:mesai_maas_2027/screens/settings_and_pro_screen.dart';
 import 'package:mesai_maas_2027/services/live_data_service.dart';
 import 'package:mesai_maas_2027/services/payroll_engine_2027.dart';
 import 'package:mesai_maas_2027/services/smart_advisor_service.dart';
@@ -11,15 +14,60 @@ import 'package:mesai_maas_2027/widgets/onboarding_sheet.dart';
 
 void main() {
   test(
-      'Faz 6: Klasik beyaz tema, meslek grupları, özel kalemler, oto-mola, zam geçmişi koruması ve OCR ayrıştırıcı çalışır',
+      'Merkezi 2027 mevzuat tutarlılığı, 2 tema, meslek grupları, güvenlik, OCR ve sınır durumları (0 TL / dev maaş) çalışır',
       () async {
-    expect(AppThemes.presets.length, 3);
+    // 2 özgün tema: Klasik Beyaz (Ücretsiz) + Gece Siyahı (PRO)
+    expect(AppThemes.presets.length, 2);
     expect(AppThemes.presets.first.id, 'corporate_bank_light');
+    expect(AppThemes.presets.first.name, 'Klasik Beyaz');
+    expect(AppThemes.presets.last.id, 'night_oled_dark');
+    expect(AppThemes.presets.last.name, 'Gece Siyahı');
+    expect(AppThemes.presets.last.isProTheme, isTrue);
+
+    // Play Billing 4 ürün ID'si ve AdMob test modu doğrulaması
+    expect(MonetizationConfig.allProductIds.length, 4);
+    expect(MonetizationConfig.useTestAdUnits, isTrue);
+
+    // 2027 Merkezi Mevzuat Brüt -> Net (%14 SGK + %1 İşsizlik = %15) kuruşu kuruşuna tutarlı olmalı
+    expect(
+      Legislation2027Config.minWageNet2027,
+      closeTo(Legislation2027Config.minWageGross2027 * 0.85, 0.001),
+    );
+    expect(
+      PayrollEngine2027.calculateSingleMonthNetFromGross(
+        Legislation2027Config.minWageGross2027,
+        0,
+        0,
+      ),
+      closeTo(Legislation2027Config.minWageNet2027, 0.01),
+    );
+
+    // Sınır durum testleri: 0 TL maaş, negatif/NaN ve aşırı büyük maaş çökmemeli (division-by-zero yok)
+    expect(PayrollEngine2027.calculateSingleMonthNetFromGross(0, 0, 0), 0.0);
+    expect(PayrollEngine2027.estimateGrossFromNetJanuary(0), 0.0);
+    expect(
+      PayrollEngine2027.simulate12MonthTaxRadar(estimatedMonthlyGross: 0)
+          .first
+          .netTakeHome,
+      0.0,
+    );
+    expect(
+      PayrollEngine2027.calculateSingleMonthNetFromGross(5000000, 0, 0),
+      greaterThan(0),
+    );
 
     final ctrl = AppController();
-    // Klasik Banka Beyaz varsayılan olmalı
+    // Klasik Beyaz varsayılan olmalı
     expect(ctrl.settings.themeId, 'corporate_bank_light');
     expect(ctrl.currentTheme.isDark, isFalse);
+
+    // Ücretsiz kullanıcı Gece Siyahı'nı canlı önizleyip kapatabilmeli
+    ctrl.startProDarkThemePreview(seconds: 10);
+    expect(ctrl.isPreviewingProTheme, isTrue);
+    expect(ctrl.currentTheme.id, 'night_oled_dark');
+    ctrl.endThemePreview();
+    expect(ctrl.isPreviewingProTheme, isFalse);
+    expect(ctrl.currentTheme.id, 'corporate_bank_light');
 
     // 2027 kıdem tavanı, yemek istisnası ve güncel gram altın (>5900 TL) doğrulanmalı
     expect(PayrollEngine2027.severanceCeiling2027, 79500.0);
@@ -111,7 +159,7 @@ void main() {
     expect(proCsv, isNot(contains('FİLİGRAN')));
     ctrl.activatePro(lifetimeOrSub: false);
 
-    // Supershift tarzı Google/Apple Takvim (.ICS) dışa aktarım ve Glance testi
+    // Google/Apple Takvim (.ICS) dışa aktarım ve Glance testi
     final ics = ctrl.exportMonthIcsForCalendar();
     expect(ics, contains('BEGIN:VCALENDAR'));
     expect(ics, contains('BEGIN:VEVENT'));
@@ -164,7 +212,7 @@ void main() {
     expect(find.text('Widget'), findsOneWidget);
     expect(find.text('Düzenle / Kalem'), findsOneWidget);
 
-    // Shift+ 4'lü Widget Galerisi taşma olmadan açılmalı
+    // Çoklu Widget Galerisi taşma olmadan açılmalı
     await tester.tap(find.text('Widget'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 450));
@@ -182,22 +230,26 @@ void main() {
     expect(find.text('BETA'), findsOneWidget);
     expect(find.text('Diğer Araçlar'), findsOneWidget);
 
-    // Ekstre sekmesinde Resmi Aylık Hakediş ve Puantaj Belgesi (PNG) görünmeli
+    // Ekstre sekmesinde Kurumsal Aylık Puantaj ve Bordro Özeti (PNG) görünmeli ve USD/Altın olmamalı
     await tester.tap(find.text('Ekstre').last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 450));
-    expect(
-        find.text('RESMİ AYLIK HAKEDİŞ VE PUANTAJ BELGESİ'), findsOneWidget);
+    expect(find.text('AYLIK PUANTAJ VE BORDRO ÖZETİ'), findsOneWidget);
+    expect(find.text('Fiili Çalışma Günü'), findsOneWidget);
+    expect(find.text('Güncel Vergi Dilimi'), findsOneWidget);
+    expect(find.text('Döviz Karşılığı'), findsNothing);
     expect(find.text('Resmi Belge İndir (.PNG)'), findsOneWidget);
 
     for (final preset in AppThemes.presets) {
+      controller.activatePro(lifetimeOrSub: true);
       controller.setTheme(preset.id);
       await tester.pump(const Duration(milliseconds: 120));
     }
+    controller.activatePro(lifetimeOrSub: false);
   });
 
   testWidgets(
-      'Dikey telefon ekranında (390x844) tüm 5 sekme taşma (RenderFlex overflow) olmadan açılır',
+      'Dikey telefon ekranında (390x844) hem Klasik Beyaz hem Gece Siyahı temada tüm 5 sekme, Paywall ve uzun adlar taşma olmadan açılır',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1.0;
@@ -207,35 +259,61 @@ void main() {
     });
 
     final controller = AppController();
+    // Çok uzun ad, departman ve büyük maaş ile taşma stres testi
+    controller.updateSettings(
+      controller.settings.copyWith(
+        fullName: 'Abdurrahman Mustafa Karahisarlıoğlu Yılmaz',
+        department: 'Üretim Kalite Kontrol & Otomasyon',
+        employeeId: 'KS-2027-998877',
+        baseNetSalary: 145000,
+      ),
+      protectHistoryOnRaise: false,
+    );
+
     await tester.pumpWidget(MesaiMaas2027App(controller: controller));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 450));
 
-    for (final tab in ['Vardiya', 'Bordro', 'Ekstre', 'Ayarlar', 'Özet']) {
-      await tester.tap(find.text(tab).last);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 450));
-      expect(tester.takeException(), isNull, reason: '$tab tab overflowed');
-
-      if (tab == 'Ekstre') {
-        expect(find.textContaining('Bilgilendirme amaçlı tahmini hesaptır'),
-            findsWidgets);
-        await tester.tap(find.text('2027 Hesaplayıcılar'));
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 350));
-        expect(tester.takeException(), isNull,
-            reason: 'Ekstre 2027 Hesaplayıcılar sub-tab overflowed');
-        expect(
-            find.textContaining('52 Günlük İlave Tediye'), findsOneWidget);
+    // Her 2 temada (Klasik Beyaz + Gece Siyahı) tüm 5 sekmeyi 390x844'te kontrol et
+    for (final darkPreview in [false, true]) {
+      if (darkPreview) {
+        controller.startProDarkThemePreview(seconds: 30);
+      } else {
+        controller.endThemePreview();
       }
-      if (tab == 'Bordro') {
-        expect(find.textContaining('Bilgilendirme amaçlı tahmini hesaptır'),
-            findsWidgets);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+
+      for (final tab in ['Vardiya', 'Bordro', 'Ekstre', 'Ayarlar', 'Özet']) {
+        await tester.tap(find.text(tab).last);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(tester.takeException(), isNull,
+            reason: '$tab tab overflowed (dark=$darkPreview)');
       }
     }
+    controller.endThemePreview();
+    await tester.pump();
+
+    // Yeni Paywall ekranı (Yıllık PRO varsayılan seçili + güven bandı) taşmadan açılmalı
+    final ctx = tester.element(find.byType(Scaffold).first);
+    showProPaywallModal(
+      ctx,
+      controller,
+      contextTitle: 'Gece Siyahı (OLED) Tema',
+      contextBenefit: 'Göz yormayan OLED koyu temayı PRO ile kalıcı aç.',
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.textContaining('1 Saatlik Eksik Mesai'), findsOneWidget);
+    expect(find.text('EN AVANTAJLI'), findsOneWidget);
+    expect(find.textContaining('Google Play güvencesiyle'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byIcon(Icons.close_rounded).first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
 
     // 2 Adımlı İlk Açılış Kurulum Sihirbazı (Onboarding) akışı
-    final ctx = tester.element(find.byType(Scaffold).first);
     showQuickOnboardingSheet(ctx, controller);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));

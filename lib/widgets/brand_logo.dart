@@ -138,7 +138,7 @@ class _HighContrastGlobalIconPainter extends CustomPainter {
       false;
 }
 
-/// Revolut 10 / Copilot Money / Linear tarzı zengin Aurora Mesh & Nokta Matris Arka Plan
+/// Modern Kurumsal Aurora Mesh & Mikro Nokta Matris Arka Planı
 class SubtleBankingPatternBackground extends StatefulWidget {
   final Widget child;
   final Color lineColor;
@@ -251,7 +251,7 @@ class _GlobalAuroraMeshPainter extends CustomPainter {
         ).createShader(Offset.zero & size),
     );
 
-    // 2) Sol orta Kraliyet Safir/İndigo Derinlik Bulutu (Revolut 10 imzası)
+    // 2) Sol orta Kraliyet Safir/İndigo Derinlik Bulutu
     final orb2Center = Alignment(
       -0.75 + math.cos(t * 0.8) * 0.20,
       -0.15 + math.sin(t) * 0.18,
@@ -288,7 +288,7 @@ class _GlobalAuroraMeshPainter extends CustomPainter {
         ).createShader(Offset.zero & size),
     );
 
-    // 4) Modern Silikon Vadisi (Linear / Vercel / Wise) mikro nokta matrisi
+    // 4) İnce geometrik mikro nokta matrisi
     final dotPaint = Paint()
       ..color = lineColor.withValues(alpha: isDark ? 0.055 : 0.045)
       ..style = PaintingStyle.fill;

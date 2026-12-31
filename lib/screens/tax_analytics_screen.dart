@@ -1,11 +1,12 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:share_plus/share_plus.dart';
 import '../models/work_models.dart';
 import '../services/payroll_engine_2027.dart';
+import '../services/safe_share_helper.dart';
 import '../state/app_controller.dart';
 import '../theme/app_themes.dart';
 import '../widgets/animated_effects.dart';
+import 'settings_and_pro_screen.dart';
 
 class TaxAnalyticsScreen extends StatefulWidget {
   final AppController controller;
@@ -243,7 +244,13 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
                       ),
                       const SizedBox(width: 8),
                       FilledButton(
-                        onPressed: widget.onOpenPaywall,
+                        onPressed: () => showProPaywallModal(
+                          context,
+                          ctrl,
+                          contextTitle: '12 Aylık 2027 Vergi Radarı',
+                          contextBenefit:
+                              'Mayıs–Aralık aylarındaki %20 ve %27 vergi dilimi maaş düşüşünü önceden gör ve sürpriz kesinti yaşama.',
+                        ),
                         style: FilledButton.styleFrom(
                           backgroundColor: theme.secondary,
                           foregroundColor: Colors.black,
@@ -545,18 +552,18 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
                       SizedBox(
                         width: double.infinity,
                         child: FilledButton.tonalIcon(
-                          onPressed: () {
+                          onPressed: () async {
                             Clipboard.setData(ClipboardData(
                                 text: _auditResult!.hrObjectionDraft));
-                            SharePlus.instance.share(
-                              ShareParams(text: _auditResult!.hrObjectionDraft),
+                            final res = await SafeShareHelper.shareText(
+                              text: _auditResult!.hrObjectionDraft,
+                              subject: 'Resmi İK Bordro İnceleme Dilekçesi',
                             );
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                    'Resmi İK / Muhasebe inceleme talebi metni kopyalandı.'),
-                              ),
-                            );
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text(res.message)),
+                              );
+                            }
                           },
                           icon: const Icon(Icons.send_rounded, size: 15),
                           label: const Text(
@@ -574,7 +581,13 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
                             backgroundColor: theme.secondary,
                             foregroundColor: Colors.black,
                           ),
-                          onPressed: widget.onOpenPaywall,
+                          onPressed: () => showProPaywallModal(
+                            context,
+                            ctrl,
+                            contextTitle: 'Resmi İK İnceleme Dilekçesi',
+                            contextBenefit:
+                                'Eksik yatan mesaini ve vergi farkını saniyede resmi İK inceleme dilekçesine dönüştürüp paylaş.',
+                          ),
                           icon: const Icon(Icons.lock_open_rounded, size: 16),
                           label: const Text(
                             'Resmi İK Dilekçesini Oluştur (PRO • %60 İndirim)',

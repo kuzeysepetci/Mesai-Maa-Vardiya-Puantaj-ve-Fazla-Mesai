@@ -173,7 +173,7 @@ class SmartAdvisorService {
       );
     }
 
-    // 5) Ara Zam / Geçmiş Maaş Koruma Kilidi (Yevmiye 365 Koruması)
+    // 5) Ara Zam / Geçmiş Maaş Koruma Kilidi
     final monthKey = '$year-${month.toString().padLeft(2, '0')}';
     if (!settings.monthlySalaryHistory.containsKey(monthKey)) {
       insights.add(

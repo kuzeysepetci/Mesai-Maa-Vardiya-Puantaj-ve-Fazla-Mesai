@@ -5,8 +5,7 @@ import '../services/payroll_engine_2027.dart';
 import '../services/platform_bridge.dart';
 import '../state/app_controller.dart';
 
-/// 1. Görsel (Shift2Cal) birebir uyarlaması:
-/// Koyu üst başlık barı + yükselen beyaz yuvarlak sayfa + 3 alt alta ferah dokunmatik kart
+/// Koyu üst başlık barı + yükselen yuvarlak sayfa + 3 dokunmatik tarama kartı
 /// + gün gün tam düzenlenebilir doğrulama ızgarası
 void showPhotoRosterOcrSheet(BuildContext context, AppController controller) {
   final theme = controller.currentTheme;
@@ -317,7 +316,7 @@ void showPhotoRosterOcrSheet(BuildContext context, AppController controller) {
                           ),
                           const SizedBox(height: 20),
 
-                          // 1. BÜYÜK ÖNERİLEN KART (Choose your file / Recommended - Shift2Cal 1:1)
+                          // 1. BÜYÜK ÖNERİLEN KART (Dosya / Ekran Görüntüsü Seç)
                           InkWell(
                             borderRadius: BorderRadius.circular(22),
                             onTap: isScanning

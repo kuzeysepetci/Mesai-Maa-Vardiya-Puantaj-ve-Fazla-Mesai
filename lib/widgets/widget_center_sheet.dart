@@ -7,7 +7,7 @@ import '../services/platform_bridge.dart';
 import '../state/app_controller.dart';
 import 'animated_effects.dart';
 
-/// Shift+ / Supershift iOS 18 tarzı Çoklu Ana Ekran Widget Galerisi & Özet Düzenleyici
+/// Çoklu Ana Ekran Widget Galerisi & Özet Düzenleyici
 /// (Sabit yükseklik taşma hataları tamamen giderilmiş, esnek responsive mimari)
 void showWidgetCenterSheet(BuildContext context, AppController controller) {
   final theme = controller.currentTheme;
@@ -147,7 +147,7 @@ void showWidgetCenterSheet(BuildContext context, AppController controller) {
                               ),
                             ),
                             Text(
-                              t('Shift+ tarzı çoklu telefon widget görünümleri ve Özet ekranı modülleri.',
+                              t('Çoklu telefon widget görünümleri ve Özet ekranı modülleri.',
                                   'Multiple glanceable phone widget layouts and dashboard customization.'),
                               style: TextStyle(
                                   fontSize: 11.5, color: theme.textSecondary),
@@ -162,7 +162,7 @@ void showWidgetCenterSheet(BuildContext context, AppController controller) {
                     ],
                   ),
                   const SizedBox(height: 16),
-                  // ── WIDGET 1: SHIFT+ 4x2 DAİRESEL VARDİYA DAĞILIM WIDGET'I ──
+                  // ── WIDGET 1: 4x2 DAİRESEL VARDİYA DAĞILIM WIDGET'I ──
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(

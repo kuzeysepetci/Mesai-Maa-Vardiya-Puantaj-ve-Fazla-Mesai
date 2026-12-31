@@ -525,6 +525,8 @@ class UserSettings {
   ];
 
   final String fullName;
+  final String department;
+  final String employeeId;
   final String jobTitle;
   final OccupationType occupation;
   final String activeWorkplaceId;
@@ -565,6 +567,8 @@ class UserSettings {
 
   const UserSettings({
     this.fullName = 'Çalışan Profili',
+    this.department = '',
+    this.employeeId = '',
     this.jobTitle = 'Vardiya & Üretim Uzmanı',
     this.occupation = OccupationType.factory,
     this.activeWorkplaceId = 'main',
@@ -645,9 +649,10 @@ class UserSettings {
 
   double hourlyNetRateForSalary(double salary) {
     if (workMode == WorkMode.dailyWage) {
-      return dailyWage / 7.5;
+      return (dailyWage <= 0 ? 0.0 : dailyWage) / 7.5;
     }
-    return salary / (monthlyStandardHours <= 0 ? 225 : monthlyStandardHours);
+    final safeSalary = salary <= 0 ? 0.0 : salary;
+    return safeSalary / (monthlyStandardHours <= 0 ? 225 : monthlyStandardHours);
   }
 
   double get hourlyNetRate => hourlyNetRateForSalary(baseNetSalary);
@@ -657,6 +662,8 @@ class UserSettings {
 
   UserSettings copyWith({
     String? fullName,
+    String? department,
+    String? employeeId,
     String? jobTitle,
     OccupationType? occupation,
     String? activeWorkplaceId,
@@ -697,6 +704,8 @@ class UserSettings {
   }) {
     return UserSettings(
       fullName: fullName ?? this.fullName,
+      department: department ?? this.department,
+      employeeId: employeeId ?? this.employeeId,
       jobTitle: jobTitle ?? this.jobTitle,
       occupation: occupation ?? this.occupation,
       activeWorkplaceId: activeWorkplaceId ?? this.activeWorkplaceId,
@@ -750,6 +759,8 @@ class UserSettings {
 
   Map<String, dynamic> toJson() => {
         'fullName': fullName,
+        'department': department,
+        'employeeId': employeeId,
         'jobTitle': jobTitle,
         'occupation': occupation.name,
         'activeWorkplaceId': activeWorkplaceId,
@@ -831,6 +842,8 @@ class UserSettings {
 
     return UserSettings(
       fullName: (json['fullName'] as String?) ?? 'Çalışan Profili',
+      department: (json['department'] as String?) ?? '',
+      employeeId: (json['employeeId'] as String?) ?? '',
       jobTitle: (json['jobTitle'] as String?) ?? 'Vardiya & Üretim Uzmanı',
       occupation: OccupationType.values.firstWhere(
         (o) => o.name == json['occupation'],

@@ -45,7 +45,7 @@ class StaggeredReveal extends StatelessWidget {
   }
 }
 
-/// Revolut Metal / Apple Card tarzı Fare & Dokunma Duyarlı 3B Eğimli + Metalik Işık Yansımalı Kart
+/// Fare & Dokunma Duyarlı 3B Eğimli + Metalik Işık Yansımalı Kart
 class Metallic3DHeroCard extends StatefulWidget {
   final Widget child;
   final List<Color> gradientColors;
@@ -833,7 +833,7 @@ class _GaugeArcPainter extends CustomPainter {
       oldDelegate.activeColor != activeColor;
 }
 
-/// Apple iOS 18 "Dynamic Island" Canlı Bildirim Kapsülü + Ekran Kenar Onay Işıltısı
+/// Üst Canlı Bildirim Kapsülü + Ekran Kenar Onay Işıltısı
 class ConfettiBurstOverlay extends StatefulWidget {
   final int triggerSignal;
   final String? notificationTitle;
@@ -923,7 +923,7 @@ class _ConfettiBurstOverlayState extends State<ConfettiBurstOverlay>
             },
           ),
         ),
-        // Dynamic Island Üst Bildirim Kapsülü
+        // Üst Bildirim Kapsülü
         AnimatedBuilder(
           animation: _islandCtrl,
           builder: (context, _) {

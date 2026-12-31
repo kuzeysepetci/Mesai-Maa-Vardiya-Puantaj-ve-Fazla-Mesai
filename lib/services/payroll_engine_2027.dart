@@ -1,3 +1,4 @@
+import '../config/legislation_2027_config.dart';
 import '../models/work_models.dart';
 
 class PublicHolidayInfo {
@@ -129,23 +130,23 @@ class TaxMonthProjection {
 }
 
 class PayrollEngine2027 {
-  // 2027 Resmi Veriler & İstisnalar
-  static const double minWageGross2027 = 42966.00;
-  static const double minWageNet2027 = 36521.10;
-  static const double minWageDailyGross2027 = 1432.20;
-  static const double minWageHourlyGross2027 = 190.96;
-  static const double legalAnnualOvertimeLimit = 270.0;
-  static const double severanceCeiling2027 = 79500.0;
-  static const double dailyMealTaxExemption2027 = 382.0; // + %10 KDV vergiden müstesna
+  // Merkezi 2027 Mevzuat Sabitleri (Legislation2027Config tek kaynağından okunur)
+  static const double minWageGross2027 =
+      Legislation2027Config.minWageGross2027;
+  static const double minWageNet2027 = Legislation2027Config.minWageNet2027;
+  static const double minWageDailyGross2027 =
+      Legislation2027Config.minWageDailyGross2027;
+  static const double minWageHourlyGross2027 =
+      Legislation2027Config.minWageHourlyGross2027;
+  static const double legalAnnualOvertimeLimit =
+      Legislation2027Config.legalAnnualOvertimeLimit;
+  static const double severanceCeiling2027 =
+      Legislation2027Config.severanceCeiling2027;
+  static const double dailyMealTaxExemption2027 =
+      Legislation2027Config.dailyMealTaxExemption2027;
 
-  // 2027 Ücret Gelir Vergisi Dilimleri (TL)
-  static const List<(double limit, double rate)> taxBrackets2027 = [
-    (240000.0, 0.15),
-    (500000.0, 0.20),
-    (1900000.0, 0.27),
-    (6700000.0, 0.35),
-    (double.infinity, 0.40),
-  ];
+  static const List<(double limit, double rate)> taxBrackets2027 =
+      Legislation2027Config.taxBrackets2027;
 
   static const List<String> turkishMonths = [
     'Ocak',
@@ -162,42 +163,56 @@ class PayrollEngine2027 {
     'Aralık',
   ];
 
-  // 2027 Köprü İzin Fırsatları (Az izinle uzun tatil rehberi - viral içerik!)
+  // 2027 Köprü İzin Fırsatları (Gerçek 2027 takvim günleriyle tam uyumlu)
   static const List<BridgeHolidayOpportunity> bridgeOpportunities2027 = [
     BridgeHolidayOpportunity(
-      title: 'Ramazan Bayramı 9 Günlük Süper Köprü',
-      dateRange: '6 Mart Cmt – 14 Mart Paz',
-      annualLeaveNeededDays: 1.5,
-      totalVacationDays: 9,
-      tip: '8 Mart Pazartesi öğleden sonra arife! Sadece 8 Mart yarım gün + 12 Mart Cuma izin alarak 9 gün tatil yapabilirsin.',
-    ),
-    BridgeHolidayOpportunity(
-      title: '23 Nisan Bahar Kaçamağı',
-      dateRange: '23 Nisan Cum – 25 Nisan Paz',
+      title: 'Yılbaşı 3 Günlük Hafta Sonu',
+      dateRange: '1 Ocak Cuma – 3 Ocak Pazar',
       annualLeaveNeededDays: 0,
       totalVacationDays: 3,
-      tip: '23 Nisan Cuma gününe denk geliyor; sıfır izin harcayarak 3 gün kesintisiz tatil!',
+      tip: '1 Ocak 2027 Cuma gününe denk geliyor; sıfır izin kullanarak 3 gün kesintisiz dinlenme.',
     ),
     BridgeHolidayOpportunity(
-      title: 'Kurban Bayramı + 19 Mayıs 9 Gün Fırsatı',
-      dateRange: '15 Mayıs Cmt – 23 Mayıs Paz',
+      title: 'Ramazan Bayramı 9 Günlük Köprü',
+      dateRange: '6 Mart Cmt – 14 Mart Pazar',
+      annualLeaveNeededDays: 1.5,
+      totalVacationDays: 9,
+      tip: '8 Mart Pazartesi öğleden sonra arife, 9–11 Mart (Salı–Perşembe) bayram. 8 Mart yarım gün + 12 Mart Cuma (1,5 gün) izinle 9 gün tatil.',
+    ),
+    BridgeHolidayOpportunity(
+      title: '23 Nisan Bahar Hafta Sonu',
+      dateRange: '23 Nisan Cuma – 25 Nisan Pazar',
+      annualLeaveNeededDays: 0,
+      totalVacationDays: 3,
+      tip: '23 Nisan 2027 Cuma gününe denk geliyor; yıllık izin harcamadan 3 tam gün tatil.',
+    ),
+    BridgeHolidayOpportunity(
+      title: 'Kurban Bayramı + 19 Mayıs 9 Günlük Köprü',
+      dateRange: '15 Mayıs Cmt – 23 Mayıs Pazar',
       annualLeaveNeededDays: 2.0,
       totalVacationDays: 9,
-      tip: '20-21 Mayıs (Perşembe-Cuma) 2 gün izin bağlayarak tüm haftayı 9 güne tamamlayabilirsin.',
+      tip: '16–19 Mayıs (Pazar–Çarşamba) Kurban Bayramı ve 19 Mayıs. 20–21 Mayıs (Perşembe–Cuma) 2 gün izinle 9 gün tatil.',
     ),
     BridgeHolidayOpportunity(
       title: '15 Temmuz Yaz Köprüsü',
-      dateRange: '15 Temmuz Per – 18 Temmuz Paz',
+      dateRange: '15 Temmuz Per – 18 Temmuz Pazar',
       annualLeaveNeededDays: 1.0,
       totalVacationDays: 4,
-      tip: '16 Temmuz Cuma günü 1 gün yıllık izinle 4 günlük yaz molası.',
+      tip: '15 Temmuz 2027 Perşembe; 16 Temmuz Cuma günü 1 gün izin alarak 4 günlük yaz molası.',
+    ),
+    BridgeHolidayOpportunity(
+      title: '30 Ağustos Zafer Bayramı',
+      dateRange: '28 Ağustos Cmt – 30 Ağustos Pazartesi',
+      annualLeaveNeededDays: 0,
+      totalVacationDays: 3,
+      tip: '30 Ağustos 2027 Pazartesi; izin kullanmadan 3 gün hafta sonu birleşimi.',
     ),
     BridgeHolidayOpportunity(
       title: '29 Ekim Cumhuriyet Bayramı',
-      dateRange: '28 Ekim Per (Öğle) – 31 Ekim Paz',
+      dateRange: '28 Ekim Per (Öğle) – 31 Ekim Pazar',
       annualLeaveNeededDays: 0.5,
       totalVacationDays: 4,
-      tip: '28 Ekim Perşembe sabah yarım gün izinle 4 tam gün sonbahar tatili.',
+      tip: '28 Ekim Perşembe yarım gün arife, 29 Ekim Cuma bayram. 28 Ekim sabah yarım gün izinle 4 gün sonbahar tatili.',
     ),
   ];
 
@@ -432,8 +447,12 @@ class PayrollEngine2027 {
   }
 
   static double estimateGrossFromNetJanuary(double targetNet) {
+    if (targetNet <= 0 || targetNet.isNaN || targetNet.isInfinite) {
+      return 0.0;
+    }
     if (targetNet <= minWageNet2027) {
-      return (targetNet / 0.85).clamp(0, double.infinity);
+      return (targetNet / (1.0 - Legislation2027Config.totalWorkerPremiumRate))
+          .clamp(0.0, double.infinity);
     }
     double low = targetNet;
     double high = targetNet * 2.2;
@@ -485,47 +504,58 @@ class PayrollEngine2027 {
     double prevCumulativeEmployee,
     double prevCumulativeMinWage,
   ) {
-    final sgk = gross * 0.14;
-    final unemployment = gross * 0.01;
+    if (gross <= 0 || gross.isNaN || gross.isInfinite) return 0.0;
+    final sgk = gross * Legislation2027Config.sgkEmployeeRate;
+    final unemployment = gross * Legislation2027Config.unemploymentEmployeeRate;
     final taxBase = gross - sgk - unemployment;
 
     final rawIncomeTax =
         calculateProgressiveTax(prevCumulativeEmployee, taxBase);
-    final minWageTaxBase = minWageGross2027 * 0.85;
+    final minWageTaxBase =
+        minWageGross2027 * (1.0 - Legislation2027Config.totalWorkerPremiumRate);
     final minWageTaxExemption =
         calculateProgressiveTax(prevCumulativeMinWage, minWageTaxBase);
 
     final payableIncomeTax =
         (rawIncomeTax - minWageTaxExemption).clamp(0.0, double.infinity);
 
-    final rawStampTax = gross * 0.00759;
-    final minWageStampExemption = minWageGross2027 * 0.00759;
+    final rawStampTax = gross * Legislation2027Config.stampTaxRate;
+    final minWageStampExemption =
+        minWageGross2027 * Legislation2027Config.stampTaxRate;
     final payableStampTax =
         (rawStampTax - minWageStampExemption).clamp(0.0, double.infinity);
 
-    return gross - sgk - unemployment - payableIncomeTax - payableStampTax;
+    return (gross - sgk - unemployment - payableIncomeTax - payableStampTax)
+        .clamp(0.0, double.infinity);
   }
 
   static List<TaxMonthProjection> simulate12MonthTaxRadar({
     required double estimatedMonthlyGross,
   }) {
+    final safeGross =
+        (estimatedMonthlyGross.isNaN || estimatedMonthlyGross < 0)
+            ? 0.0
+            : estimatedMonthlyGross;
     final List<TaxMonthProjection> result = [];
     double cumEmp = 0;
     double cumMin = 0;
-    final minWageTaxBase = minWageGross2027 * 0.85;
+    final minWageTaxBase =
+        minWageGross2027 * (1.0 - Legislation2027Config.totalWorkerPremiumRate);
 
     for (int m = 1; m <= 12; m++) {
-      final sgk = estimatedMonthlyGross * 0.14;
-      final unemp = estimatedMonthlyGross * 0.01;
-      final taxBase = estimatedMonthlyGross - sgk - unemp;
+      final sgk = safeGross * Legislation2027Config.sgkEmployeeRate;
+      final unemp = safeGross * Legislation2027Config.unemploymentEmployeeRate;
+      final taxBase = safeGross - sgk - unemp;
 
       final rawTax = calculateProgressiveTax(cumEmp, taxBase);
       final exemptTax = calculateProgressiveTax(cumMin, minWageTaxBase);
       final payableTax = (rawTax - exemptTax).clamp(0.0, double.infinity);
 
-      final stamp = ((estimatedMonthlyGross - minWageGross2027) * 0.00759)
+      final stamp = ((safeGross - minWageGross2027) *
+              Legislation2027Config.stampTaxRate)
           .clamp(0.0, double.infinity);
-      final net = estimatedMonthlyGross - sgk - unemp - payableTax - stamp;
+      final net =
+          (safeGross - sgk - unemp - payableTax - stamp).clamp(0.0, double.infinity);
 
       cumEmp += taxBase;
       cumMin += minWageTaxBase;
@@ -534,7 +564,7 @@ class PayrollEngine2027 {
         TaxMonthProjection(
           month: m,
           monthName: turkishMonths[m - 1],
-          grossSalary: estimatedMonthlyGross,
+          grossSalary: safeGross,
           cumulativeTaxBase: cumEmp,
           bracketPercent: currentBracketPercent(cumEmp),
           incomeTaxAfterExemption: payableTax,

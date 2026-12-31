@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:share_plus/share_plus.dart';
 import '../models/work_models.dart';
 import '../services/payroll_engine_2027.dart';
+import '../services/safe_share_helper.dart';
 import '../state/app_controller.dart';
 import '../theme/app_themes.dart';
 import '../widgets/animated_effects.dart';
@@ -106,7 +106,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   }
                   final dayNum = idx - leadingEmpty + 1;
                   final date = DateTime(year, month, dayNum);
-                  return _buildSuperShiftDayCell(context, theme, date);
+                  return _buildColorBarDayCell(context, theme, date);
                 },
               ),
             ],
@@ -173,7 +173,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     );
   }
 
-  /// Shift Calendar (Global iOS/Android) tarzı Bugün / Sonraki Vardiya / Sonraki İzin Özeti
+  /// Bugün / Sonraki Vardiya / Sonraki İzin Özeti Kartı
   Widget _buildShiftCalendarGlanceHeader(AppThemePreset theme) {
     final ctrl = widget.controller;
     final t = ctrl.trEn;
@@ -243,8 +243,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
     );
   }
 
-  /// Supershift & Shift Calendar tarzı tam genişlik renkli etiket çubuklu gün hücresi
-  Widget _buildSuperShiftDayCell(
+  /// Tam genişlik renkli etiket çubuklu gün hücresi
+  Widget _buildColorBarDayCell(
       BuildContext context, AppThemePreset theme, DateTime date) {
     final ctrl = widget.controller;
     final key = PayrollEngine2027.formatDateKey(date);
@@ -324,7 +324,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   Icon(Icons.star_rounded, size: 10, color: theme.danger),
               ],
             ),
-            // Supershift tam genişlik renkli etiket çubuğu
+            // Tam genişlik renkli vardiya etiket çubuğu
             Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2.2),
@@ -581,8 +581,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  t('2027 Köprü İzin Planı (5 Gün İzin = 29 Gün Tatil)',
-                      '2027 Bridge Vacation Optimizer (5d Leave = 29d Off)'),
+                  t('2027 Köprü İzin Planı (5 Gün İzin = 32 Gün Tatil)',
+                      '2027 Bridge Vacation Optimizer (5d Leave = 32d Off)'),
                   style: TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 13.5,
@@ -624,9 +624,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: Text(
-                          '${b.annualLeaveNeededDays}G → ${b.totalVacationDays}G',
+                          '${b.annualLeaveNeededDays % 1 == 0 ? b.annualLeaveNeededDays.toInt().toString() : b.annualLeaveNeededDays.toString().replaceAll(".", ",")} Gün İzin → ${b.totalVacationDays} Gün',
                           style: TextStyle(
-                            fontSize: 10.5,
+                            fontSize: 10,
                             fontWeight: FontWeight.w900,
                             color: theme.primary,
                           ),
@@ -760,7 +760,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     );
   }
 
-  /// Shift Calendar (1. Görsel) & Supershift (4. Görsel) tarzı Pastel İkonlu İşlem & Takvim Aktarım Çekmecesi
+  /// Pastel İkonlu Diğer Araçlar & Takvim Aktarım Çekmecesi
   void _openShiftCalendarActionMenu(BuildContext context) {
     final ctrl = widget.controller;
     final theme = ctrl.currentTheme;
@@ -886,32 +886,28 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   onTap: () async {
                     Navigator.pop(ctx);
                     final downloaded = ctrl.downloadMonthIcsFile();
+                    String msg = t(
+                      'Dosyayı açarak tüm vardiyalarınızı Google veya Apple Takvim\'e tek tıkla ekleyebilirsiniz.',
+                      'Open the .ics file to add shifts to Google or Apple Calendar.',
+                    );
                     if (!downloaded) {
                       final ics = ctrl.exportMonthIcsForCalendar();
                       final bytes = Uint8List.fromList(utf8.encode(ics));
                       final fname =
                           'Vardiya_${monthName}_${ctrl.selectedYear}.ics';
-                      await SharePlus.instance.share(
-                        ShareParams(
-                          files: [
-                            XFile.fromData(
-                              bytes,
-                              mimeType: 'text/calendar',
-                              name: fname,
-                            ),
-                          ],
-                          text:
-                              '$monthName ${ctrl.selectedYear} Vardiya Takvimi (.ics)',
-                        ),
+                      final res = await SafeShareHelper.shareBytes(
+                        bytes: bytes,
+                        fileName: fname,
+                        mimeType: 'text/calendar',
+                        text:
+                            '$monthName ${ctrl.selectedYear} Vardiya Takvimi (.ics)',
                       );
+                      msg = res.message;
                     }
                     ctrl.dispatchRealNotification(
                       title: t('Takvim Dosyası (.ICS) Hazır',
                           'Calendar (.ICS) Exported'),
-                      body: t(
-                        'Dosyayı açarak tüm vardiyalarınızı Google veya Apple Takvim\'e tek tıkla ekleyebilirsiniz.',
-                        'Open the .ics file to add shifts to Google or Apple Calendar.',
-                      ),
+                      body: msg,
                     );
                   },
                 ),
@@ -927,7 +923,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   subtitle: t(
                       'Düzenli aylık özet metnini WhatsApp / Telegram\'a gönder',
                       'Send clean monthly roster summary via WhatsApp or chat'),
-                  onTap: () {
+                  onTap: () async {
                     Navigator.pop(ctx);
                     final isPro = ctrl.settings.hasActivePro;
                     final usedCredit = !isPro &&
@@ -936,14 +932,16 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       forceWatermarkFree: isPro || usedCredit,
                     );
                     Clipboard.setData(ClipboardData(text: txt));
-                    SharePlus.instance.share(ShareParams(text: txt));
+                    final res = await SafeShareHelper.shareText(
+                      text: txt,
+                      subject: '$monthName ${ctrl.selectedYear} Vardiya Planı',
+                    );
                     ctrl.dispatchRealNotification(
                       title: usedCredit
                           ? t('Filigransız Çizelge Paylaşıldı',
                               'Clean Roster Shared')
-                          : t('Vardiya Planı Kopyalandı', 'Roster Shared'),
-                      body: t('Düzenli aylık çizelge panoya da kopyalandı.',
-                          'Formatted monthly schedule copied to clipboard.'),
+                          : t('Vardiya Planı Hazır', 'Roster Ready'),
+                      body: res.message,
                     );
                   },
                 ),
@@ -999,8 +997,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   _brushKind == _BrushKind.inspect
                       ? t('Mod: Detay Düzenle (Güne dokunarak saat/prim gir veya fırça seç)',
                           'Mode: Inspect Day (Tap any day to edit hours/bonus, or pick a paint brush)')
-                      : t('SuperShift Boyama Fırçası Aktif — Günlere dokunarak seri boyayın:',
-                          'SuperShift Paint Brush Active — Tap calendar cells to paint rapidly:'),
+                      : t('Hızlı Boyama Fırçası Aktif — Günlere dokunarak seri boyayın:',
+                          'Quick Paint Brush Active — Tap calendar cells to paint rapidly:'),
                   style: TextStyle(
                     fontSize: 11.5,
                     fontWeight: FontWeight.w700,
@@ -1415,8 +1413,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
       ),
       (
         '4 Çalışma • 4 Dinlenme (Global 4-on-4-off)',
-        t('2 gündüz + 2 gece + 4 gün izin (SuperShift standardı)',
-            '2 Day + 2 Night + 4 Off global SuperShift pattern'),
+        t('2 gündüz + 2 gece + 4 gün izin (klasik vardiya döngüsü)',
+            '2 Day + 2 Night + 4 Off classic shift cycle'),
         [
           ShiftType.morning,
           ShiftType.morning,
@@ -1498,7 +1496,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     children: [
                       Text(
                         t('WhatsApp / Metinden Hızlı Döngü Aktar',
-                            'Quick Text Pattern Importer (WorkLog Style)'),
+                            'Quick Text Pattern Importer'),
                         style: TextStyle(
                           fontWeight: FontWeight.w800,
                           fontSize: 12.5,

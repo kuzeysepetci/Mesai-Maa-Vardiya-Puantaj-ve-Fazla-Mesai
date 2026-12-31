@@ -34,7 +34,7 @@ class AppController extends ChangeNotifier {
   int _accumulatedSeconds = 0;
   double _liveMultiplier = 1.5;
 
-  // Onay sinyali, Dynamic Island Bildirim durumu ve kampanya kontrolleri
+  // Onay sinyali, üst bildirim kapsülü, tema canlı önizleme ve kampanya kontrolleri
   int _celebrationSignal = 0;
   int _notificationSignal = 0;
   String? _lastNotificationTitle;
@@ -43,6 +43,8 @@ class AppController extends ChangeNotifier {
   bool _discountBannerDismissed = false;
   bool _sponsoredCardDismissed = false;
   int _advisorIndex = 0;
+  String? _previewThemeId;
+  Timer? _previewThemeTimer;
 
   UserSettings get settings => _settings;
 
@@ -81,7 +83,38 @@ class AppController extends ChangeNotifier {
   bool get isEnglish => _settings.languageCode == 'en';
   String trEn(String tr, String en) => isEnglish ? en : tr;
 
-  AppThemePreset get currentTheme => AppThemes.byId(_settings.themeId);
+  bool get isPreviewingProTheme =>
+      _previewThemeId != null && !_settings.hasActivePro;
+
+  AppThemePreset get currentTheme {
+    if (_previewThemeId != null) {
+      return AppThemes.byId(_previewThemeId!);
+    }
+    final preset = AppThemes.byId(_settings.themeId);
+    if (preset.isProTheme && !_settings.hasActivePro) {
+      return AppThemes.presets.first;
+    }
+    return preset;
+  }
+
+  /// Ücretsiz kullanıcıların Gece Siyahı (PRO) temasını 15 saniye boyunca canlı deneyimlemesini sağlar
+  void startProDarkThemePreview({int seconds = 15}) {
+    _previewThemeTimer?.cancel();
+    _previewThemeId = 'night_oled_dark';
+    notifyListeners();
+    _previewThemeTimer = Timer(Duration(seconds: seconds), () {
+      _previewThemeId = null;
+      notifyListeners();
+    });
+  }
+
+  void endThemePreview() {
+    _previewThemeTimer?.cancel();
+    if (_previewThemeId != null) {
+      _previewThemeId = null;
+      notifyListeners();
+    }
+  }
 
   int get liveElapsedSeconds {
     if (!_isClockRunning || _clockStartedAt == null) {
@@ -215,7 +248,7 @@ class AppController extends ChangeNotifier {
     });
   }
 
-  /// Gerçek Sistem Bildirimi (Windows / Chrome OS Bildirimi + Ses + Dynamic Island Üst Kapsül)
+  /// Gerçek Sistem Bildirimi (Masaüstü/Mobil Bildirim + Ses + Üst Bildirim Kapsülü)
   Future<bool> dispatchRealNotification({
     required String title,
     required String body,
@@ -376,7 +409,7 @@ class AppController extends ChangeNotifier {
     Map<String, double> updatedHistory = Map<String, double>.from(
       next.monthlySalaryHistory,
     );
-    // Maaşa zam geldiğinde veya güncellendiğinde önceki ayların saatlik/baz maaşını koru (Yevmiye 365 standardı)
+    // Maaşa zam geldiğinde veya güncellendiğinde önceki ayların saatlik/baz maaşını koru
     if (protectHistoryOnRaise &&
         (next.baseNetSalary - _settings.baseNetSalary).abs() >= 1.0) {
       for (int m = 1; m < _selectedMonth; m++) {
@@ -545,7 +578,7 @@ class AppController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Fotoğraftan / OCR metninden gün-gün vardiya çizelgesi ayrıştırıcı (Shift2Cal / WorkLog doğrulama motoru)
+  /// Fotoğraftan / OCR metninden gün-gün vardiya çizelgesi ayrıştırıcı motoru
   List<({int day, ShiftType shift, double overtime})> parseScheduleFromOcrText(
     String rawOcrText, {
     int? year,
@@ -1028,7 +1061,7 @@ class AppController extends ChangeNotifier {
     ));
   }
 
-  /// Shift Calendar & Shift It tarzı: Bugün, Sıradaki Vardiya, Sıradaki İzin ve Ay Dağılımı
+  /// Bugün, Sıradaki Vardiya, Sıradaki İzin ve Ay Dağılımı Özeti
   ({
     String greeting,
     ShiftType todayShift,
@@ -1135,7 +1168,7 @@ class AppController extends ChangeNotifier {
     );
   }
 
-  /// Supershift tarzı Google Takvim / Apple Takvim / Outlook uyumlu (.ICS) Dışa Aktarım
+  /// Google Takvim / Apple Takvim / Outlook uyumlu (.ICS) Dışa Aktarım
   String exportMonthIcsForCalendar() {
     final daysInMonth = DateTime(_selectedYear, _selectedMonth + 1, 0).day;
     final buf = StringBuffer();
@@ -1470,16 +1503,26 @@ class AppController extends ChangeNotifier {
 
     if (!cleanExport) {
       buffer.writeln(
-          'FİLİGRAN [STANDART SÜRÜM];Kuzey Studio • Mesai & Maaş 2027;Filigransız resmi muhasebe çıktısı için PRO pakete geçin;;;;;;');
+          'FİLİGRAN [ÜCRETSİZ ÖNİZLEME];Mesai & Maaş 2027 • Ücretsiz Önizleme;Filigransız resmi kurumsal çıktı için PRO pakete geçin veya ödüllü video izleyin;;;;;;');
       buffer.writeln('');
     }
 
+    final now = DateTime.now();
+    final createdDateStr =
+        '${now.day.toString().padLeft(2, "0")}.${now.month.toString().padLeft(2, "0")}.${now.year}';
+    final deptVal = _settings.department.trim().isEmpty
+        ? '-'
+        : _settings.department.trim().replaceAll(';', ',');
+    final empIdVal = _settings.employeeId.trim().isEmpty
+        ? '-'
+        : _settings.employeeId.trim().replaceAll(';', ',');
+
     buffer.writeln(
-        'AYLIK KURUMSAL PUANTAJ VE FAZLA MESAİ CETVELİ;$monthName $_selectedYear;;;;;;;');
+        'AYLIK PUANTAJ VE BORDRO ÖZETİ;$monthName $_selectedYear;Oluşturma Tarihi;$createdDateStr;;;;;');
     buffer.writeln(
-        'Personel;${_settings.fullName};İş Yeri;${_settings.activeWorkplace.name};Meslek Grubu;${_settings.occupation.label};Saatlik Net;${hourly.toStringAsFixed(2)} TL;');
+        'Ad Soyad;${_settings.fullName.replaceAll(";", ",")};Departman;$deptVal;Sicil No;$empIdVal;İş Yeri;${_settings.activeWorkplace.name.replaceAll(";", ",")};');
     buffer.writeln(
-        'Dönem;${PayrollEngine2027.formatDateKey(summary.periodStart)} / ${PayrollEngine2027.formatDateKey(summary.periodEnd)};Çalışılan Gün;${summary.workedDays};Gece Vardiyası;${summary.nightShiftCount};Otomatik Mola;${_settings.autoDeductBreakMinutes} dk;');
+        'Meslek Grubu;${_settings.occupation.label};Dönem;${PayrollEngine2027.formatDateKey(summary.periodStart)} / ${PayrollEngine2027.formatDateKey(summary.periodEnd)};Fiili Gün;${summary.workedDays};Saatlik Net;${hourly.toStringAsFixed(2)} TL;');
     buffer.writeln('');
     buffer.writeln(
         'Tarih;Gün;Vardiya;Fazla Mesai (Saat);Katsayı;Mesai Hakedişi (TL);Ek Prim (TL);Resmi Tatil (UBGT);Açıklama / Not');
@@ -1522,7 +1565,11 @@ class AppController extends ChangeNotifier {
     if (!cleanExport) {
       buffer.writeln('');
       buffer.writeln(
-          'FİLİGRAN;Bu Excel tablosu Kuzey Studio Mesai & Maaş 2027 Standart sürümüyle oluşturuldu. PRO ile filigransız kurumsal çıktı alabilirsiniz.;;;;;;;');
+          'FİLİGRAN;Mesai & Maaş 2027 • Ücretsiz Önizleme. Bilgilendirme amaçlı tahmini hesaptır.;;;;;;;');
+    } else {
+      buffer.writeln('');
+      buffer.writeln(
+          'Çalışan İmzası;______________________;İK / Birim Onayı;______________________;Not;Bilgilendirme amaçlı tahmini hesaptır.;;;');
     }
     return buffer.toString();
   }
@@ -1599,6 +1646,7 @@ class AppController extends ChangeNotifier {
   void dispose() {
     _liveTimer?.cancel();
     _scheduledAlarmTimer?.cancel();
+    _previewThemeTimer?.cancel();
     super.dispose();
   }
 }

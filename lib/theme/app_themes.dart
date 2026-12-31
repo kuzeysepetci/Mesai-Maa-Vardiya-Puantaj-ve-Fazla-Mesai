@@ -5,7 +5,6 @@ class AppThemePreset {
   final String id;
   final String name;
   final String subtitle;
-  final String inspiredBy;
   final bool isDark;
   final bool isProTheme;
   final Color background;
@@ -24,7 +23,6 @@ class AppThemePreset {
     required this.id,
     required this.name,
     required this.subtitle,
-    required this.inspiredBy,
     required this.isDark,
     this.isProTheme = false,
     required this.background,
@@ -150,9 +148,8 @@ class AppThemes {
   static const List<AppThemePreset> presets = [
     AppThemePreset(
       id: 'corporate_bank_light',
-      name: 'Klasik Banka Beyaz',
-      subtitle: 'Ferah buz-beyazı Bento kartları, safir-zümrüt netlik',
-      inspiredBy: 'My Work Shift Planner / Wise / iOS',
+      name: 'Klasik Beyaz',
+      subtitle: 'Ferah kurumsal beyaz görünüm ve yüksek okunabilirlik',
       isDark: false,
       background: Color(0xFFEEF4FF),
       surface: Color(0xFFFFFFFF),
@@ -167,41 +164,22 @@ class AppThemes {
       heroGradient: [Color(0xFF08203E), Color(0xFF0D4177), Color(0xFF0B5864)],
     ),
     AppThemePreset(
-      id: 'private_banking_dark',
-      name: 'Revolut Obsidian',
-      subtitle: 'Aurora cam derinliği, elektrik zümrüt ve şampanya altın',
-      inspiredBy: 'Revolut Ultra / Copilot Money',
-      isDark: true,
-      background: Color(0xFF050811),
-      surface: Color(0xFF0E1525),
-      surfaceAlt: Color(0xFF162034),
-      primary: Color(0xFF10E898),
-      secondary: Color(0xFFF5B942),
-      accent: Color(0xFF38BDF8),
-      danger: Color(0xFFF43F5E),
-      textPrimary: Color(0xFFF8FAFC),
-      textSecondary: Color(0xFF94A3B8),
-      cardBorder: Color(0xFF23324D),
-      heroGradient: [Color(0xFF0B2928), Color(0xFF0E1D36), Color(0xFF1A1B3A)],
-    ),
-    AppThemePreset(
-      id: 'supershift_graphite',
-      name: 'SuperShift Titanium',
-      subtitle: 'Gece vardiyası için titanyum mavi-antrasit OLED cam dokusu',
-      inspiredBy: 'SuperShift iOS / Linear Dark',
+      id: 'night_oled_dark',
+      name: 'Gece Siyahı',
+      subtitle: 'OLED dostu kurumsal koyu tema ve yüksek kontrast',
       isDark: true,
       isProTheme: true,
-      background: Color(0xFF0B0E14),
-      surface: Color(0xFF141923),
-      surfaceAlt: Color(0xFF1D2432),
+      background: Color(0xFF0B0F14),
+      surface: Color(0xFF141A22),
+      surfaceAlt: Color(0xFF1B2330),
       primary: Color(0xFF38BDF8),
-      secondary: Color(0xFFFBBF24),
-      accent: Color(0xFF34D399),
+      secondary: Color(0xFFF59E0B),
+      accent: Color(0xFF10B981),
       danger: Color(0xFFFB7185),
-      textPrimary: Color(0xFFF3F4F6),
-      textSecondary: Color(0xFF9CA3AF),
-      cardBorder: Color(0xFF2B3548),
-      heroGradient: [Color(0xFF0F243C), Color(0xFF141E30), Color(0xFF1E293B)],
+      textPrimary: Color(0xFFF8FAFC),
+      textSecondary: Color(0xFF94A3B8),
+      cardBorder: Color(0xFF1F2937),
+      heroGradient: [Color(0xFF0F2035), Color(0xFF13263E), Color(0xFF0F172A)],
     ),
   ];
 
@@ -213,7 +191,7 @@ class AppThemes {
   }
 }
 
-/// Global iOS 18 / Copilot Money tarzı Buzlu Cam & Hover Işıltılı Bento Kartı
+/// Kurumsal Buzlu Cam & Hover Işıltılı Modüler Kart Bileşeni
 class StyledCard extends StatefulWidget {
   final Widget child;
   final AppThemePreset theme;
@@ -354,7 +332,7 @@ class _StyledCardState extends State<StyledCard> {
   }
 }
 
-/// iOS 26 / My Work Shift Planner tarzı Yüzen Buzlu Cam Oval Kapsüllü Alt Menü
+/// Yüzen Buzlu Cam Oval Kapsüllü Alt Menü Bileşeni
 class FloatingGlassNavBar extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onSelected;

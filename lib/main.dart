@@ -485,11 +485,80 @@ class _MainShellPageState extends State<MainShellPage> {
               ),
             ),
           ),
-          body: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 240),
-            switchInCurve: Curves.easeOutCubic,
-            switchOutCurve: Curves.easeInCubic,
-            child: pages[_tabIndex],
+          body: Column(
+            children: [
+              if (ctrl.isPreviewingProTheme)
+                Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: theme.primary.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: theme.primary.withValues(alpha: 0.45),
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.dark_mode_rounded,
+                          size: 16, color: theme.primary),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          t('Gece Siyahı (PRO Canlı Önizleme)',
+                              'Night Black (PRO Live Preview)'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w800,
+                            color: theme.textPrimary,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                        ),
+                        onPressed: () {
+                          ctrl.endThemePreview();
+                          showProPaywallModal(
+                            context,
+                            ctrl,
+                            contextTitle: 'Gece Siyahı (OLED) Tema',
+                            contextBenefit:
+                                'Gece vardiyalarında gözünü yormayan, yüksek kontrastlı kurumsal OLED koyu temayı PRO ile kalıcı aç.',
+                          );
+                        },
+                        child: Text(
+                          t('PRO Aç', 'Unlock PRO'),
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w900,
+                            color: theme.primary,
+                          ),
+                        ),
+                      ),
+                      InkWell(
+                        onTap: ctrl.endThemePreview,
+                        child: Icon(Icons.close_rounded,
+                            size: 16, color: theme.textSecondary),
+                      ),
+                    ],
+                  ),
+                ),
+              Expanded(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 240),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  child: pages[_tabIndex],
+                ),
+              ),
+            ],
           ),
           bottomNavigationBar: SafeArea(
             top: false,
@@ -659,9 +728,9 @@ class _MainShellPageState extends State<MainShellPage> {
                 menuTile(
                   icon: Icons.widgets_rounded,
                   col: const Color(0xFF6366F1),
-                  title: t('Global Widget Galerisi & Düzen',
+                  title: t('Widget Galerisi & Ekran Düzeni',
                       'Widget Gallery & Layout'),
-                  sub: t('Shift+ 4\'lü telefon widgetları ve özet kutuları',
+                  sub: t('Ana ekran telefon widgetları ve özet kutuları',
                       'Customize phone widgets and dashboard modules'),
                   onTap: () {
                     Navigator.pop(ctx);

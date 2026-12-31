@@ -175,7 +175,7 @@ class DashboardScreen extends StatelessWidget {
                 ],
                 if (controller.settings.isWidgetEnabled('gauges')) ...[
                   const SizedBox(height: 14),
-                  // GLOBAL BENTO SATIR 2: 4'lü Modüler Bento Widget Izgarası (Copilot Money / Apple Wallet Stili)
+                  // MODÜLER GÖSTERGE SATIRI: 4'lü Finansal & Yasal Sınır Izgarası
                   StaggeredReveal(
                     index: 5,
                     child: isWideBento
@@ -539,7 +539,7 @@ class DashboardScreen extends StatelessWidget {
     );
   }
 
-  /// Revolut Metal / Apple Card 3B Eğimli & Fırçalanmış Çipli Ana Maaş Kartı
+  /// 3B Eğimli & Fırçalanmış Çipli Ana Maaş Kartı
   Widget _build3DMetallicPayrollCard(
     BuildContext context, {
     required AppThemePreset theme,
@@ -1231,8 +1231,7 @@ class DashboardScreen extends StatelessWidget {
     );
   }
 
-  /// 2. Görsel (My Work Shift Planner) birebir uyarlaması:
-  /// Ferah "Bugün Çalışıyorsun" (canlı bitiş geri sayımı + 3 sütun ince çizgi) + 2×2 tam oval beyaz kapsül "Hızlı İşlemler"
+  /// Ferah "Bugün Çalışıyorsun" (canlı bitiş geri sayımı + 3 sütun) + 2×2 oval kapsül "Hızlı İşlemler"
   Widget _buildGlobalGlanceStatusStrip(
       BuildContext context, AppThemePreset theme) {
     final t = controller.trEn;
