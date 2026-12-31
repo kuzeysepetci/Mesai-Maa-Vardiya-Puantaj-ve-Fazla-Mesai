@@ -296,7 +296,16 @@ class RollingCurrencyText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (masked) {
-      return Text('$prefix₺ ••••••$suffix', style: style);
+      return FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Text(
+          '$prefix₺ ••••••$suffix',
+          maxLines: 1,
+          softWrap: false,
+          style: style,
+        ),
+      );
     }
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(end: value),
@@ -304,9 +313,15 @@ class RollingCurrencyText extends StatelessWidget {
       curve: Curves.easeOutCubic,
       builder: (context, animatedVal, _) {
         final formatted = formatTL(animatedVal, decimals: decimals);
-        return Text(
-          '$prefix$formatted$suffix',
-          style: style,
+        return FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            '$prefix$formatted$suffix',
+            maxLines: 1,
+            softWrap: false,
+            style: style,
+          ),
         );
       },
     );

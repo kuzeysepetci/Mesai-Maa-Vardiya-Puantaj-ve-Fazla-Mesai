@@ -102,7 +102,7 @@ class MonetizationService {
     }
     if (!_storeAvailable) {
       _onStatusMessage?.call(
-        'Google Play mağaza bağlantısı kurulamadı. Lütfen internetinizi kontrol edin.',
+        'Satın alma yalnızca Google Play üzerinden kurulan sürümde aktiftir. Google Play bağlantınızı kontrol edin.',
       );
       return true;
     }
@@ -119,7 +119,7 @@ class MonetizationService {
 
     if (product == null) {
       _onStatusMessage?.call(
-        'Ürün ($productId) Play Console\'da henüz aktif değil. Kapalı test yayınından sonra otomatik görünecektir.',
+        'Satın alma yalnızca Google Play üzerinden kurulan sürümde aktiftir ($productId mağazada henüz eşleşmedi).',
       );
       return true;
     }
@@ -199,76 +199,119 @@ class MonetizationService {
   }
 
   // ── ADMOB ÖDÜLLÜ VİDEO (+1 TEK SEFERLİK FİLİGRANSIZ ÇIKTI HAKKI) ────────────
-  void _preloadRewardedAd() {
-    if (!MonetizationConfig.isMobilePlatform) return;
-    RewardedAd.load(
-      adUnitId: MonetizationConfig.rewardedAdUnitId,
-      request: const AdRequest(),
-      rewardedAdLoadCallback: RewardedAdLoadCallback(
-        onAdLoaded: (ad) {
-          _rewardedAd = ad;
-        },
-        onAdFailedToLoad: (err) {
-          _rewardedAd = null;
-          debugPrint('RewardedAd failed to load: ${err.message}');
-        },
-      ),
-    );
+  bool _rewardedLoading = false;
+
+  /// Ekstre veya Ayarlar açıldığında ödüllü videoyu arka planda önceden hazırlar.
+  void ensureRewardedAdPreloaded() {
+    if (!MonetizationConfig.isMobilePlatform || !adMobReady.value) return;
+    if (_rewardedAd != null || _rewardedLoading) return;
+    _preloadRewardedAd();
   }
 
-  /// Mobilde gerçek AdMob Ödüllü Video oynatır; henüz yüklenmemişse 5 sn aktif bekler.
+  void _preloadRewardedAd() {
+    if (!MonetizationConfig.isMobilePlatform || _rewardedLoading) return;
+    _rewardedLoading = true;
+    try {
+      RewardedAd.load(
+        adUnitId: MonetizationConfig.rewardedAdUnitId,
+        request: const AdRequest(),
+        rewardedAdLoadCallback: RewardedAdLoadCallback(
+          onAdLoaded: (ad) {
+            _rewardedLoading = false;
+            _rewardedAd = ad;
+          },
+          onAdFailedToLoad: (err) {
+            _rewardedLoading = false;
+            _rewardedAd = null;
+            debugPrint('RewardedAd failed to load: ${err.message}');
+          },
+        ),
+      );
+    } catch (e) {
+      _rewardedLoading = false;
+      debugPrint('RewardedAd preload skipped: $e');
+    }
+  }
+
+  /// Mobilde gerçek AdMob Ödüllü Video oynatır; yalnızca onUserEarnedReward ile hak verir.
   /// Web/Masaüstü önizlemede [false] döner.
   Future<bool> showRewardedProAd({required VoidCallback onRewardEarned}) async {
     if (!MonetizationConfig.isMobilePlatform) {
       return false;
     }
+    if (!adMobReady.value) {
+      try {
+        await MobileAds.instance.initialize();
+        adMobReady.value = true;
+      } catch (_) {
+        _onStatusMessage?.call(
+          'Reklam hazırlanıyor, birkaç saniye sonra tekrar deneyin.',
+        );
+        return true;
+      }
+    }
     RewardedAd? ad = _rewardedAd;
     if (ad == null) {
-      _onStatusMessage?.call('Ödüllü reklam yükleniyor, lütfen bekleyin...');
+      _onStatusMessage?.call('Ödüllü reklam hazırlanıyor...');
       final completer = Completer<RewardedAd?>();
-      RewardedAd.load(
-        adUnitId: MonetizationConfig.rewardedAdUnitId,
-        request: const AdRequest(),
-        rewardedAdLoadCallback: RewardedAdLoadCallback(
-          onAdLoaded: (loadedAd) {
-            if (!completer.isCompleted) completer.complete(loadedAd);
-          },
-          onAdFailedToLoad: (err) {
-            debugPrint('On-demand RewardedAd failed: ${err.message}');
-            if (!completer.isCompleted) completer.complete(null);
-          },
-        ),
-      );
-      ad = await completer.future.timeout(
-        const Duration(seconds: 6),
-        onTimeout: () => null,
-      );
+      try {
+        RewardedAd.load(
+          adUnitId: MonetizationConfig.rewardedAdUnitId,
+          request: const AdRequest(),
+          rewardedAdLoadCallback: RewardedAdLoadCallback(
+            onAdLoaded: (loadedAd) {
+              if (!completer.isCompleted) completer.complete(loadedAd);
+            },
+            onAdFailedToLoad: (err) {
+              debugPrint('On-demand RewardedAd failed: ${err.message}');
+              if (!completer.isCompleted) completer.complete(null);
+            },
+          ),
+        );
+        ad = await completer.future.timeout(
+          const Duration(seconds: 6),
+          onTimeout: () => null,
+        );
+      } catch (_) {
+        ad = null;
+      }
     }
 
     if (ad == null) {
       _preloadRewardedAd();
       _onStatusMessage?.call(
-        'Reklam şu an yüklenemedi. İnternet bağlantınızı kontrol edip tekrar deneyin.',
+        'Reklam hazırlanıyor, birkaç saniye sonra tekrar deneyin.',
       );
       return true;
     }
 
     _rewardedAd = null;
-    ad.fullScreenContentCallback = FullScreenContentCallback(
-      onAdDismissedFullScreenContent: (a) {
-        a.dispose();
-        _preloadRewardedAd();
-      },
-      onAdFailedToShowFullScreenContent: (a, err) {
-        a.dispose();
-        _preloadRewardedAd();
-      },
-    );
-    await ad.show(
-      onUserEarnedReward: (AdWithoutView _, RewardItem _) {
-        onRewardEarned();
-      },
-    );
+    try {
+      ad.fullScreenContentCallback = FullScreenContentCallback(
+        onAdDismissedFullScreenContent: (a) {
+          a.dispose();
+          _preloadRewardedAd();
+        },
+        onAdFailedToShowFullScreenContent: (a, err) {
+          a.dispose();
+          _preloadRewardedAd();
+          _onStatusMessage?.call(
+            'Reklam hazırlanıyor, birkaç saniye sonra tekrar deneyin.',
+          );
+        },
+      );
+      await ad.show(
+        onUserEarnedReward: (AdWithoutView _, RewardItem _) {
+          onRewardEarned();
+        },
+      );
+    } catch (e) {
+      debugPrint('RewardedAd show error: $e');
+      _preloadRewardedAd();
+      _onStatusMessage?.call(
+        'Reklam hazırlanıyor, birkaç saniye sonra tekrar deneyin.',
+      );
+    }
     return true;
   }
 

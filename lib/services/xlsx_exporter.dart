@@ -103,9 +103,18 @@ class XlsxExporter {
       _cellStr(r1, 2, 'Belge No: $docCode', style: 1),
     ], height: 28);
 
+    final formalName = (settings.fullName.trim().isEmpty ||
+            settings.fullName.trim().toLowerCase() == 'çalışan profili')
+        ? '__________________'
+        : settings.fullName.trim();
+    final formalWp = (settings.activeWorkplace.name.trim().isEmpty ||
+            settings.activeWorkplace.name.trim().toLowerCase() == 'ana iş yerim')
+        ? '__________________'
+        : settings.activeWorkplace.name.trim();
+
     addRow1([
       _cellStr(r1, 0, 'Çalışan / Ad Soyad', style: 3),
-      _cellStr(r1, 1, settings.fullName, style: 0),
+      _cellStr(r1, 1, formalName, style: 0),
       _cellStr(r1, 2, 'Düzenleme: $createdDate', style: 0),
     ]);
     addRow1([
@@ -119,7 +128,7 @@ class XlsxExporter {
         r1,
         1,
         [
-          settings.activeWorkplace.name,
+          formalWp,
           if (settings.department.trim().isNotEmpty) settings.department.trim(),
           if (settings.employeeId.trim().isNotEmpty)
             'Sicil: ${settings.employeeId.trim()}',

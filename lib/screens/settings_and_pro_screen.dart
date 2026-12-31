@@ -44,6 +44,7 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
     super.initState();
     _syncControllersFromSettings();
     widget.controller.addListener(_onExternalControllerChanged);
+    MonetizationService.instance.ensureRewardedAdPreloaded();
   }
 
   void _onExternalControllerChanged() {
@@ -1552,7 +1553,7 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                     ),
                   ),
                   child: const Text(
-                    '%60 İNDİRİM',
+                    '%70 AVANTAJ',
                     style: TextStyle(
                       color: Color(0xFF6EE7B7),
                       fontSize: 10,
@@ -1565,8 +1566,8 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
           const SizedBox(height: 10),
           Text(
             s.hasActivePro
-                ? 'Reklamsız kullanım, muhasebe Excel çıktısı, resmi İK inceleme dilekçesi ve çoklu iş yeri kasası aktif.'
-                : 'Yıllık pakette 399,99 ₺ yerine 159,99 ₺/yıl (aylık 13,30 ₺) ile Excel muhasebe tablosu, tam vergi projeksiyonu ve İK itiraz dilekçesini açın.',
+                ? 'Reklamsız kullanım, 2 sekmeli Excel (.xlsx), 12 aylık toplu rapor, İK dilekçesi ve çoklu iş yeri kasası aktif.'
+                : 'Yıllık PRO • 159,99 ₺/yıl (Aylık sadece 13,30 ₺ • Aylık pakete göre %70 avantaj). Sınırsız filigransız PDF/Excel/PNG ve 12 aylık vergi radarını açın.',
             style: TextStyle(
               color: Colors.white.withValues(alpha: 0.86),
               fontSize: 12.5,
@@ -1594,7 +1595,7 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                   icon: const Icon(Icons.workspace_premium_rounded,
                       size: 17, color: Color(0xFF0B4F9F)),
                   label: const Text(
-                    'İndirimli Paketleri İncele',
+                    'PRO Paketleri İncele',
                     style: TextStyle(
                       fontWeight: FontWeight.w900,
                       fontSize: 12.5,
@@ -1623,6 +1624,23 @@ class _SettingsAndProScreenState extends State<SettingsAndProScreen> {
                         : 'Ödüllü Video (+1 Temiz Çıktı)',
                     style: const TextStyle(
                         fontWeight: FontWeight.w700, fontSize: 12),
+                  ),
+                ),
+                TextButton.icon(
+                  style: TextButton.styleFrom(
+                    foregroundColor: Colors.white70,
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 8, vertical: 6),
+                  ),
+                  onPressed: () async {
+                    await MonetizationService.instance.restorePurchases();
+                  },
+                  icon: const Icon(Icons.restore_rounded, size: 15),
+                  label: const Text(
+                    'Satın Alımları Geri Yükle',
+                    style: TextStyle(
+                        fontWeight: FontWeight.w700, fontSize: 11.2),
                   ),
                 ),
               ],
@@ -1743,8 +1761,8 @@ void showProPaywallModal(
               'Yıllık PRO Paket',
               mSvc.localizedPriceFor(
                   MonetizationConfig.productIdYearly, '159,99 ₺ / yıl'),
-              '399,99 ₺',
-              'Aylık 13,30 ₺ • 3 Gün Ücretsiz Dene',
+              '',
+              'Aylık sadece 13,30 ₺ • Aylık pakete göre %70 avantaj • 3 Gün Ücretsiz Dene',
               'EN AVANTAJLI'
             ),
             (
@@ -1770,8 +1788,8 @@ void showProPaywallModal(
               'Ömür Boyu PRO Lisans',
               mSvc.localizedPriceFor(
                   MonetizationConfig.productIdLifetime, '449,99 ₺'),
-              '899,99 ₺',
-              'Tek seferlik ödeme • Sonsuza dek reklamsız tam erişim',
+              '',
+              'Tek seferlik ödeme • Yenileme yok, sonsuza dek reklamsız tam erişim',
               'ÖMÜR BOYU'
             ),
           ];
@@ -1821,9 +1839,20 @@ void showProPaywallModal(
             );
           }
 
-          return Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
-            child: SingleChildScrollView(
+          return SafeArea(
+            top: false,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(ctx).size.height * 0.92,
+              ),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  14,
+                  20,
+                  MediaQuery.of(ctx).viewPadding.bottom + 18,
+                ),
+                child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -2248,6 +2277,8 @@ void showProPaywallModal(
                   ),
                 ],
               ),
+            ),
+            ),
             ),
           );
         },

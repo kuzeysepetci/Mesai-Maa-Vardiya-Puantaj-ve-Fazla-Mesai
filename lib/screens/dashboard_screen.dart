@@ -999,7 +999,7 @@ class DashboardScreen extends StatelessWidget {
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
-              t('%60 İNDİRİM', '60% OFF'),
+              t('%70 AVANTAJ', '70% VALUE'),
               style: TextStyle(
                 fontSize: 10.5,
                 fontWeight: FontWeight.w900,
@@ -1013,8 +1013,8 @@ class DashboardScreen extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  t('2027 Lansman Kampanyası • Yıllık PRO 159,99 ₺',
-                      '2027 Launch Offer • Annual PRO 159.99 ₺'),
+                  t('Yıllık PRO • 159,99 ₺/yıl',
+                      'Annual PRO • 159.99 ₺/year'),
                   style: TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 12.5,
@@ -1022,8 +1022,8 @@ class DashboardScreen extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  t('399 ₺ yerine aylık 13,30 ₺\'ye tam bordro denetimi, Excel ve çoklu hesap.',
-                      'Unlock full payslip audit, Excel export, and multi-job accounts.'),
+                  t('Aylık sadece 13,30 ₺ • Aylık pakete göre %70 avantajla sınırsız resmi çıktı ve 12 aylık vergi radarı.',
+                      'Only 13.30 ₺/mo • 70% savings vs monthly plan for clean exports & 12-month tax radar.'),
                   style: TextStyle(fontSize: 11, color: theme.textSecondary),
                 ),
               ],
@@ -1582,7 +1582,7 @@ class DashboardScreen extends StatelessWidget {
                   Expanded(
                     child: quickPillBtn(
                       icon: Icons.add_rounded,
-                      label: t('+2s Mesai Ekle', 'Add Shift'),
+                      label: t('+2s Mesai', '+2h OT'),
                       onTap: () =>
                           controller.quickAddOvertimeToActiveDay(2.0),
                     ),
@@ -1591,7 +1591,7 @@ class DashboardScreen extends StatelessWidget {
                   Expanded(
                     child: quickPillBtn(
                       icon: Icons.document_scanner_outlined,
-                      label: t('Foto Tara (BETA)', 'Scan (BETA)'),
+                      label: t('Foto Tara', 'Scan Photo'),
                       onTap: () => showPhotoRosterOcrSheet(context, controller),
                     ),
                   ),

@@ -811,9 +811,16 @@ class _CalendarScreenState extends State<CalendarScreen> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
       ),
       builder: (ctx) {
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
-          child: SingleChildScrollView(
+        return SafeArea(
+          top: false,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              18,
+              12,
+              18,
+              MediaQuery.of(ctx).viewPadding.bottom + 20,
+            ),
+            child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -969,6 +976,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 ),
               ],
             ),
+          ),
           ),
         );
       },

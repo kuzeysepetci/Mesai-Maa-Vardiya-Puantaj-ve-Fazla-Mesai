@@ -588,7 +588,7 @@ class _TaxAnalyticsScreenState extends State<TaxAnalyticsScreen> {
                           ),
                           icon: const Icon(Icons.lock_open_rounded, size: 16),
                           label: const Text(
-                            'Resmi İK Dilekçesini Oluştur (PRO • %60 İndirim)',
+                            'Resmi İK Dilekçesini Oluştur (PRO)',
                             style: TextStyle(
                                 fontWeight: FontWeight.w900, fontSize: 12),
                           ),

@@ -411,7 +411,7 @@ class _MainShellPageState extends State<MainShellPage> {
         isDark: theme.isDark,
         child: Scaffold(
           backgroundColor: Colors.transparent,
-          extendBody: true,
+          extendBody: false,
           appBar: PreferredSize(
             preferredSize: const Size.fromHeight(62),
             child: SafeArea(
@@ -436,48 +436,20 @@ class _MainShellPageState extends State<MainShellPage> {
                             mainAxisAlignment: MainAxisAlignment.center,
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Row(
-                                children: [
-                                  Flexible(
-                                    child: Text(
-                                      t('Mesai & Maaş', 'Shift & Pay Vault'),
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w900,
-                                        letterSpacing: -0.3,
-                                        color: theme.textPrimary,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 5.5, vertical: 1.5),
-                                    decoration: BoxDecoration(
-                                      color: theme.secondary
-                                          .withValues(alpha: 0.14),
-                                      borderRadius: BorderRadius.circular(5),
-                                      border: Border.all(
-                                        color: theme.secondary
-                                            .withValues(alpha: 0.36),
-                                        width: 0.8,
-                                      ),
-                                    ),
-                                    child: Text(
-                                      'KUZEY STUDIO',
-                                      style: TextStyle(
-                                        fontSize: 8,
-                                        fontWeight: FontWeight.w900,
-                                        letterSpacing: 0.5,
-                                        color: theme.secondary,
-                                      ),
-                                    ),
-                                  ),
-                                ],
+                              Text(
+                                t('Mesai & Maaş', 'Shift & Pay Vault'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 16.5,
+                                  fontWeight: FontWeight.w900,
+                                  letterSpacing: -0.3,
+                                  color: theme.textPrimary,
+                                ),
                               ),
                               Text(
                                 '${ctrl.settings.activeWorkplace.name} • ${t("2027 Bordro", "2027 Payroll")}',
+                                maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   fontSize: 10.5,
@@ -620,51 +592,67 @@ class _MainShellPageState extends State<MainShellPage> {
               ),
             ],
           ),
-          bottomNavigationBar: SafeArea(
-            top: false,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (!ctrl.settings.isAdFree)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
-                    child: RealAdBannerWidget(
-                      webFallback: const SizedBox.shrink(),
-                    ),
-                  ),
-                FloatingGlassNavBar(
-                  selectedIndex: _tabIndex,
-                  onSelected: _selectTab,
-                  theme: theme,
-                  items: [
-                    (
-                      Icons.account_balance_wallet_outlined,
-                      Icons.account_balance_wallet_rounded,
-                      t('Özet', 'Overview'),
-                    ),
-                    (
-                      Icons.calendar_month_outlined,
-                      Icons.calendar_month_rounded,
-                      t('Vardiya', 'Roster'),
-                    ),
-                    (
-                      Icons.bar_chart_outlined,
-                      Icons.bar_chart_rounded,
-                      t('Bordro', 'Payroll'),
-                    ),
-                    (
-                      Icons.description_outlined,
-                      Icons.description_rounded,
-                      t('Ekstre', 'Statements'),
-                    ),
-                    (
-                      Icons.tune_outlined,
-                      Icons.tune_rounded,
-                      t('Ayarlar', 'Settings'),
-                    ),
-                  ],
+          // Sabit, katı arka planlı alt konteyner: AdMob Banner + Navigasyon Barı
+          // İçerik asla reklamın arkasına sızmaz (AdMob politikasına %100 uyumlu)
+          bottomNavigationBar: DecoratedBox(
+            decoration: BoxDecoration(
+              color: theme.surface,
+              border: Border(
+                top: BorderSide(
+                  color: theme.cardBorder,
+                  width: 0.9,
                 ),
-              ],
+              ),
+            ),
+            child: SafeArea(
+              top: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (!ctrl.settings.isAdFree)
+                    Container(
+                      width: double.infinity,
+                      color: theme.surface,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      child: RealAdBannerWidget(
+                        webFallback: const SizedBox.shrink(),
+                      ),
+                    ),
+                  FloatingGlassNavBar(
+                    selectedIndex: _tabIndex,
+                    onSelected: _selectTab,
+                    theme: theme,
+                    items: [
+                      (
+                        Icons.account_balance_wallet_outlined,
+                        Icons.account_balance_wallet_rounded,
+                        t('Özet', 'Overview'),
+                      ),
+                      (
+                        Icons.calendar_month_outlined,
+                        Icons.calendar_month_rounded,
+                        t('Vardiya', 'Roster'),
+                      ),
+                      (
+                        Icons.bar_chart_outlined,
+                        Icons.bar_chart_rounded,
+                        t('Bordro', 'Payroll'),
+                      ),
+                      (
+                        Icons.description_outlined,
+                        Icons.description_rounded,
+                        t('Ekstre', 'Statements'),
+                      ),
+                      (
+                        Icons.tune_outlined,
+                        Icons.tune_rounded,
+                        t('Ayarlar', 'Settings'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -720,9 +708,16 @@ class _MainShellPageState extends State<MainShellPage> {
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
       builder: (ctx) {
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
-          child: SingleChildScrollView(
+        return SafeArea(
+          top: false,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              18,
+              12,
+              18,
+              MediaQuery.of(ctx).viewPadding.bottom + 18,
+            ),
+            child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -811,6 +806,7 @@ class _MainShellPageState extends State<MainShellPage> {
                 ),
               ],
             ),
+          ),
           ),
         );
       },

@@ -278,18 +278,36 @@ void main() {
     expect(controller.settings.dailyWage, 2692.0);
     expect(controller.currentSummary.baseEarnings, greaterThan(45000.0));
     expect(controller.currentSummary.baseEarnings, lessThan(80000.0));
+    // Üst AppBar temiz ("KUZEY STUDIO" rozeti yok) + kısa Hızlı İşlemler butonları
+    expect(find.text('Mesai & Maaş'), findsOneWidget);
+    expect(find.text('KUZEY STUDIO'), findsNothing);
+    expect(find.text('+2s Mesai'), findsOneWidget);
+    expect(find.text('Foto Tara'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    // Ekstre sekmesinde Dikey Kurumsal PNG (Hakedişler + Yasal Kesintiler + 12 Aylık PRO Rapor) görünmeli
+    // Ekstre sekmesinde Dikey Kurumsal PNG (Fazla Mesai + Paylaş + Kaydet (PNG) + Belge Kimliği) görünmeli
     await tester.tap(find.text('Ekstre').last);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));
+    await tester.scrollUntilVisible(
+      find.text('Fazla Mesai'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Fazla Mesai'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('HAKEDİŞLER'),
       250,
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.text('HAKEDİŞLER'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Kaydet (PNG)'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Paylaş'), findsOneWidget);
+    expect(find.text('Kaydet (PNG)'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.text('Resmi A4 PDF'),
       250,

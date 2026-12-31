@@ -300,15 +300,19 @@ void showPhotoRosterOcrSheet(BuildContext context, AppController controller) {
                         top: Radius.circular(30),
                       ),
                       clipBehavior: Clip.antiAlias,
-                      child: ListView(
-                        controller: scrollCtrl,
-                        padding: EdgeInsets.fromLTRB(
-                          22,
-                          24,
-                          22,
-                          MediaQuery.of(ctx).viewInsets.bottom + 24,
-                        ),
-                        children: [
+                      child: SafeArea(
+                        top: false,
+                        child: ListView(
+                          controller: scrollCtrl,
+                          padding: EdgeInsets.fromLTRB(
+                            22,
+                            24,
+                            22,
+                            MediaQuery.of(ctx).viewInsets.bottom +
+                                MediaQuery.of(ctx).viewPadding.bottom +
+                                24,
+                          ),
+                          children: [
                           Text(
                             t('Harika! Çizelgeni\ntaramaya hazırız',
                                 'Perfect! Everything is\nready to get started'),
@@ -906,6 +910,7 @@ void showPhotoRosterOcrSheet(BuildContext context, AppController controller) {
                             ),
                           ],
                         ],
+                      ),
                       ),
                     ),
                   ),

@@ -42,14 +42,18 @@ void showQuickCustomizeSheet(BuildContext context, AppController controller) {
             (t('Maaş Avansı', 'Cash Advance'), 3000, true),
           ];
 
-          return Padding(
-            padding: EdgeInsets.fromLTRB(
-              20,
-              16,
-              20,
-              MediaQuery.of(ctx).viewInsets.bottom + 24,
-            ),
-            child: SingleChildScrollView(
+          return SafeArea(
+            top: false,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                16,
+                20,
+                MediaQuery.of(ctx).viewInsets.bottom +
+                    MediaQuery.of(ctx).viewPadding.bottom +
+                    24,
+              ),
+              child: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -510,6 +514,7 @@ void showQuickCustomizeSheet(BuildContext context, AppController controller) {
                   ),
                 ],
               ),
+            ),
             ),
           );
         },
