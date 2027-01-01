@@ -98,7 +98,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   crossAxisCount: 7,
                   mainAxisSpacing: 7,
                   crossAxisSpacing: 7,
-                  childAspectRatio: isWide ? 0.92 : 0.76,
+                  childAspectRatio: isWide ? 0.92 : 0.66,
                 ),
                 itemBuilder: (context, idx) {
                   if (idx < leadingEmpty) {

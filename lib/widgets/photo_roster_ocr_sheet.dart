@@ -236,8 +236,8 @@ void showPhotoRosterOcrSheet(BuildContext context, AppController controller) {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                RichText(
-                                  text: TextSpan(
+                                Text.rich(
+                                  TextSpan(
                                     style: const TextStyle(
                                       fontSize: 16.5,
                                       fontWeight: FontWeight.w700,
